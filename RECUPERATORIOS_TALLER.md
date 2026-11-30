@@ -42,3 +42,15 @@ Emulador: 54 comprobaciones de seguridad aprobadas en dos ejecuciones consecutiv
 - Acciones de Calificaciones de Taller: cuatro iconos de 36 × 36 px, títulos accesibles, colores institucionales y eliminación diferenciada.
 - Recuperatorios: Inicio, Fin y Guardar períodos alineados en escritorio; adaptación a pantallas pequeñas. El botón sigue guardando todos los períodos.
 - Sin cambios de lógica, permisos, datos ni preparación del ciclo 2027. Ajustes visuales aprobados por el responsable el 30/11/2026.
+
+## REC-07 — Validación técnica definitiva (30/11/2026)
+
+- Optimización de Firestore Rules: compilación remota aprobada.
+- 127 pruebas de calificaciones y TRIM aprobadas.
+- 54 pruebas de recuperatorios aprobadas.
+- 90 pruebas de regresión de seguridad aprobadas.
+- 78 pruebas generales aprobadas.
+- Total: 349/349 comprobaciones satisfactorias.
+- Las asignaciones desactualizadas requieren sincronización desde Soporte.
+- Ciclo 2027 preparado, no activado y sin modificaciones.
+- Pendiente: publicación y validación operativa real.

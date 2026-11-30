@@ -466,3 +466,15 @@ El titular aprobó 15 convocados por grupo y área de Taller en una toma de asis
 - REC-06.3: ajustes visuales de Soporte aprobados por el responsable. El intento local de preparar una nómina contra producción fue rechazado; las pruebas operativas reales continúan pendientes.
 - Alcance aprobado: 15 convocados por área, curso y grupo; sin recorte automático. Período previsto 30/11–11/12/2026; plazo administrativo a definir institucionalmente. El botón Guardar períodos afecta toda la configuración.
 - Publicación pendiente: comprobar períodos reales, coordinar reglas y GitHub Pages, verificar curso piloto y documentar resultados. Ciclo 2027 preparado y no activado; no intervenir en sus datos.
+
+## REC-07 — Validación técnica definitiva (30/11/2026)
+
+- Optimización de Firestore Rules: compilación remota aprobada.
+- 127 pruebas de calificaciones y TRIM aprobadas.
+- 54 pruebas de recuperatorios aprobadas.
+- 90 pruebas de regresión de seguridad aprobadas.
+- 78 pruebas generales aprobadas.
+- Total: 349/349 comprobaciones satisfactorias.
+- Las asignaciones desactualizadas requieren sincronización desde Soporte.
+- Ciclo 2027 preparado, no activado y sin modificaciones.
+- Pendiente: publicación y validación operativa real.

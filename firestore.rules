@@ -3,17 +3,23 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function usuarioAutenticado() {
+
+    // REC-07: funciones compartidas realmente utilizadas.
+
+
+function usuarioAutenticado() {
       return request.auth != null;
     }
 
-    function perfilUsuario() {
+
+function perfilUsuario() {
       return get(
         /databases/$(database)/documents/usuarios/$(request.auth.token.email)
       ).data;
     }
 
-   function accesoVigentePerfil(perfil) {
+
+function accesoVigentePerfil(perfil) {
   let fechaFinAcceso =
     perfil.get("fechaFinAcceso", null);
 
@@ -34,6 +40,7 @@ service cloud.firestore {
     );
 }
 
+
 function perfilTieneAlgunoDeLosRoles(
   perfil,
   rolesBuscados
@@ -49,10 +56,12 @@ function perfilTieneAlgunoDeLosRoles(
   );
 }
 
+
 function perfilActivo(perfil) {
   return perfil.get("estado", "") == "ACTIVO"
     && accesoVigentePerfil(perfil);
 }
+
 
 function perfilActivoTieneRoles(
   perfil,
@@ -65,26 +74,7 @@ function perfilActivoTieneRoles(
     );
 }
 
-function accesoVigente() {
-  return usuarioAutenticado()
-    && accesoVigentePerfil(perfilUsuario());
-}
 
-function usuarioActivo() {
-  return usuarioAutenticado()
-    && perfilActivo(perfilUsuario());
-}
-
-function perfilTieneRol(rolBuscado) {
-  return usuarioAutenticado()
-    && perfilTieneAlgunoDeLosRoles(
-      perfilUsuario(),
-      [rolBuscado]
-    );
-}
-
-/* Acceso temporal de Preceptoría: se verifica en servidor y vence por fecha.
- * El vínculo sólo indica el ID; la fuente de verdad es el reemplazo. */
 function preceptoriaTemporalVigente() {
   let correo = request.auth.token.email;
   let ruta = /databases/$(database)/documents/accesos_preceptoria_temporales/$(correo);
@@ -95,6 +85,7 @@ function preceptoriaTemporalVigente() {
     && preceptoriaTemporalConVinculo(correo);
 }
 
+
 function preceptoriaTemporalConVinculo(correo) {
   let vinculo = get(/databases/$(database)/documents/accesos_preceptoria_temporales/$(correo)).data;
   let id = vinculo.get("reemplazoId", "");
@@ -104,6 +95,7 @@ function preceptoriaTemporalConVinculo(correo) {
     && exists(/databases/$(database)/documents/reemplazos_docentes/$(id))
     && preceptoriaTemporalConReemplazo(correo, id);
 }
+
 
 function preceptoriaTemporalConReemplazo(correo, id) {
   let reemplazo = get(/databases/$(database)/documents/reemplazos_docentes/$(id)).data;
@@ -117,6 +109,7 @@ function preceptoriaTemporalConReemplazo(correo, id) {
     && request.time >= inicioDiaArgentina(desde)
     && request.time < finDiaArgentinaExclusivo(hasta);
 }
+
 
 function usuarioActivoTieneRoles(rolesBuscados) {
   return usuarioAutenticado()
@@ -139,21 +132,109 @@ function usuarioActivoTieneRoles(rolesBuscados) {
     );
 }
 
+
 function esSoportePorPerfil() {
-  return usuarioActivoTieneRoles([
+  return usuarioActivoTieneRolesDirectos([
     "SOPORTE"
   ]);
 }
+
 
 function esSoporte() {
   return esSoportePorPerfil();
 }
 
+
 function esAlumnoPorPerfil() {
-  return usuarioActivoTieneRoles([
+  return usuarioActivoTieneRolesDirectos([
     "ALUMNO"
   ]);
 }
+
+
+function esDocentePorPerfil() {
+  return usuarioActivoTieneRolesDirectos([
+    "DOCENTE"
+  ]);
+}
+
+
+function esDocenteApoyoPorPerfil() {
+  return usuarioActivoTieneRoles(["DOCENTE_APOYO"]);
+}
+
+
+function esGestionInstitucional() {
+  return usuarioActivoTieneRoles([
+    "DIRECCION",
+    "SECRETARIA",
+    "ASISTENTE_ADMINISTRATIVO",
+    "PRECEPTORIA"
+  ]);
+}
+
+
+function puedeAdministrarReemplazos() {
+  return usuarioActivoTieneRolesDirectos([
+    "DIRECCION",
+    "SECRETARIA",
+    "ASISTENTE_ADMINISTRATIVO"
+  ]);
+}
+
+
+function inicioDiaArgentina(fechaTexto) {
+  return timestamp.date(
+    int(fechaTexto[0:4]),
+    int(fechaTexto[5:7]),
+    int(fechaTexto[8:10])
+  ) + duration.value(3, "h");
+}
+
+
+function finDiaArgentinaExclusivo(fechaTexto) {
+  return timestamp.date(
+    int(fechaTexto[0:4]),
+    int(fechaTexto[5:7]),
+    int(fechaTexto[8:10])
+  ) + duration.value(27, "h");
+}
+
+
+function fechaISOCalificacionesValida(fechaTexto) {
+  return fechaTexto is string
+    && fechaTexto.matches("^[0-9]{4}-[0-9]{2}-[0-9]{2}$");
+}
+
+
+function periodosRec(datos) {
+  let id = string(datos.get("cicloLectivo", 0));
+  let ruta = /databases/$(database)/documents/configuracion_periodos/$(id);
+  return exists(ruta) ? get(ruta).data : {};
+}
+
+
+function periodoRecConfigurado(p) {
+  return p != null && fechaISOCalificacionesValida(p.get("recuperatoriosInicio", ""))
+    && fechaISOCalificacionesValida(p.get("recuperatoriosFin", ""))
+    && inicioDiaArgentina(p.recuperatoriosInicio) <= inicioDiaArgentina(p.recuperatoriosFin)
+    && p.recuperatoriosFin == p.get("trimestre3Fin", "");
+}
+
+
+function esCicloRecVigente(datos) {
+  return datos.get("cicloLectivo", 0) == get(/databases/$(database)/documents/configuracion_institucional/ciclo_lectivo).data.cicloVigente;
+}
+
+
+function usuarioActivoTieneRolesDirectos(rolesBuscados) {
+  return usuarioAutenticado()
+    && perfilActivoTieneRoles(perfilUsuario(), rolesBuscados)
+    && !perfilTieneAlgunoDeLosRoles(perfilUsuario(), ["DOCENTE_APOYO"]);
+}
+
+
+match /usuarios/{correo} {
 
 function alumnoPuedeListarCompaneros() {
   /*
@@ -227,40 +308,6 @@ function alumnoPuedeListarCompaneros() {
       == perfil.get("cursoId", "");
 }
 
-function esDocentePorPerfil() {
-  return usuarioActivoTieneRoles([
-    "DOCENTE"
-  ]);
-}
-
-// El rol de apoyo NO hereda los permisos de DOCENTE.
-function esDocenteApoyoPorPerfil() {
-  return usuarioActivoTieneRoles(["DOCENTE_APOYO"]);
-}
-
-function esGestionInstitucional() {
-  return usuarioActivoTieneRoles([
-    "DIRECCION",
-    "SECRETARIA",
-    "ASISTENTE_ADMINISTRATIVO",
-    "PRECEPTORIA"
-  ]);
-}
-
-function esDireccion() {
-  return usuarioActivoTieneRoles([
-    "DIRECCION"
-  ]);
-}
-
-function puedeAdministrarReemplazos() {
-  return usuarioActivoTieneRoles([
-    "DIRECCION",
-    "SECRETARIA",
-    "ASISTENTE_ADMINISTRATIVO"
-  ]);
-}
-
 function puedeConsultarContactosInstitucionales() {
   return usuarioActivoTieneRoles([
     "SOPORTE",
@@ -271,35 +318,1045 @@ function puedeConsultarContactosInstitucionales() {
   ]);
 }
 
-/* =====================================================
-   REGISTRO DE CALIFICACIONES DE TALLER
-   Funciones auxiliares de acceso, períodos y validación
-===================================================== */
 
-function inicioDiaArgentina(fechaTexto) {
-  return timestamp.date(
-    int(fechaTexto[0:4]),
-    int(fechaTexto[5:7]),
-    int(fechaTexto[8:10])
-  ) + duration.value(3, "h");
+    /*
+ * Regla exclusiva para la consulta
+ * “Mis compañeros”.
+ *
+ * Se coloca antes de las demás comprobaciones
+ * para autorizar al alumno sin evaluar primero
+ * Soporte, Gestión y Docente.
+ */
+allow list: if alumnoPuedeListarCompaneros();
+
+      /*
+       * Lectura individual de perfiles.
+       */
+      allow get: if (
+        usuarioAutenticado()
+        && request.auth.token.email == correo
+      )
+      || esSoporte()
+      || (
+  puedeAdministrarReemplazos()
+  && resource.data.get("estado", "") == "ACTIVO"
+  && (
+    resource.data.get("rol", "") in ["DOCENTE", "PRECEPTORIA"]
+    || resource.data.get("roles", []).hasAny(["DOCENTE", "PRECEPTORIA"])
+  )
+)
+      || (
+        esGestionInstitucional()
+        && resource.data.rol == "ALUMNO"
+      )
+      || (
+        esDocentePorPerfil()
+        && resource.data.rol == "ALUMNO"
+        && resource.data.estado == "ACTIVO"
+        && resource.data.tipoVinculo == "CURSANDO"
+      )
+      || (
+        esDocentePorPerfil()
+        && resource.data.rol == "ALUMNO"
+        && resource.data.estado == "ACTIVO"
+        && resource.data.situacionRevista == "CURSANDO"
+      );
+
+      /*
+       * Consulta de listados de usuarios.
+       */
+/* Lecturas docentes de estudiantes: ruta directa para Si.R.A., Agenda y listados.
+ * Se evalúa sin consultar el índice de Preceptoría temporal. La consulta
+ * cliente debe restringir rol, estado y condición CURSANDO. */
+allow list: if usuarioAutenticado()
+  && perfilActivoTieneRoles(perfilUsuario(), ["DOCENTE"])
+  && resource.data.get("rol", "") == "ALUMNO"
+  && resource.data.get("estado", "") == "ACTIVO"
+  && (
+    resource.data.get("tipoVinculo", "") == "CURSANDO"
+    || resource.data.get("situacionRevista", "") == "CURSANDO"
+  );
+
+/* Preceptoría: acceso de lectura a la nómina de estudiantes.
+ * Aplica tanto a un perfil permanente como a un reemplazo temporal vigente.
+ * No habilita la modificación de fichas ni la lectura de otros roles. */
+allow list: if usuarioAutenticado()
+  && resource.data.get("rol", "") == "ALUMNO"
+  && usuarioActivoTieneRoles(["PRECEPTORIA"]);
+
+allow list: if esSoporte()
+
+   /*
+   * Contactos Institucionales puede consultar únicamente
+   * usuarios cuyo rol principal no sea ALUMNO. La consulta
+   * del cliente debe incluir rol != ALUMNO.
+   */
+
+|| (
+  puedeConsultarContactosInstitucionales()
+  && resource.data.get("rol", "") != "ALUMNO"
+)
+
+   /*
+   * Administración de reemplazos puede consultar
+   * docentes activos para titular/reemplazante.
+   */
+
+|| (
+  puedeAdministrarReemplazos()
+  && resource.data.get("estado", "") == "ACTIVO"
+  && (
+    resource.data.get("rol", "") in ["DOCENTE", "PRECEPTORIA"]
+    || resource.data.get("roles", []).hasAny(["DOCENTE", "PRECEPTORIA"])
+  )
+)
+
+   /*
+   * Gestión institucional puede consultar alumnos.
+   */
+
+  || (
+    esGestionInstitucional()
+    && resource.data.rol == "ALUMNO"
+  )
+
+  /*
+   * Un docente puede consultar a sus colegas activos.
+   * La consulta debe incluir:
+   * rol == DOCENTE y estado == ACTIVO.
+   */
+  || (
+    esDocentePorPerfil()
+    && resource.data.rol == "DOCENTE"
+    && resource.data.estado == "ACTIVO"
+  )
+
+  /*
+   * Los docentes pueden consultar estudiantes activos
+   * que estén cursando.
+   */
+  || (
+    esDocentePorPerfil()
+    && resource.data.rol == "ALUMNO"
+    && resource.data.estado == "ACTIVO"
+    && resource.data.tipoVinculo == "CURSANDO"
+  )
+
+  || (
+    esDocentePorPerfil()
+    && resource.data.rol == "ALUMNO"
+    && resource.data.estado == "ACTIVO"
+    && resource.data.situacionRevista == "CURSANDO"
+  )
+
+    /*
+   * Cada alumno puede consultar únicamente estudiantes
+   * activos de su mismo curso.
+   *
+   * La consulta del cliente debe incluir:
+   * rol == ALUMNO
+   * estado == ACTIVO
+   * cursoId == cursoId del alumno autenticado
+   */
+  || (
+    esAlumnoPorPerfil()
+
+    && perfilUsuario().get("cursoId", "") is string
+    && perfilUsuario().get("cursoId", "").size() > 0
+
+    && resource.data.rol == "ALUMNO"
+    && resource.data.estado == "ACTIVO"
+
+    && resource.data.cursoId
+      == perfilUsuario().get("cursoId", "")
+  );
+
+      /*
+       * Solo Soporte administra usuarios.
+       */
+      /*
+ /*
+ * Solo Soporte puede crear usuarios.
+ */
+allow create: if esSoporte();
+
+/*
+ * Solo Soporte puede eliminar usuarios que estén
+ * inactivos o hayan sido dados de baja.
+ */
+allow delete: if esSoporte()
+  && (
+    resource.data.get("estado", "") == "INACTIVO"
+    || resource.data.get("tipoVinculo", "") == "BAJA"
+  );
+/*
+ * Soporte puede realizar cualquier actualización.
+ *
+ * Gestión Institucional únicamente puede dar de baja
+ * estudiantes activos. No puede modificar docentes,
+ * personal institucional ni otros datos del alumno.
+ */
+allow update: if esSoporte()
+  || (
+    puedeConsultarContactosInstitucionales()
+    && resource.data.get("rol", "") != "ALUMNO"
+    && request.resource.data.diff(resource.data).affectedKeys()
+      .hasOnly(["etiquetasContacto"])
+    && request.resource.data.get("etiquetasContacto", []) is list
+  )
+  || (
+    esGestionInstitucional()
+
+    && resource.data.rol == "ALUMNO"
+    && resource.data.estado == "ACTIVO"
+
+    && request.resource.data.rol == "ALUMNO"
+    && request.resource.data.estado == "INACTIVO"
+    && request.resource.data.tipoVinculo == "BAJA"
+
+    && request.resource.data.cursoId == null
+    && request.resource.data.cursoAnio == null
+    && request.resource.data.cursoDivision == null
+    && request.resource.data.cursoNombre == null
+    && request.resource.data.grupoTaller == null
+
+    && request.resource.data.fechaBaja == request.time
+    && request.resource.data.actualizadoEn == request.time
+    && request.resource.data.actualizadoPor
+      == request.auth.token.email
+
+    && request.resource.data
+      .diff(resource.data)
+      .affectedKeys()
+      .hasOnly([
+        "estado",
+        "tipoVinculo",
+        "cursoId",
+        "cursoAnio",
+        "cursoDivision",
+        "cursoNombre",
+        "grupoTaller",
+        "fechaBaja",
+        "actualizadoEn",
+        "actualizadoPor"
+      ])
+  );
+    }
+
+
+match /apoyos_estudiantes/{vinculoId} {
+  allow get, list: if esSoporte()
+    || (
+      esDocenteApoyoPorPerfil()
+      && resource.data.get("estado", "") == "ACTIVO"
+      && resource.data.get("docenteCorreo", "") == request.auth.token.email
+    );
+
+  // Los vínculos se administran a través del backend, que sincroniza
+  // en la misma operación las autorizaciones de Google Drive.
+  // Una escritura directa de cliente podría dejar permisos desfasados.
+  allow create, update, delete: if false;
+
 }
 
-function finDiaArgentinaExclusivo(fechaTexto) {
-  return timestamp.date(
-    int(fechaTexto[0:4]),
-    int(fechaTexto[5:7]),
-    int(fechaTexto[8:10])
-  ) + duration.value(27, "h");
+
+match /asignaciones_docentes/{asignacionId} {
+  /*
+   * Soporte y Gestión pueden consultar todas las asignaciones.
+   *
+   * Los docentes pueden consultar las asignaciones activas
+   * de la escuela para utilizar la Agenda Institucional
+   * y filtrar colegas por curso.
+   */
+  allow get, list: if esSoporte()
+    || esGestionInstitucional()
+    || (
+      esDocentePorPerfil()
+      && resource.data.get("estado", "") in [
+        "ACTIVA",
+        "ACTIVO"
+      ]
+    )
+    || (
+      esAlumnoPorPerfil()
+      && resource.data.get("estado", "") in [
+        "ACTIVA",
+        "ACTIVO"
+      ]
+      && resource.data.cursoAnio == perfilUsuario().cursoAnio
+      && resource.data.cursoDivision == perfilUsuario().cursoDivision
+    );
+
+  allow create, update, delete: if esSoporte();
 }
+
+
+match /accesos_preceptoria_temporales/{correo} {
+  allow get: if esSoporte() || puedeAdministrarReemplazos()
+    || (usuarioAutenticado() && request.auth.token.email == correo
+      && perfilActivo(perfilUsuario())
+      && perfilTieneAlgunoDeLosRoles(perfilUsuario(), ["DOCENTE"]));
+  allow list: if esSoporte() || puedeAdministrarReemplazos();
+  allow create, update: if (esSoporte() || puedeAdministrarReemplazos())
+    && request.resource.data.reemplazanteCorreo == correo
+    && request.resource.data.reemplazoId is string
+    && request.resource.data.actualizadoPor == request.auth.token.email
+    && request.resource.data.actualizadoEn == request.time
+    && request.resource.data.keys().hasOnly(["reemplazoId", "reemplazanteCorreo", "actualizadoEn", "actualizadoPor"])
+    && getAfter(/databases/$(database)/documents/reemplazos_docentes/$(request.resource.data.reemplazoId)).data.get("tipoHorario", "") == "PRECEPTORIA"
+    && getAfter(/databases/$(database)/documents/reemplazos_docentes/$(request.resource.data.reemplazoId)).data.get("estado", "") == "ACTIVO"
+    && getAfter(/databases/$(database)/documents/reemplazos_docentes/$(request.resource.data.reemplazoId)).data.get("reemplazanteCorreo", "") == correo;
+  allow delete: if esSoporte() || puedeAdministrarReemplazos();
+}
+
+
+match /reemplazos_docentes/{reemplazoId} {
+
+  /*
+   * LECTURA
+   *
+   * - SOPORTE: todos.
+   * - Gestión Institucional: todos, incluida PRECEPTORIA.
+   * - DOCENTE: solamente aquellos en los que sea
+   *   titular o reemplazante.
+   * - ALUMNO: solamente los correspondientes a su curso.
+   */
+  allow get, list: if esSoporte()
+
+    || esGestionInstitucional()
+
+    || (
+      esDocentePorPerfil()
+      && (
+        resource.data.titularCorreo
+          == request.auth.token.email
+
+        || resource.data.reemplazanteCorreo
+          == request.auth.token.email
+      )
+    )
+
+    || (
+      esAlumnoPorPerfil()
+      && resource.data.cursoId
+        == perfilUsuario().cursoId
+    );
+
+
+  /*
+   * SOPORTE conserva exactamente los permisos
+   * que ya tenía sobre esta colección.
+   *
+   * Esto evita romper la funcionalidad actual de ADMIN.
+   */
+  allow create, update, delete: if esSoporte();
+
+
+  /*
+   * REGISTRO DESDE GESTIÓN
+   *
+   * DIRECCION, SECRETARIA y ASISTENTE_ADMINISTRATIVO.
+   * PRECEPTORIA queda excluida.
+   */
+  allow create: if puedeAdministrarReemplazos()
+
+    && request.resource.data.estado == "ACTIVO"
+
+    && request.resource.data.tipoHorario in [
+      "TALLER",
+      "EDUCACION_FISICA",
+      "PRECEPTORIA"
+    ]
+
+    && (
+      request.resource.data.tipoHorario != "PRECEPTORIA"
+      || (
+        request.resource.data.asignacionTitularId is string
+        && exists(/databases/$(database)/documents/referentes_institucionales/$(request.resource.data.asignacionTitularId))
+        && get(/databases/$(database)/documents/referentes_institucionales/$(request.resource.data.asignacionTitularId)).data.cargo == "PRECEPTOR"
+        && get(/databases/$(database)/documents/referentes_institucionales/$(request.resource.data.asignacionTitularId)).data.estado == "ACTIVO"
+        && get(/databases/$(database)/documents/referentes_institucionales/$(request.resource.data.asignacionTitularId)).data.correo == request.resource.data.titularCorreo
+        && get(/databases/$(database)/documents/referentes_institucionales/$(request.resource.data.asignacionTitularId)).data.cursoId == request.resource.data.cursoId
+        && exists(/databases/$(database)/documents/usuarios/$(request.resource.data.reemplazanteCorreo))
+        && get(/databases/$(database)/documents/usuarios/$(request.resource.data.reemplazanteCorreo)).data.estado == "ACTIVO"
+        && (
+          get(/databases/$(database)/documents/usuarios/$(request.resource.data.reemplazanteCorreo)).data.get("rol", "") in ["DOCENTE", "PRECEPTORIA"]
+          || get(/databases/$(database)/documents/usuarios/$(request.resource.data.reemplazanteCorreo)).data.get("roles", []).hasAny(["DOCENTE", "PRECEPTORIA"])
+        )
+        && request.resource.data.asignacionesTitularIds is list
+        && request.resource.data.asignacionesTitularIds.size() > 0
+        && request.resource.data.asignacionesTitularIds.size() <= 30
+        && request.resource.data.asignacionTitularId in request.resource.data.asignacionesTitularIds
+        && request.resource.data.cursoIds is list
+        && request.resource.data.cursoIds.size() > 0
+        && request.resource.data.cursoIds.size() <= 30
+        && request.resource.data.cursoId in request.resource.data.cursoIds
+        && request.resource.data.fechaDesde is string
+        && request.resource.data.fechaHasta is string
+        && request.resource.data.fechaDesde.matches("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
+        && request.resource.data.fechaHasta.matches("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
+        && request.resource.data.fechaDesde <= request.resource.data.fechaHasta
+      )
+    )
+
+    && request.resource.data.creadoPor
+      == request.auth.token.email
+
+    && request.resource.data.actualizadoPor
+      == request.auth.token.email
+
+    && request.resource.data.creadoEn
+      == request.time
+
+    && request.resource.data.actualizadoEn
+      == request.time;
+
+
+  /*
+   * FINALIZACIÓN DESDE GESTIÓN
+   *
+   * Solamente permite pasar un reemplazo
+   * de ACTIVO a INACTIVO.
+   */
+  allow update: if puedeAdministrarReemplazos()
+
+    && resource.data.estado == "ACTIVO"
+
+    && request.resource.data.estado == "INACTIVO"
+
+    && request.resource.data.actualizadoPor
+      == request.auth.token.email
+
+    && request.resource.data.finalizadoPor
+      == request.auth.token.email
+
+    && request.resource.data.actualizadoEn
+      == request.time
+
+    && request.resource.data.finalizadoEn
+      == request.time
+
+    && request.resource.data
+      .diff(resource.data)
+      .affectedKeys()
+      .hasOnly([
+        "estado",
+        "actualizadoEn",
+        "actualizadoPor",
+        "finalizadoEn",
+        "finalizadoPor"
+      ]);
+}
+
+
+match /cursos/{cursoId} {
+  /*
+   * Los docentes pueden consultar únicamente cursos activos.
+   * Esto permite cargar el selector completo de cursos
+   * dentro de la Agenda Institucional.
+   */
+  allow get, list: if esSoporte()
+    || esGestionInstitucional()
+    || (
+      esDocentePorPerfil()
+      && resource.data.get("estado", "") == "ACTIVO"
+    );
+
+  allow create, update, delete: if esSoporte();
+}
+
+
+match /espacios_curriculares/{espacioId} {
+      allow get, list: if esSoporte()
+        || esGestionInstitucional();
+
+      allow create, update, delete: if esSoporte();
+    }
+
+
+match /horarios/{horarioId} {
+  allow get, list: if esSoporte()
+    || (
+      (
+        esGestionInstitucional()
+        || esAlumnoPorPerfil()
+        || esDocentePorPerfil()
+        || esDocenteApoyoPorPerfil()
+      )
+      && resource.data.estado == "ACTIVO"
+    );
+
+  allow create, update, delete: if esSoporte();
+}
+
+
+match /mesas_examen/{mesaId} {
+
+function esDireccion() {
+  return usuarioActivoTieneRolesDirectos([
+    "DIRECCION"
+  ]);
+}
+
+      allow get, list: if esSoporte()
+        || esGestionInstitucional()
+        || (
+          esDocentePorPerfil()
+          && resource.data.estado == "PUBLICADA"
+        )
+        || (
+          esAlumnoPorPerfil()
+          && resource.data.estado == "PUBLICADA"
+        );
+
+      allow create: if esSoporte()
+        || (
+          esDireccion()
+          && (
+            request.resource.data.estado == "PUBLICADA"
+            || request.resource.data.estado == "OCULTA"
+          )
+        );
+
+      allow update: if esSoporte()
+        || (
+          esDireccion()
+          && (
+            request.resource.data.estado == "PUBLICADA"
+            || request.resource.data.estado == "OCULTA"
+          )
+        );
+
+      allow delete: if esSoporte();
+    }
+
+
+match /asistencias_clases/{asistenciaId} {
+
+function fechaAsistenciaRecValida(datos, p) {
+  let fecha = datos.get("fecha", "");
+  let ciclo = datos.get("cicloLectivo", 0);
+  let fin = p.get("trimestre3Fin", "");
+  return fechaISOCalificacionesValida(fecha) && ciclo is int && int(fecha[0:4]) == ciclo
+    && esCicloRecVigente(datos)
+    && (!fechaISOCalificacionesValida(fin) || (fecha <= fin
+      && inicioDiaArgentina(fecha) < finDiaArgentinaExclusivo(fin)
+      && request.time < finDiaArgentinaExclusivo(fin)));
+}
+
+function fechaEnRec(datos, p) {
+  let inicio = p.get("recuperatoriosInicio", "");
+  let fin = p.get("recuperatoriosFin", "");
+  let fecha = datos.get("fecha", "");
+  return fechaISOCalificacionesValida(inicio) && fechaISOCalificacionesValida(fin)
+    && inicio <= fin && fin == p.get("trimestre3Fin", "")
+    && fechaISOCalificacionesValida(fecha) && fecha >= inicio && fecha <= fin;
+}
+
+function recProyectarIds(r) {
+  let cantidad = r.size();
+  let x = r.concat(r);
+  return cantidad == 0 ? [] : (cantidad <= 1 ? [x[0].alumnoId] : (cantidad <= 2 ? [x[0].alumnoId, x[1].alumnoId] : (cantidad <= 4 ? [x[0].alumnoId, x[1].alumnoId, x[2].alumnoId, x[3].alumnoId] : (cantidad <= 8 ? [x[0].alumnoId, x[1].alumnoId, x[2].alumnoId, x[3].alumnoId, x[4].alumnoId, x[5].alumnoId, x[6].alumnoId, x[7].alumnoId] : (cantidad <= 16 ? [x[0].alumnoId, x[1].alumnoId, x[2].alumnoId, x[3].alumnoId, x[4].alumnoId, x[5].alumnoId, x[6].alumnoId, x[7].alumnoId, x[8].alumnoId, x[9].alumnoId, x[10].alumnoId, x[11].alumnoId, x[12].alumnoId, x[13].alumnoId, x[14].alumnoId, x[15].alumnoId] : (cantidad <= 32 ? [x[0].alumnoId, x[1].alumnoId, x[2].alumnoId, x[3].alumnoId, x[4].alumnoId, x[5].alumnoId, x[6].alumnoId, x[7].alumnoId, x[8].alumnoId, x[9].alumnoId, x[10].alumnoId, x[11].alumnoId, x[12].alumnoId, x[13].alumnoId, x[14].alumnoId, x[15].alumnoId, x[16].alumnoId, x[17].alumnoId, x[18].alumnoId, x[19].alumnoId, x[20].alumnoId, x[21].alumnoId, x[22].alumnoId, x[23].alumnoId, x[24].alumnoId, x[25].alumnoId, x[26].alumnoId, x[27].alumnoId, x[28].alumnoId, x[29].alumnoId, x[30].alumnoId, x[31].alumnoId] : [x[0].alumnoId, x[1].alumnoId, x[2].alumnoId, x[3].alumnoId, x[4].alumnoId, x[5].alumnoId, x[6].alumnoId, x[7].alumnoId, x[8].alumnoId, x[9].alumnoId, x[10].alumnoId, x[11].alumnoId, x[12].alumnoId, x[13].alumnoId, x[14].alumnoId, x[15].alumnoId, x[16].alumnoId, x[17].alumnoId, x[18].alumnoId, x[19].alumnoId, x[20].alumnoId, x[21].alumnoId, x[22].alumnoId, x[23].alumnoId, x[24].alumnoId, x[25].alumnoId, x[26].alumnoId, x[27].alumnoId, x[28].alumnoId, x[29].alumnoId, x[30].alumnoId, x[31].alumnoId, x[32].alumnoId, x[33].alumnoId, x[34].alumnoId, x[35].alumnoId, x[36].alumnoId, x[37].alumnoId, x[38].alumnoId, x[39].alumnoId, x[40].alumnoId, x[41].alumnoId, x[42].alumnoId, x[43].alumnoId, x[44].alumnoId, x[45].alumnoId, x[46].alumnoId, x[47].alumnoId, x[48].alumnoId, x[49].alumnoId]))))))[0:cantidad];
+}
+
+function recProyectarEstados(r) {
+  let cantidad = r.size();
+  let x = r.concat(r);
+  return cantidad == 0 ? [] : (cantidad <= 1 ? [x[0].estado] : (cantidad <= 2 ? [x[0].estado, x[1].estado] : (cantidad <= 4 ? [x[0].estado, x[1].estado, x[2].estado, x[3].estado] : (cantidad <= 8 ? [x[0].estado, x[1].estado, x[2].estado, x[3].estado, x[4].estado, x[5].estado, x[6].estado, x[7].estado] : (cantidad <= 16 ? [x[0].estado, x[1].estado, x[2].estado, x[3].estado, x[4].estado, x[5].estado, x[6].estado, x[7].estado, x[8].estado, x[9].estado, x[10].estado, x[11].estado, x[12].estado, x[13].estado, x[14].estado, x[15].estado] : (cantidad <= 32 ? [x[0].estado, x[1].estado, x[2].estado, x[3].estado, x[4].estado, x[5].estado, x[6].estado, x[7].estado, x[8].estado, x[9].estado, x[10].estado, x[11].estado, x[12].estado, x[13].estado, x[14].estado, x[15].estado, x[16].estado, x[17].estado, x[18].estado, x[19].estado, x[20].estado, x[21].estado, x[22].estado, x[23].estado, x[24].estado, x[25].estado, x[26].estado, x[27].estado, x[28].estado, x[29].estado, x[30].estado, x[31].estado] : [x[0].estado, x[1].estado, x[2].estado, x[3].estado, x[4].estado, x[5].estado, x[6].estado, x[7].estado, x[8].estado, x[9].estado, x[10].estado, x[11].estado, x[12].estado, x[13].estado, x[14].estado, x[15].estado, x[16].estado, x[17].estado, x[18].estado, x[19].estado, x[20].estado, x[21].estado, x[22].estado, x[23].estado, x[24].estado, x[25].estado, x[26].estado, x[27].estado, x[28].estado, x[29].estado, x[30].estado, x[31].estado, x[32].estado, x[33].estado, x[34].estado, x[35].estado, x[36].estado, x[37].estado, x[38].estado, x[39].estado, x[40].estado, x[41].estado, x[42].estado, x[43].estado, x[44].estado, x[45].estado, x[46].estado, x[47].estado, x[48].estado, x[49].estado]))))))[0:cantidad];
+}
+
+function registrosNominaRecValidos(registros, ids) {
+  return registros is list && ids is list && ids.size() > 0 && ids.size() <= 15
+    && registros.size() == ids.size()
+    && recProyectarIds(registros) == ids
+    && recProyectarEstados(registros).hasOnly(["PRESENTE","AUSENTE","TARDE"]);
+}
+
+function recNominaHistoricaIgual(n, a) {
+  return n is list && a is list && n.size() == a.size() && a.size() <= 15
+    && recProyectarIds(n) == recProyectarIds(a)
+    && recProyectarEstados(n).hasOnly(["PRESENTE","AUSENTE","TARDE"]);
+}
+
+function nominaAsistenciaRecValida(datos, p) {
+  let inicio = p.get("recuperatoriosInicio", "");
+  let fin = p.get("recuperatoriosFin", "");
+  return datos.get("tipoHorario", "") != "TALLER" || !(int(datos.get("cursoAnio", 0)) in [1,2])
+    ? true
+    : (inicio == "" && fin == "" ? true
+      : (fechaISOCalificacionesValida(inicio) && fechaISOCalificacionesValida(fin)
+         && inicio <= fin && fin == p.get("trimestre3Fin", "")
+         ? (datos.fecha < inicio ? true : nominaTallerRecValida(datos,p)) : false));
+}
+
+function nuevaAsistenciaRecValida(datos) {
+  let p = periodosRec(datos);
+  return fechaAsistenciaRecValida(datos,p) ? nominaAsistenciaRecValida(datos,p) : false;
+}
+
+function nominaTallerRecValida(datos,p) {
+  let id = string(datos.cicloLectivo)+"__"+datos.cursoId;
+  let r = get(/databases/$(database)/documents/calificaciones_taller/$(id)).data;
+  let a = datos.espacioId == r.get("espacio1Id", "") ? "1" : datos.espacioId == r.get("espacio2Id", "") ? "2" : datos.espacioId == r.get("espacio3Id", "") ? "3" : "";
+  let c = r.get("recuperatorios", {}).get(a, {});
+  let ids = datos.grupoTaller == "G1" ? c.get("grupo1",[]) : datos.grupoTaller == "G2" ? c.get("grupo2",[]) : [];
+  return a != "" && c.get("inicio", "") == p.recuperatoriosInicio && c.get("fin", "") == p.recuperatoriosFin
+    && registrosNominaRecValidos(datos.registros, ids);
+}
+
+function preservaNominaRec(nuevo, anterior) {
+  let a = anterior.get("registros", []);
+  let n = nuevo.get("registros", []);
+  return n == a || !fechaEnRec(anterior, periodosRec(anterior)) || recNominaHistoricaIgual(n, a);
+}
+
+function reemplazoCorrespondeAAsistencia(
+  datosAsistencia,
+  horario
+) {
+  let reemplazoId =
+    datosAsistencia.get("reemplazoId", "");
+
+  let rutaReemplazo =
+    /databases/$(database)/documents/reemplazos_docentes/$(reemplazoId);
+
+  return reemplazoId is string
+    && reemplazoId.size() > 0
+    && exists(rutaReemplazo)
+    && get(rutaReemplazo).data.estado == "ACTIVO"
+    && get(rutaReemplazo).data.titularCorreo
+      == horario.docenteCorreo
+    && get(rutaReemplazo).data.tipoHorario
+      == horario.tipoHorario
+    && datosAsistencia.fecha
+      >= get(rutaReemplazo).data.fechaDesde
+    && datosAsistencia.fecha
+      <= get(rutaReemplazo).data.fechaHasta
+    && (
+      (
+        horario.get("asignacionId", "") != ""
+        && get(rutaReemplazo).data.asignacionTitularId
+          == horario.get("asignacionId", "")
+      )
+      ||
+      (
+        horario.cursoId
+          == get(rutaReemplazo).data.cursoId
+        && horario.espacioId
+          == get(rutaReemplazo).data.espacioId
+      )
+    );
+}
+
+function docenteAsignadoActualPuedeLeerAsistenciaTaller(datosAsistencia) {
+  let horarioId = datosAsistencia.get("horarioId", "");
+  let rutaHorario =
+    /databases/$(database)/documents/horarios/$(horarioId);
+
+  return esDocentePorPerfil()
+    && datosAsistencia.get("tipoHorario", "") == "TALLER"
+    && horarioId is string
+    && horarioId.size() > 0
+    && exists(rutaHorario)
+    && get(rutaHorario).data.estado == "ACTIVO"
+    && get(rutaHorario).data.tipoHorario == "TALLER"
+    && get(rutaHorario).data.docenteCorreo
+      == request.auth.token.email
+    && datosAsistencia.get("cursoId", "")
+      == get(rutaHorario).data.get("cursoId", "")
+    && datosAsistencia.get("espacioId", "")
+      == get(rutaHorario).data.get("espacioId", "");
+}
+
+function reemplazoPuedeLeerAsistenciaTaller(datosAsistencia) {
+  let horarioId = datosAsistencia.get("horarioId", "");
+  let rutaHorario =
+    /databases/$(database)/documents/horarios/$(horarioId);
+
+  let reemplazoId = datosAsistencia.get("reemplazoId", "");
+  let rutaReemplazo =
+    /databases/$(database)/documents/reemplazos_docentes/$(reemplazoId);
+
+  return esDocentePorPerfil()
+    && datosAsistencia.get("tipoHorario", "") == "TALLER"
+    && horarioId is string
+    && horarioId.size() > 0
+    && exists(rutaHorario)
+    && get(rutaHorario).data.estado == "ACTIVO"
+    && reemplazoCorrespondeAAsistencia(
+      datosAsistencia,
+      get(rutaHorario).data
+    )
+    && get(rutaReemplazo).data.reemplazanteCorreo
+      == request.auth.token.email;
+}
+
+function gestionPuedeVincularReemplazoAsistenciaTaller(
+  datosNuevos,
+  datosAnteriores
+) {
+  let horarioId = datosAnteriores.get("horarioId", "");
+  let rutaHorario =
+    /databases/$(database)/documents/horarios/$(horarioId);
+
+  return puedeAdministrarReemplazos()
+    && datosAnteriores.get("tipoHorario", "") == "TALLER"
+    && datosNuevos.get("tipoHorario", "") == "TALLER"
+    && datosNuevos.diff(datosAnteriores).affectedKeys().hasOnly([
+      "reemplazoId"
+    ])
+    && horarioId is string
+    && horarioId.size() > 0
+    && exists(rutaHorario)
+    && reemplazoCorrespondeAAsistencia(
+      datosNuevos,
+      get(rutaHorario).data
+    );
+}
+
+function horarioRecCoincide(datos, h) {
+  let campos = ["cursoId","cursoAnio","cursoDivision","cursoNombre","espacioId","dia","horaInicio","horaFin","tipoHorario"];
+  return h.estado == "ACTIVO" && datos.keys().hasAll(campos) && h.keys().hasAll(campos)
+    && !datos.diff(h).affectedKeys().hasAny(campos)
+    && (h.tipoHorario != "TALLER" || datos.grupoTaller == h.grupoTaller);
+}
+
+function reemplazoHorarioRecValido(datos, h) {
+  let id = datos.get("reemplazoId", "");
+  let r = get(/databases/$(database)/documents/reemplazos_docentes/$(id)).data;
+  return id is string && id.size() > 0 && r != null && r.estado == "ACTIVO"
+    && r.titularCorreo == h.docenteCorreo && r.tipoHorario == h.tipoHorario
+    && datos.fecha >= r.fechaDesde && datos.fecha <= r.fechaHasta
+    && ((h.get("asignacionId", "") != "" && r.get("asignacionTitularId", "") == h.asignacionId)
+      || (h.cursoId == r.cursoId && h.espacioId == r.espacioId))
+    && r.reemplazanteCorreo == request.auth.token.email
+    && datos.docenteCorreo == request.auth.token.email
+    && datos.docenteTitularCorreo == h.docenteCorreo;
+}
+
+function actorHorarioRecValido(datos, h) {
+  return h.docenteCorreo == request.auth.token.email && datos.docenteCorreo == request.auth.token.email
+    ? true : reemplazoHorarioRecValido(datos,h);
+}
+
+function docenteHorarioRecValido(datos, nuevo) {
+  let h = get(/databases/$(database)/documents/horarios/$(datos.horarioId)).data;
+  return datos.horarioId is string && datos.horarioId.size() > 0 && h != null
+    && datos.estado == "ACTIVA" && datos.tipoHorario in ["TALLER","EDUCACION_FISICA"]
+    && (!nuevo || h.cicloLectivo == datos.cicloLectivo)
+    && horarioRecCoincide(datos,h) && actorHorarioRecValido(datos,h);
+}
+
+function autorizaCreacionRec(datos) {
+  let perfil = perfilUsuario();
+  return perfilActivo(perfil) && perfil.get("rol", "") != "DOCENTE_APOYO" && !(perfil.get("roles", []) is list && perfil.get("roles", []).hasAny(["DOCENTE_APOYO"]))
+    ? (perfilTieneAlgunoDeLosRoles(perfil,["SOPORTE"]) ? true
+      : (perfilTieneAlgunoDeLosRoles(perfil,["DOCENTE"]) ? docenteHorarioRecValido(datos,true) : false))
+    : false;
+}
+
+function autorizaEdicionRec(datos, anterior) {
+  let perfil = perfilUsuario();
+  return perfilActivo(perfil) && perfil.get("rol", "") != "DOCENTE_APOYO" && !(perfil.get("roles", []) is list && perfil.get("roles", []).hasAny(["DOCENTE_APOYO"]))
+    ? (perfilTieneAlgunoDeLosRoles(perfil,["SOPORTE"]) ? true
+      : (perfilTieneAlgunoDeLosRoles(perfil,["DOCENTE"])
+         && datos.docenteCorreo == request.auth.token.email && datos.horarioId == anterior.horarioId
+         && datos.fecha == anterior.fecha && docenteHorarioRecValido(datos,false)
+         ? true : gestionPuedeVincularReemplazoAsistenciaTaller(datos,anterior)))
+    : false;
+}
+
+function permiteCreacionRec(datos) {
+  // Ternario: una nómina inválida nunca debe ejecutar autorización de horario.
+  return nuevaAsistenciaRecValida(datos) ? autorizaCreacionRec(datos) : false;
+}
+
+function permiteEdicionRec(datos, anterior) {
+  return preservaNominaRec(datos,anterior) ? autorizaEdicionRec(datos,anterior) : false;
+}
+
+      /*
+       * GET puntual: Si.R.A. de Taller usa un ID determinístico por
+       * clase + fecha. Permitimos que un docente activo consulte también
+       * un ID todavía inexistente; si el documento existe, debe superar
+       * exactamente las mismas validaciones de acceso que antes.
+       */
+      allow get: if esSoporte()
+        || esGestionInstitucional()
+        || (
+          esDocentePorPerfil()
+          && (
+            !exists(
+              /databases/$(database)/documents/asistencias_clases/$(asistenciaId)
+            )
+
+            || resource.data.docenteCorreo
+              == request.auth.token.email
+
+            || resource.data.get("docenteTitularCorreo", "")
+              == request.auth.token.email
+
+            || docenteAsignadoActualPuedeLeerAsistenciaTaller(resource.data)
+
+            || reemplazoPuedeLeerAsistenciaTaller(resource.data)
+          )
+        );
+
+      /*
+       * Las consultas de colección conservan las condiciones anteriores.
+       * Educación Física continúa usando este camino.
+       */
+      allow list: if esSoporte()
+        || esGestionInstitucional()
+        || (
+          esDocentePorPerfil()
+          && (
+            resource.data.docenteCorreo
+              == request.auth.token.email
+
+            || resource.data.get("docenteTitularCorreo", "")
+              == request.auth.token.email
+
+            || docenteAsignadoActualPuedeLeerAsistenciaTaller(resource.data)
+
+            || reemplazoPuedeLeerAsistenciaTaller(resource.data)
+          )
+        );
+
+      allow create: if request.auth != null && resource == null
+        && permiteCreacionRec(request.resource.data);
+
+      allow update: if request.auth != null && resource != null
+        && permiteEdicionRec(request.resource.data,resource.data);
+
+      allow delete: if esSoporte();
+    }
+
+
+match /referentes_institucionales/{referenteId} {
+
+      /*
+       * Soporte puede consultar todos los referentes.
+       *
+       * Gestión, estudiantes y docentes solamente pueden
+       * consultar referentes activos.
+       */
+      allow get, list: if esSoporte()
+        || (
+          (
+            esGestionInstitucional()
+            || esAlumnoPorPerfil()
+            || esDocentePorPerfil()
+            || esDocenteApoyoPorPerfil()
+          )
+          && resource.data.estado == "ACTIVO"
+        );
+
+      /*
+       * Solo Soporte puede registrar o modificar referentes.
+       */
+      allow create, update: if esSoporte()
+
+        /*
+         * Cargos institucionales permitidos.
+         */
+        && request.resource.data.cargo in [
+          "DIRECTORA",
+          "VICE_DIRECTORA",
+          "SECRETARIO",
+          "PRO_SECRETARIO",
+          "ASISTENTE_ADMINISTRATIVO",
+          "PRECEPTOR"
+        ]
+
+        /*
+         * Estados permitidos.
+         */
+        && request.resource.data.estado in [
+          "ACTIVO",
+          "INACTIVO"
+        ]
+
+        /*
+         * Validación del alcance.
+         */
+        && (
+          /*
+           * Preceptor/a: debe tener un curso asignado.
+           */
+          (
+            request.resource.data.cargo == "PRECEPTOR"
+            && request.resource.data.alcance == "CURSO"
+            && request.resource.data.cursoId is string
+            && request.resource.data.cursoId.size() > 0
+            && request.resource.data.cursoNombre is string
+            && request.resource.data.cursoNombre.size() > 0
+          )
+
+          ||
+
+          /*
+           * Autoridades y personal de Secretaría:
+           * tienen alcance institucional y no llevan curso.
+           */
+          (
+            request.resource.data.cargo in [
+              "DIRECTORA",
+              "VICE_DIRECTORA",
+              "SECRETARIO",
+              "PRO_SECRETARIO",
+              "ASISTENTE_ADMINISTRATIVO"
+            ]
+            && request.resource.data.alcance == "INSTITUCIONAL"
+            && request.resource.data.cursoId == null
+            && request.resource.data.cursoNombre == null
+            && request.resource.data.cursoAnio == null
+            && request.resource.data.cursoDivision == null
+          )
+        );
+
+      /*
+       * Los registros no se eliminan físicamente.
+       * La baja se realiza cambiando el estado.
+       */
+      allow delete: if false;
+    }
+
+
+match /solicitudes_alta_alumnos/{uid} {
+
+      /*
+       * Un futuro alumno puede crear únicamente
+       * su propia solicitud.
+       *
+       * La identidad y el correo deben provenir
+       * de una autenticación válida con Google.
+       */
+      allow create: if usuarioAutenticado()
+
+        /*
+         * El documento pertenece exclusivamente
+         * al usuario autenticado.
+         */
+        && request.auth.uid == uid
+
+        /*
+         * La autenticación utilizada debe ser Google.
+         */
+        && request.auth.token.firebase.sign_in_provider == "google.com"
+
+        /*
+         * Debe existir un correo verificado.
+         */
+        && request.auth.token.email != null
+        && request.auth.token.email_verified == true
+
+        /*
+         * Si el correo ya pertenece a un usuario
+         * registrado del Portal, no necesita solicitar alta.
+         */
+        && !exists(
+          /databases/$(database)/documents/usuarios/$(request.auth.token.email)
+        )
+
+        /*
+         * Campos obligatorios.
+         */
+        && request.resource.data.keys().hasAll([
+          "uid",
+          "correo",
+          "nombreCompleto",
+          "dni",
+          "estado",
+          "fechaSolicitud"
+        ])
+
+        /*
+         * No se permite enviar ningún otro campo.
+         *
+         * El solicitante NO puede elegir:
+         * - rol
+         * - roles
+         * - tipoVinculo
+         * - estado administrativo
+         * - curso
+         * - permisos
+         */
+        && request.resource.data.keys().hasOnly([
+          "uid",
+          "correo",
+          "nombreCompleto",
+          "dni",
+          "estado",
+          "fechaSolicitud"
+        ])
+
+        /*
+         * UID y correo deben coincidir exactamente
+         * con la identidad autenticada.
+         */
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.correo == request.auth.token.email
+
+        /*
+         * Nombre válido.
+         */
+        && request.resource.data.nombreCompleto is string
+        && request.resource.data.nombreCompleto.size() >= 5
+        && request.resource.data.nombreCompleto.size() <= 120
+
+        /*
+         * DNI argentino: 7 u 8 números, sin puntos.
+         */
+        && request.resource.data.dni is string
+        && request.resource.data.dni.matches("^[0-9]{7,8}$")
+
+        /*
+         * Toda solicitud nueva nace obligatoriamente
+         * como PENDIENTE.
+         */
+        && request.resource.data.estado == "PENDIENTE"
+
+        /*
+         * La fecha la establece Firestore.
+         */
+        && request.resource.data.fechaSolicitud == request.time;
+
+
+      /*
+       * El solicitante puede consultar únicamente
+       * su propia solicitud.
+       *
+       * Soporte puede consultar cualquier solicitud.
+       */
+      allow get: if (
+        usuarioAutenticado()
+        && request.auth.uid == uid
+      )
+      || esSoporte();
+
+
+      /*
+       * Solamente Soporte puede listar solicitudes.
+       */
+      allow list: if esSoporte();
+
+
+      /*
+       * El solicitante jamás puede modificar ni
+       * eliminar una solicitud después de enviarla.
+       *
+       * Más adelante Soporte podrá aprobarla o rechazarla.
+       */
+      allow update, delete: if esSoporte();
+    }
+
+
+match /calificaciones_taller/{registroId} {
 
 function inicioFechaArgentina(anio, mes, dia) {
   return timestamp.date(anio, mes, dia)
     + duration.value(3, "h");
-}
-
-function fechaISOCalificacionesValida(fechaTexto) {
-  return fechaTexto is string
-    && fechaTexto.matches("^[0-9]{4}-[0-9]{2}-[0-9]{2}$");
 }
 
 function asignacionTallerActiva(
@@ -375,153 +1432,21 @@ function reemplazoCalificacionesVigente(
     );
 }
 
-/*
- * Variante liviana para ESCRITURA de un reemplazante de Taller.
- *
- * El reemplazo ya debe estar vinculado al espacio del registro mediante
- * reemplazosEspacioN[correo] == reemplazoId (lo valida docentePuedeEditarEspacioN).
- * Ese vínculo sólo puede ser sincronizado por los flujos administrativos.
- *
- * Para no volver a superar el límite de 1000 expresiones cuando una tercera
- * nota genera TRIM AUTO en la misma escritura, aquí se valida únicamente el
- * documento de reemplazo vigente. No se vuelve a leer la asignación titular:
- * asignacionId, curso, espacio y ciclo ya deben coincidir entre el reemplazo
- * vinculado y el Registro de Calificaciones.
- */
-function reemplazoCalificacionesVigenteEscritura(
-  reemplazoId,
-  asignacionId,
-  cursoId,
-  espacioId,
-  cicloLectivo
-) {
-  let rutaReemplazo =
-    /databases/$(database)/documents/reemplazos_docentes/$(reemplazoId);
-  let reemplazo = get(rutaReemplazo).data;
-  let fechaDesde = reemplazo.get("fechaDesde", "");
-  let fechaHasta = reemplazo.get("fechaHasta", "");
-
-  return reemplazoId is string
-    && reemplazoId.size() > 0
-    && exists(rutaReemplazo)
-    && reemplazo.get("estado", "") == "ACTIVO"
-    && reemplazo.get("tipoHorario", "") == "TALLER"
-    && reemplazo.get("reemplazanteCorreo", "")
-      == request.auth.token.email
-    && reemplazo.get("asignacionTitularId", "") == asignacionId
-    && reemplazo.get("cursoId", "") == cursoId
-    && reemplazo.get("espacioId", "") == espacioId
-    && reemplazo.get("cicloLectivo", 0) == cicloLectivo
-    && fechaDesde is string
-    && fechaDesde.size() == 10
-    && fechaHasta is string
-    && fechaHasta.size() == 10
-    && request.time >= inicioDiaArgentina(fechaDesde)
-    && request.time < finDiaArgentinaExclusivo(fechaHasta);
+function reemplazoCalificacionesVigenteEscritura(reemplazoId, asignacionId, cursoId, espacioId, cicloLectivo) {
+  // Los campos son obligatorios en un reemplazo válido. Un documento inexistente
+  // o incompleto no autoriza. Una sola lectura, sin exists() redundante.
+  let r = get(/databases/$(database)/documents/reemplazos_docentes/$(reemplazoId)).data;
+  return reemplazoId is string && reemplazoId.size() > 0
+    && r.estado == "ACTIVO" && r.tipoHorario == "TALLER"
+    && r.reemplazanteCorreo == request.auth.token.email
+    && r.asignacionTitularId == asignacionId && r.cursoId == cursoId
+    && r.espacioId == espacioId && r.cicloLectivo == cicloLectivo
+    && r.fechaDesde is string && r.fechaDesde.size() == 10
+    && r.fechaHasta is string && r.fechaHasta.size() == 10
+    && request.time >= inicioDiaArgentina(r.fechaDesde)
+    && request.time < finDiaArgentinaExclusivo(r.fechaHasta);
 }
 
-function docentePuedeEditarEspacio1(datos, reemplazoId) {
-  let correo = request.auth.token.email;
-  let reemplazoVinculado = datos
-    .get("reemplazosEspacio1", {})
-    .get(correo, "");
-
-  return esDocentePorPerfil()
-    && (
-      reemplazoId is string
-      && reemplazoId.size() > 0
-        ? (
-            reemplazoId == reemplazoVinculado
-            && reemplazoCalificacionesVigenteEscritura(
-              reemplazoId,
-              datos.get("espacio1AsignacionId", ""),
-              datos.get("cursoId", ""),
-              datos.get("espacio1Id", ""),
-              datos.get("cicloLectivo", 0)
-            )
-          )
-        : asignacionTallerActiva(
-            datos.get("espacio1AsignacionId", ""),
-            datos.get("cursoId", ""),
-            datos.get("espacio1Id", ""),
-            datos.get("cicloLectivo", 0),
-            correo
-          )
-    );
-}
-
-function docentePuedeEditarEspacio2(datos, reemplazoId) {
-  let correo = request.auth.token.email;
-  let reemplazoVinculado = datos
-    .get("reemplazosEspacio2", {})
-    .get(correo, "");
-
-  return esDocentePorPerfil()
-    && (
-      reemplazoId is string
-      && reemplazoId.size() > 0
-        ? (
-            reemplazoId == reemplazoVinculado
-            && reemplazoCalificacionesVigenteEscritura(
-              reemplazoId,
-              datos.get("espacio2AsignacionId", ""),
-              datos.get("cursoId", ""),
-              datos.get("espacio2Id", ""),
-              datos.get("cicloLectivo", 0)
-            )
-          )
-        : asignacionTallerActiva(
-            datos.get("espacio2AsignacionId", ""),
-            datos.get("cursoId", ""),
-            datos.get("espacio2Id", ""),
-            datos.get("cicloLectivo", 0),
-            correo
-          )
-    );
-}
-
-function docentePuedeEditarEspacio3(datos, reemplazoId) {
-  let correo = request.auth.token.email;
-  let reemplazoVinculado = datos
-    .get("reemplazosEspacio3", {})
-    .get(correo, "");
-
-  return esDocentePorPerfil()
-    && (
-      reemplazoId is string
-      && reemplazoId.size() > 0
-        ? (
-            reemplazoId == reemplazoVinculado
-            && reemplazoCalificacionesVigenteEscritura(
-              reemplazoId,
-              datos.get("espacio3AsignacionId", ""),
-              datos.get("cursoId", ""),
-              datos.get("espacio3Id", ""),
-              datos.get("cicloLectivo", 0)
-            )
-          )
-        : asignacionTallerActiva(
-            datos.get("espacio3AsignacionId", ""),
-            datos.get("cursoId", ""),
-            datos.get("espacio3Id", ""),
-            datos.get("cicloLectivo", 0),
-            correo
-          )
-    );
-}
-
-/*
- * Permiso para campos compartidos de Taller (TRIM, Final, Diciembre y Febrero).
- *
- * Para una asignación directa conserva la lógica histórica: alcanza con que el
- * docente tenga activa cualquiera de las tres asignaciones del curso.
- *
- * Para un reemplazo temporal se evita encadenar las tres funciones
- * docentePuedeEditarEspacioN(), porque cada una vuelve a evaluar el perfil y
- * puede hacer crecer innecesariamente el costo de la regla. Primero se ubica
- * en cuál de los tres espacios está vinculado el reemplazo y luego se valida
- * exactamente ese único reemplazo.
- */
 function docentePuedeEditarCompartido(datos, reemplazoId) {
   let correo = request.auth.token.email;
   let reemplazoEspacio1 = datos
@@ -672,28 +1597,17 @@ function configuracionPeriodosCalificacionesValida(datos) {
     );
 }
 
-
-// REC-05.8 — controles de calendario, nómina y cierre (15 por clase). La base la certifica únicamente Soporte.
-function periodosRec(datos) {
-  let id = string(datos.get("cicloLectivo", 0));
-  let ruta = /databases/$(database)/documents/configuracion_periodos/$(id);
-  return exists(ruta) ? get(ruta).data : {};
-}
-function periodoRecConfigurado(p) {
-  return p != null && fechaISOCalificacionesValida(p.get("recuperatoriosInicio", ""))
-    && fechaISOCalificacionesValida(p.get("recuperatoriosFin", ""))
-    && inicioDiaArgentina(p.recuperatoriosInicio) <= inicioDiaArgentina(p.recuperatoriosFin)
-    && p.recuperatoriosFin == p.get("trimestre3Fin", "");
-}
 function enRecuperatorios(datos) {
   let p = periodosRec(datos);
   return periodoRecConfigurado(p) && request.time >= inicioDiaArgentina(p.recuperatoriosInicio)
     && request.time < finDiaArgentinaExclusivo(p.recuperatoriosFin);
 }
+
 function baseRecActiva(datos) {
   let b = datos.get("recuperatoriosBase", {});
   return fechaISOCalificacionesValida(b.get("fin", "")) && request.time < finDiaArgentinaExclusivo(b.fin);
 }
+
 function matriculaRecValida(datos) {
   let ids = datos.get("alumnosObligatorios", null);
   let ex = datos.get("alumnosExceptuados", null);
@@ -701,19 +1615,20 @@ function matriculaRecValida(datos) {
     && ids.toSet().intersection(ex.toSet()).size() == 0 && datos.alumnos.keys().hasAll(ids) && datos.alumnos.keys().hasAll(ex)
     && ids.size()+ex.size() == datos.alumnos.size();
 }
+
 function auditoriaRec(nuevo) {
   return nuevo.get("actualizadoPor", "") == request.auth.token.email && nuevo.get("actualizadoEn", null) == request.time;
 }
-function esCicloRecVigente(datos) {
-  return datos.get("cicloLectivo", 0) == get(/databases/$(database)/documents/configuracion_institucional/ciclo_lectivo).data.cicloVigente;
-}
+
 function certificacionRecValida(nuevo, anterior) {
   return esSoporte() && esCicloRecVigente(anterior) && nuevo.diff(anterior).affectedKeys().hasOnly(["alumnosObligatorios","alumnosExceptuados","actualizadoEn","actualizadoPor"])
     && !baseRecActiva(anterior) && matriculaRecValida(nuevo) && auditoriaRec(nuevo);
 }
+
 function listaRecValida(lista, ids) {
   return lista is list && lista.size() == lista.toSet().size() && ids.hasAll(lista);
 }
+
 function preparacionRecValida(nuevo, anterior) {
   let b = nuevo.get("recuperatoriosBase", {});
   let p = periodosRec(anterior);
@@ -728,6 +1643,7 @@ function preparacionRecValida(nuevo, anterior) {
     && b.grupo1.size() + b.grupo2.size() == ids.size() && b.grupo1.toSet().intersection(b.grupo2.toSet()).size() == 0
     && listaRecValida(b.obligatorios1, ids) && listaRecValida(b.obligatorios2, ids) && listaRecValida(b.obligatorios3, ids);
 }
+
 function confirmacionRecArea(nuevo, anterior, a) {
   let old = anterior.get("recuperatorios", {});
   let now = nuevo.get("recuperatorios", {});
@@ -748,8 +1664,9 @@ function confirmacionRecArea(nuevo, anterior, a) {
     && b.grupo1.hasAll(c.grupo1) && b.grupo2.hasAll(c.grupo2)
     && c.grupo1.size() + c.grupo2.size() == c.alumnos.size()
     && c.grupo1.toSet().intersection(c.grupo2.toSet()).size() == 0
-    && (esSoporte() || (a == "1" ? docentePuedeEditarEspacio1(anterior, rep) : a == "2" ? docentePuedeEditarEspacio2(anterior, rep) : docentePuedeEditarEspacio3(anterior, rep)));
+    && (esSoporte() || docentePuedeEditarEspacioRec(anterior, rep, a == "1" ? 1 : a == "2" ? 2 : 3));
 }
+
 function cambioRecValido(nuevo, anterior) {
   let claves = nuevo.diff(anterior).affectedKeys();
   let diff = nuevo.get("recuperatorios", {}).diff(anterior.get("recuperatorios", {})).affectedKeys();
@@ -758,11 +1675,13 @@ function cambioRecValido(nuevo, anterior) {
     : diff.hasOnly(["2"]) && diff.hasAll(["2"]) ? confirmacionRecArea(nuevo, anterior, "2")
     : diff.hasOnly(["3"]) && diff.hasAll(["3"]) && confirmacionRecArea(nuevo, anterior, "3");
 }
+
 function mapaRecCompleto(m, ids) {
   // Las escrituras individuales existentes garantizan notas numéricas válidas o null.
   // Un null heredado incluso de un exalumno bloquea preventivamente el cierre.
   return m.keys().hasAll(ids) && !m.values().hasAny([null]);
 }
+
 function cierreRecCompleto(datos, t) {
   let ids = datos.get("alumnosObligatorios", []);
   let pref = "trim"+string(t);
@@ -770,195 +1689,9 @@ function cierreRecCompleto(datos, t) {
     && mapaRecCompleto(datos[pref+"Espacio2"], ids) && mapaRecCompleto(datos[pref+"Espacio3"], ids)
     && mapaRecCompleto(datos[pref+"Resultado"], ids);
 }
-function cierreRecSinProceso(datos) {
-  let p = periodosRec(datos);
-  let cs = datos.get("recuperatorios", {});
-  return !periodoRecConfigurado(p) || request.time >= finDiaArgentinaExclusivo(p.recuperatoriosFin)
-    || (cs.keys().hasAll(["1","2","3"]) && cs["1"].alumnos.size() == 0 && cs["2"].alumnos.size() == 0 && cs["3"].alumnos.size() == 0
-      && cs["1"].inicio == p.recuperatoriosInicio && cs["1"].fin == p.recuperatoriosFin
-      && cs["2"].inicio == p.recuperatoriosInicio && cs["2"].fin == p.recuperatoriosFin
-      && cs["3"].inicio == p.recuperatoriosInicio && cs["3"].fin == p.recuperatoriosFin);
-}
-function fechaAsistenciaRecValida(datos, p) {
-  let fecha = datos.get("fecha", "");
-  let ciclo = datos.get("cicloLectivo", 0);
-  let fin = p.get("trimestre3Fin", "");
-  return fechaISOCalificacionesValida(fecha) && ciclo is int && int(fecha[0:4]) == ciclo
-    && esCicloRecVigente(datos)
-    && (!fechaISOCalificacionesValida(fin) || (fecha <= fin
-      && inicioDiaArgentina(fecha) < finDiaArgentinaExclusivo(fin)
-      && request.time < finDiaArgentinaExclusivo(fin)));
-}
-function fechaEnRec(datos, p) {
-  let inicio = p.get("recuperatoriosInicio", "");
-  let fin = p.get("recuperatoriosFin", "");
-  let fecha = datos.get("fecha", "");
-  return fechaISOCalificacionesValida(inicio) && fechaISOCalificacionesValida(fin)
-    && inicio <= fin && fin == p.get("trimestre3Fin", "")
-    && fechaISOCalificacionesValida(fecha) && fecha >= inicio && fecha <= fin;
-}
-
-
-
-
-
-
-
-
-
-
-function recProyectarIds(r) {
-  let cantidad = r.size();
-  let x = r.concat(r);
-  return cantidad == 0 ? [] : (cantidad <= 1 ? [x[0].alumnoId] : (cantidad <= 2 ? [x[0].alumnoId, x[1].alumnoId] : (cantidad <= 4 ? [x[0].alumnoId, x[1].alumnoId, x[2].alumnoId, x[3].alumnoId] : (cantidad <= 8 ? [x[0].alumnoId, x[1].alumnoId, x[2].alumnoId, x[3].alumnoId, x[4].alumnoId, x[5].alumnoId, x[6].alumnoId, x[7].alumnoId] : (cantidad <= 16 ? [x[0].alumnoId, x[1].alumnoId, x[2].alumnoId, x[3].alumnoId, x[4].alumnoId, x[5].alumnoId, x[6].alumnoId, x[7].alumnoId, x[8].alumnoId, x[9].alumnoId, x[10].alumnoId, x[11].alumnoId, x[12].alumnoId, x[13].alumnoId, x[14].alumnoId, x[15].alumnoId] : (cantidad <= 32 ? [x[0].alumnoId, x[1].alumnoId, x[2].alumnoId, x[3].alumnoId, x[4].alumnoId, x[5].alumnoId, x[6].alumnoId, x[7].alumnoId, x[8].alumnoId, x[9].alumnoId, x[10].alumnoId, x[11].alumnoId, x[12].alumnoId, x[13].alumnoId, x[14].alumnoId, x[15].alumnoId, x[16].alumnoId, x[17].alumnoId, x[18].alumnoId, x[19].alumnoId, x[20].alumnoId, x[21].alumnoId, x[22].alumnoId, x[23].alumnoId, x[24].alumnoId, x[25].alumnoId, x[26].alumnoId, x[27].alumnoId, x[28].alumnoId, x[29].alumnoId, x[30].alumnoId, x[31].alumnoId] : [x[0].alumnoId, x[1].alumnoId, x[2].alumnoId, x[3].alumnoId, x[4].alumnoId, x[5].alumnoId, x[6].alumnoId, x[7].alumnoId, x[8].alumnoId, x[9].alumnoId, x[10].alumnoId, x[11].alumnoId, x[12].alumnoId, x[13].alumnoId, x[14].alumnoId, x[15].alumnoId, x[16].alumnoId, x[17].alumnoId, x[18].alumnoId, x[19].alumnoId, x[20].alumnoId, x[21].alumnoId, x[22].alumnoId, x[23].alumnoId, x[24].alumnoId, x[25].alumnoId, x[26].alumnoId, x[27].alumnoId, x[28].alumnoId, x[29].alumnoId, x[30].alumnoId, x[31].alumnoId, x[32].alumnoId, x[33].alumnoId, x[34].alumnoId, x[35].alumnoId, x[36].alumnoId, x[37].alumnoId, x[38].alumnoId, x[39].alumnoId, x[40].alumnoId, x[41].alumnoId, x[42].alumnoId, x[43].alumnoId, x[44].alumnoId, x[45].alumnoId, x[46].alumnoId, x[47].alumnoId, x[48].alumnoId, x[49].alumnoId]))))))[0:cantidad];
-}
-function recProyectarEstados(r) {
-  let cantidad = r.size();
-  let x = r.concat(r);
-  return cantidad == 0 ? [] : (cantidad <= 1 ? [x[0].estado] : (cantidad <= 2 ? [x[0].estado, x[1].estado] : (cantidad <= 4 ? [x[0].estado, x[1].estado, x[2].estado, x[3].estado] : (cantidad <= 8 ? [x[0].estado, x[1].estado, x[2].estado, x[3].estado, x[4].estado, x[5].estado, x[6].estado, x[7].estado] : (cantidad <= 16 ? [x[0].estado, x[1].estado, x[2].estado, x[3].estado, x[4].estado, x[5].estado, x[6].estado, x[7].estado, x[8].estado, x[9].estado, x[10].estado, x[11].estado, x[12].estado, x[13].estado, x[14].estado, x[15].estado] : (cantidad <= 32 ? [x[0].estado, x[1].estado, x[2].estado, x[3].estado, x[4].estado, x[5].estado, x[6].estado, x[7].estado, x[8].estado, x[9].estado, x[10].estado, x[11].estado, x[12].estado, x[13].estado, x[14].estado, x[15].estado, x[16].estado, x[17].estado, x[18].estado, x[19].estado, x[20].estado, x[21].estado, x[22].estado, x[23].estado, x[24].estado, x[25].estado, x[26].estado, x[27].estado, x[28].estado, x[29].estado, x[30].estado, x[31].estado] : [x[0].estado, x[1].estado, x[2].estado, x[3].estado, x[4].estado, x[5].estado, x[6].estado, x[7].estado, x[8].estado, x[9].estado, x[10].estado, x[11].estado, x[12].estado, x[13].estado, x[14].estado, x[15].estado, x[16].estado, x[17].estado, x[18].estado, x[19].estado, x[20].estado, x[21].estado, x[22].estado, x[23].estado, x[24].estado, x[25].estado, x[26].estado, x[27].estado, x[28].estado, x[29].estado, x[30].estado, x[31].estado, x[32].estado, x[33].estado, x[34].estado, x[35].estado, x[36].estado, x[37].estado, x[38].estado, x[39].estado, x[40].estado, x[41].estado, x[42].estado, x[43].estado, x[44].estado, x[45].estado, x[46].estado, x[47].estado, x[48].estado, x[49].estado]))))))[0:cantidad];
-}
-function registrosNominaRecValidos(registros, ids) {
-  return registros is list && ids is list && ids.size() > 0 && ids.size() <= 15
-    && registros.size() == ids.size()
-    && recProyectarIds(registros) == ids
-    && recProyectarEstados(registros).hasOnly(["PRESENTE","AUSENTE","TARDE"]);
-}
-function recNominaHistoricaIgual(n, a) {
-  return n is list && a is list && n.size() == a.size() && a.size() <= 15
-    && recProyectarIds(n) == recProyectarIds(a)
-    && recProyectarEstados(n).hasOnly(["PRESENTE","AUSENTE","TARDE"]);
-}
-function nominaAsistenciaRecValida(datos, p) {
-  let inicio = p.get("recuperatoriosInicio", "");
-  let fin = p.get("recuperatoriosFin", "");
-  return datos.get("tipoHorario", "") != "TALLER" || !(int(datos.get("cursoAnio", 0)) in [1,2])
-    ? true
-    : (inicio == "" && fin == "" ? true
-      : (fechaISOCalificacionesValida(inicio) && fechaISOCalificacionesValida(fin)
-         && inicio <= fin && fin == p.get("trimestre3Fin", "")
-         ? (datos.fecha < inicio ? true : nominaTallerRecValida(datos,p)) : false));
-}
-function nuevaAsistenciaRecValida(datos) {
-  let p = periodosRec(datos);
-  return fechaAsistenciaRecValida(datos,p) ? nominaAsistenciaRecValida(datos,p) : false;
-}
-function nominaTallerRecValida(datos,p) {
-  let id = string(datos.cicloLectivo)+"__"+datos.cursoId;
-  let r = get(/databases/$(database)/documents/calificaciones_taller/$(id)).data;
-  let a = datos.espacioId == r.get("espacio1Id", "") ? "1" : datos.espacioId == r.get("espacio2Id", "") ? "2" : datos.espacioId == r.get("espacio3Id", "") ? "3" : "";
-  let c = r.get("recuperatorios", {}).get(a, {});
-  let ids = datos.grupoTaller == "G1" ? c.get("grupo1",[]) : datos.grupoTaller == "G2" ? c.get("grupo2",[]) : [];
-  return a != "" && c.get("inicio", "") == p.recuperatoriosInicio && c.get("fin", "") == p.recuperatoriosFin
-    && registrosNominaRecValidos(datos.registros, ids);
-}
-
-
-
-
-
-
-
-
-
-
-
-function preservaNominaRec(nuevo, anterior) {
-  let a = anterior.get("registros", []);
-  let n = nuevo.get("registros", []);
-  return n == a || !fechaEnRec(anterior, periodosRec(anterior)) || recNominaHistoricaIgual(n, a);
-}
-
-
-
-function plazoRecValido(p, t, ciclo) {
-  let fin = p.get("trimestre"+string(t)+"Fin", "");
-  let plazo = p.get("trimestre"+string(t)+"CargaFin", fin);
-  return fechaISOCalificacionesValida(fin) && fechaISOCalificacionesValida(plazo)
-    && int(plazo[0:4]) == ciclo && inicioDiaArgentina(plazo) >= inicioDiaArgentina(fin);
-}
-function configRecNuevaValida(p) {
-  let ciclo = p.get("cicloLectivo", 0);
-  let i = p.get("recuperatoriosInicio", "");
-  let f = p.get("recuperatoriosFin", "");
-  return ciclo is int && plazoRecValido(p,1,ciclo) && plazoRecValido(p,2,ciclo) && plazoRecValido(p,3,ciclo)
-    && ((i == "" && f == "") || (periodoRecConfigurado(p) && int(i[0:4]) == ciclo && int(f[0:4]) == ciclo
-      && inicioDiaArgentina(i) >= inicioDiaArgentina(p.trimestre3Inicio)
-      && inicioDiaArgentina(p.trimestre3CargaFin) > inicioDiaArgentina(f)));
-}
-function tocaConfigRec(nuevo, anterior) {
-  return nuevo.diff(anterior).affectedKeys().hasAny(["recuperatoriosInicio","recuperatoriosFin","trimestre1CargaFin","trimestre2CargaFin","trimestre3CargaFin"]) || (periodoRecConfigurado(anterior) && nuevo.diff(anterior).affectedKeys().hasAny(["trimestre3Fin"]));
-}
-function fechasRecNoAlteradas(nuevo, anterior) {
-  return !periodoRecConfigurado(anterior) || request.time < inicioDiaArgentina(anterior.recuperatoriosInicio)
-    || !nuevo.diff(anterior).affectedKeys().hasAny(["recuperatoriosInicio","recuperatoriosFin","trimestre3Fin"]);
-}
-
-function trimestre1CalificacionesAbierto(datos) {
-  let cicloId = datos.get("cicloLectivoDocId", "");
-  let rutaPeriodos =
-    /databases/$(database)/documents/configuracion_periodos/$(cicloId);
-  let periodos = get(rutaPeriodos).data;
-  let inicio = periodos.get("trimestre1Inicio", "");
-  let fin = periodos.get("trimestre1CargaFin", periodos.get("trimestre1Fin", ""));
-
-  return exists(rutaPeriodos)
-    && periodos.get("cicloLectivo", 0) == datos.get("cicloLectivo", 0)
-    && fechaISOCalificacionesValida(inicio)
-    && fechaISOCalificacionesValida(fin)
-    && request.time >= inicioDiaArgentina(inicio)
-    && request.time < finDiaArgentinaExclusivo(fin);
-}
-
-function trimestre2CalificacionesAbierto(datos) {
-  let cicloId = datos.get("cicloLectivoDocId", "");
-  let rutaPeriodos =
-    /databases/$(database)/documents/configuracion_periodos/$(cicloId);
-  let periodos = get(rutaPeriodos).data;
-  let inicio = periodos.get("trimestre2Inicio", "");
-  let fin = periodos.get("trimestre2CargaFin", periodos.get("trimestre2Fin", ""));
-
-  return exists(rutaPeriodos)
-    && periodos.get("cicloLectivo", 0) == datos.get("cicloLectivo", 0)
-    && fechaISOCalificacionesValida(inicio)
-    && fechaISOCalificacionesValida(fin)
-    && request.time >= inicioDiaArgentina(inicio)
-    && request.time < finDiaArgentinaExclusivo(fin);
-}
 
 function trimestre3CalificacionesAbierto(datos) {
-  let cicloId = datos.get("cicloLectivoDocId", "");
-  let rutaPeriodos =
-    /databases/$(database)/documents/configuracion_periodos/$(cicloId);
-  let periodos = get(rutaPeriodos).data;
-  let inicio = periodos.get("trimestre3Inicio", "");
-  let fin = periodos.get("trimestre3CargaFin", periodos.get("trimestre3Fin", ""));
-
-  return exists(rutaPeriodos)
-    && periodos.get("cicloLectivo", 0) == datos.get("cicloLectivo", 0)
-    && fechaISOCalificacionesValida(inicio)
-    && fechaISOCalificacionesValida(fin)
-    && request.time >= inicioDiaArgentina(inicio)
-    && request.time < finDiaArgentinaExclusivo(fin);
-}
-
-
-/*
- * Un trimestre confirmado queda bloqueado para las notas de Taller y TRIM.
- * Los documentos anteriores a esta mejora no tienen cierresTrimestres;
- * en ese caso se consideran abiertos.
- */
-function trimestre1Cerrado(datos) {
-  return datos.get(
-    ["cierresTrimestres", "1", "estado"],
-    "ABIERTO"
-  ) == "CERRADO";
-}
-
-function trimestre2Cerrado(datos) {
-  return datos.get(
-    ["cierresTrimestres", "2", "estado"],
-    "ABIERTO"
-  ) == "CERRADO";
+  return trimestreCalificacionesAbiertoRec(datos, 3);
 }
 
 function trimestre3Cerrado(datos) {
@@ -966,22 +1699,6 @@ function trimestre3Cerrado(datos) {
     ["cierresTrimestres", "3", "estado"],
     "ABIERTO"
   ) == "CERRADO";
-}
-
-function trimestre1EditableCalificaciones(datos) {
-  return trimestre1CalificacionesAbierto(datos)
-    && !trimestre1Cerrado(datos);
-}
-
-function trimestre2EditableCalificaciones(datos) {
-  return trimestre2CalificacionesAbierto(datos)
-    && !trimestre2Cerrado(datos);
-}
-
-function trimestre3EditableCalificaciones(datos) {
-  return trimestre3CalificacionesAbierto(datos)
-    && !enRecuperatorios(datos)
-    && !trimestre3Cerrado(datos);
 }
 
 function calificacionFinalAbierta(datos) {
@@ -1051,87 +1768,21 @@ function entradaNotaEspecialValida(entrada) {
     && entrada.get("en", null) == request.time;
 }
 
-function entradaTrimManualValida(entrada) {
-  return entrada is map
-    && entrada.keys().hasOnly([
-      "valor",
-      "modo",
-      "por",
-      "en"
-    ])
-    && entrada.get("valor", 0) is int
-    && entrada.get("valor", 0) >= 1
-    && entrada.get("valor", 0) <= 10
-    && entrada.get("modo", "") == "MANUAL"
-    && entrada.get("por", "") == request.auth.token.email
-    && entrada.get("en", null) == request.time;
-}
 
-function entradaTrimAutoValida(entrada, valorEsperado) {
-  return entrada is map
-    && entrada.keys().hasOnly([
-      "valor",
-      "modo",
-      "por",
-      "en"
-    ])
-    && entrada.get("valor", 0) is int
-    && entrada.get("valor", 0) == valorEsperado
-    && entrada.get("modo", "") == "AUTO"
-    && entrada.get("por", "") == request.auth.token.email
-    && entrada.get("en", null) == request.time;
-}
 
-function notaCargada(mapaNotas, alumnoId) {
-  let entrada = mapaNotas.get(alumnoId, null);
 
-  return entrada is map
-    && entrada.get("valor", 0) is int
-    && entrada.get("valor", 0) >= 1
-    && entrada.get("valor", 0) <= 10;
-}
 
-function valorNota(mapaNotas, alumnoId) {
-  return mapaNotas.get(alumnoId, {}).get("valor", 0);
-}
 
-function tresNotasCargadas(mapa1, mapa2, mapa3, alumnoId) {
-  return notaCargada(mapa1, alumnoId)
-    && notaCargada(mapa2, alumnoId)
-    && notaCargada(mapa3, alumnoId);
-}
 
-function menorDeTres(a, b, c) {
-  return a <= b && a <= c
-    ? a
-    : (
-      b <= c
-        ? b
-        : c
-    );
-}
 
-function redondeoInstitucional(promedio) {
-  return promedio - math.floor(promedio) > 0.5
-    ? math.ceil(promedio)
-    : math.floor(promedio);
-}
 
-function resultadoAutomatico(mapa1, mapa2, mapa3, alumnoId) {
-  let a = valorNota(mapa1, alumnoId);
-  let b = valorNota(mapa2, alumnoId);
-  let c = valorNota(mapa3, alumnoId);
 
-  return a < 6 || b < 6 || c < 6
-    ? menorDeTres(a, b, c)
-    : redondeoInstitucional((a + b + c) / 3.0);
-}
 
-function soloCambiaAlumno(mapaNuevo, mapaAnterior, alumnoId) {
-  let claves = mapaNuevo.diff(mapaAnterior).affectedKeys();
 
-  return claves.hasOnly([alumnoId]);
-}
+
+
+
+
 
 function cambiaExactamenteAlumno(mapaNuevo, mapaAnterior, alumnoId) {
   let claves = mapaNuevo.diff(mapaAnterior).affectedKeys();
@@ -1176,114 +1827,6 @@ function alumnoOperacionExiste(datos) {
   return alumnoId is string
     && alumnoId.size() > 0
     && alumnoId in datos.alumnos;
-}
-
-function resultadoTrim1Consistente(nuevo, anterior, alumnoId) {
-  let entradaAntes = anterior.trim1Resultado.get(alumnoId, null);
-  let entradaNueva = nuevo.trim1Resultado.get(alumnoId, null);
-
-  let notasCompletas = tresNotasCargadas(
-    nuevo.trim1Espacio1,
-    nuevo.trim1Espacio2,
-    nuevo.trim1Espacio3,
-    alumnoId
-  );
-
-  let eraManual = entradaAntes is map
-    && entradaAntes.get("modo", "") == "MANUAL";
-
-  return soloCambiaAlumno(
-      nuevo.trim1Resultado,
-      anterior.trim1Resultado,
-      alumnoId
-    )
-    && (
-      !notasCompletas
-        ? entradaNueva == null
-        : eraManual
-          ? entradaNueva == entradaAntes
-          : entradaTrimAutoValida(
-              entradaNueva,
-              resultadoAutomatico(
-                nuevo.trim1Espacio1,
-                nuevo.trim1Espacio2,
-                nuevo.trim1Espacio3,
-                alumnoId
-              )
-            )
-    );
-}
-
-function resultadoTrim2Consistente(nuevo, anterior, alumnoId) {
-  let entradaAntes = anterior.trim2Resultado.get(alumnoId, null);
-  let entradaNueva = nuevo.trim2Resultado.get(alumnoId, null);
-
-  let notasCompletas = tresNotasCargadas(
-    nuevo.trim2Espacio1,
-    nuevo.trim2Espacio2,
-    nuevo.trim2Espacio3,
-    alumnoId
-  );
-
-  let eraManual = entradaAntes is map
-    && entradaAntes.get("modo", "") == "MANUAL";
-
-  return soloCambiaAlumno(
-      nuevo.trim2Resultado,
-      anterior.trim2Resultado,
-      alumnoId
-    )
-    && (
-      !notasCompletas
-        ? entradaNueva == null
-        : eraManual
-          ? entradaNueva == entradaAntes
-          : entradaTrimAutoValida(
-              entradaNueva,
-              resultadoAutomatico(
-                nuevo.trim2Espacio1,
-                nuevo.trim2Espacio2,
-                nuevo.trim2Espacio3,
-                alumnoId
-              )
-            )
-    );
-}
-
-function resultadoTrim3Consistente(nuevo, anterior, alumnoId) {
-  let entradaAntes = anterior.trim3Resultado.get(alumnoId, null);
-  let entradaNueva = nuevo.trim3Resultado.get(alumnoId, null);
-
-  let notasCompletas = tresNotasCargadas(
-    nuevo.trim3Espacio1,
-    nuevo.trim3Espacio2,
-    nuevo.trim3Espacio3,
-    alumnoId
-  );
-
-  let eraManual = entradaAntes is map
-    && entradaAntes.get("modo", "") == "MANUAL";
-
-  return soloCambiaAlumno(
-      nuevo.trim3Resultado,
-      anterior.trim3Resultado,
-      alumnoId
-    )
-    && (
-      !notasCompletas
-        ? entradaNueva == null
-        : eraManual
-          ? entradaNueva == entradaAntes
-          : entradaTrimAutoValida(
-              entradaNueva,
-              resultadoAutomatico(
-                nuevo.trim3Espacio1,
-                nuevo.trim3Espacio2,
-                nuevo.trim3Espacio3,
-                alumnoId
-              )
-            )
-    );
 }
 
 function estructuraRegistroCalificacionesValida(datos) {
@@ -1392,10 +1935,54 @@ function soportePuedeCrearRegistroCalificaciones(datos) {
     && datos.get("actualizadoEn", null) == request.time;
 }
 
-function soportePuedeSincronizarRegistroCalificaciones(nuevo, anterior) {
-  let claves = nuevo.diff(anterior).affectedKeys();
+// REC-07: los mapas académicos y cierres no se pueden cambiar en esta ruta.
+// La lista de claves permitidas garantiza que esos campos permanezcan intactos.
+// La creación conserva la validación completa; aquí se valida la estructura editable.
+function estructuraSincronizacionCalificacionesValida(datos) {
+  return datos.cicloLectivo is int
+    && datos.cicloLectivo >= 2020
+    && datos.cicloLectivo <= 2100
+    && datos.cicloLectivoDocId is string
+    && datos.cicloLectivoDocId.matches("^[0-9]{4}$")
+    && int(datos.cicloLectivoDocId)
+      == datos.cicloLectivo
+    && datos.cursoId is string
+    && datos.cursoId.size() > 0
+    && datos.get("cursoNombre", "") is string
+    && datos.cursoAnio in [1, 2]
+    && datos.get("cursoDivision", "") is string
+    && datos.espacio1Id is string
+    && datos.espacio1Id.size() > 0
+    && datos.espacio2Id is string
+    && datos.espacio2Id.size() > 0
+    && datos.espacio3Id is string
+    && datos.espacio3Id.size() > 0
+    && datos.espacio1Id != datos.espacio2Id
+    && datos.espacio1Id != datos.espacio3Id
+    && datos.espacio2Id != datos.espacio3Id
+    && datos.get("espacio1Nombre", "") is string
+    && datos.get("espacio2Nombre", "") is string
+    && datos.get("espacio3Nombre", "") is string
+    && datos.get("espacio1DocenteCorreo", "") is string
+    && datos.get("espacio2DocenteCorreo", "") is string
+    && datos.get("espacio3DocenteCorreo", "") is string
+    && datos.get("espacio1AsignacionId", "") is string
+    && datos.get("espacio2AsignacionId", "") is string
+    && datos.get("espacio3AsignacionId", "") is string
+    && datos.get("reemplazosEspacio1", {}) is map
+    && datos.get("reemplazosEspacio2", {}) is map
+    && datos.get("reemplazosEspacio3", {}) is map
+    && datos.get("alumnos", {}) is map;
+}
 
-  return esSoporte()
+function soportePuedeSincronizarRegistroCalificaciones(nuevo, anterior, claves) {
+
+  let perfil = perfilUsuario();
+  let rol = perfil.get("rol", "");
+  let roles = perfil.get("roles", []);
+  return perfilActivo(perfil)
+    && (rol == "SOPORTE" || (roles is list && "SOPORTE" in roles))
+    && rol != "DOCENTE_APOYO" && !(roles is list && "DOCENTE_APOYO" in roles)
     && claves.hasOnly([
       "cursoNombre",
       "cursoAnio",
@@ -1421,24 +2008,24 @@ function soportePuedeSincronizarRegistroCalificaciones(nuevo, anterior) {
       "actualizadoEn",
       "actualizadoPor"
     ])
-    && estructuraRegistroCalificacionesValida(nuevo)
+    && estructuraSincronizacionCalificacionesValida(nuevo)
     && (!nuevo.keys().hasAny(["alumnosObligatorios","alumnosExceptuados"]) || matriculaRecValida(nuevo))
-    && (!baseRecActiva(anterior) || !claves.hasAny(["alumnos","alumnosObligatorios","alumnosExceptuados","espacio1Id","espacio2Id","espacio3Id"]))
-    && asignacionTallerActiva(
+    && (!claves.hasAny(["alumnos","alumnosObligatorios","alumnosExceptuados","espacio1Id","espacio2Id","espacio3Id"]) || !baseRecActiva(anterior))
+    && asignacionCierreRecValida(
       nuevo.espacio1AsignacionId,
       nuevo.cursoId,
       nuevo.espacio1Id,
       nuevo.cicloLectivo,
       nuevo.espacio1DocenteCorreo
     )
-    && asignacionTallerActiva(
+    && asignacionCierreRecValida(
       nuevo.espacio2AsignacionId,
       nuevo.cursoId,
       nuevo.espacio2Id,
       nuevo.cicloLectivo,
       nuevo.espacio2DocenteCorreo
     )
-    && asignacionTallerActiva(
+    && asignacionCierreRecValida(
       nuevo.espacio3AsignacionId,
       nuevo.cursoId,
       nuevo.espacio3Id,
@@ -1447,444 +2034,6 @@ function soportePuedeSincronizarRegistroCalificaciones(nuevo, anterior) {
     )
     && nuevo.get("actualizadoPor", "") == request.auth.token.email
     && nuevo.get("actualizadoEn", null) == request.time;
-}
-
-function cambioNotaTrim1Espacio1Valido(nuevo, anterior) {
-  let alumnoId = nuevo.get(["ultimaOperacion", "alumnoId"], "");
-  let reemplazoId = nuevo.get(["ultimaOperacion", "reemplazoId"], "");
-  let entrada = nuevo.trim1Espacio1.get(alumnoId, null);
-  let claves = nuevo.diff(anterior).affectedKeyq();
-
-  return claves.hasOnly([
-      "trim1Espacio1",
-      "ultimaOperacion",
-      "actualizadoEn",
-      "actualizadoPor"
-    ])
-    && claves.hasAll(["trim1Espacio1"])
-    && operacionCalificacionesValida(
-      nuevo,
-      "NOTA_ESPACIO",
-      1,
-      nuevo.espacio1Id
-    )
-    && alumnoOperacionExiste(nuevo)
-    && docentePuedeEditarEspacio1(anterior, reemplazoId)
-    && trimestre1EditableCalificaciones(anterior)
-    && cambiaExactamenteAlumno(
-      nuevo.trim1Espacio1,
-      anterior.trim1Espacio1,
-      alumnoId
-    )
-    && (
-      entrada == null
-      || entradaNotaNumericaValida(entrada)
-    );
-}
-
-function cambioNotaTrim1Espacio2Valido(nuevo, anterior) {
-  let alumnoId = nuevo.get(["ultimaOperacion", "alumnoId"], "");
-  let reemplazoId = nuevo.get(["ultimaOperacion", "reemplazoId"], "");
-  let entrada = nuevo.trim1Espacio2.get(alumnoId, null);
-  let claves = nuevo.diff(anterior).affectedKeys();
-
-  return claves.hasOnly([
-      "trim1Espacio2",
-      "ultimaOperacion",
-      "actualizadoEn",
-      "actualizadoPor"
-    ])
-    && claves.hasAll(["trim1Espacio2"])
-    && operacionCalificacionesValida(
-      nuevo,
-      "NOTA_ESPACIO",
-      1,
-      nuevo.espacio2Id
-    )
-    && alumnoOperacionExiste(nuevo)
-    && docentePuedeEditarEspacio2(anterior, reemplazoId)
-    && trimestre1EditableCalificaciones(anterior)
-    && cambiaExactamenteAlumno(
-      nuevo.trim1Espacio2,
-      anterior.trim1Espacio2,
-      alumnoId
-    )
-    && (
-      entrada == null
-      || entradaNotaNumericaValida(entrada)
-    );
-}
-
-function cambioNotaTrim1Espacio3Valido(nuevo, anterior) {
-  let alumnoId = nuevo.get(["ultimaOperacion", "alumnoId"], "");
-  let reemplazoId = nuevo.get(["ultimaOperacion", "reemplazoId"], "");
-  let entrada = nuevo.trim1Espacio3.get(alumnoId, null);
-  let claves = nuevo.diff(anterior).affectedKeys();
-
-  return claves.hasOnly([
-      "trim1Espacio3",
-      "ultimaOperacion",
-      "actualizadoEn",
-      "actualizadoPor"
-    ])
-    && claves.hasAll(["trim1Espacio3"])
-    && operacionCalificacionesValida(
-      nuevo,
-      "NOTA_ESPACIO",
-      1,
-      nuevo.espacio3Id
-    )
-    && alumnoOperacionExiste(nuevo)
-    && docentePuedeEditarEspacio3(anterior, reemplazoId)
-    && trimestre1EditableCalificaciones(anterior)
-    && cambiaExactamenteAlumno(
-      nuevo.trim1Espacio3,
-      anterior.trim1Espacio3,
-      alumnoId
-    )
-    && (
-      entrada == null
-      || entradaNotaNumericaValida(entrada)
-    );
-}
-
-function cambioNotaTrim2Espacio1Valido(nuevo, anterior) {
-  let alumnoId = nuevo.get(["ultimaOperacion", "alumnoId"], "");
-  let reemplazoId = nuevo.get(["ultimaOperacion", "reemplazoId"], "");
-  let entrada = nuevo.trim2Espacio1.get(alumnoId, null);
-  let claves = nuevo.diff(anterior).affectedKeys();
-
-  return claves.hasOnly([
-      "trim2Espacio1",
-      "ultimaOperacion",
-      "actualizadoEn",
-      "actualizadoPor"
-    ])
-    && claves.hasAll(["trim2Espacio1"])
-    && operacionCalificacionesValida(
-      nuevo,
-      "NOTA_ESPACIO",
-      2,
-      nuevo.espacio1Id
-    )
-    && alumnoOperacionExiste(nuevo)
-    && docentePuedeEditarEspacio1(anterior, reemplazoId)
-    && trimestre2EditableCalificaciones(anterior)
-    && cambiaExactamenteAlumno(
-      nuevo.trim2Espacio1,
-      anterior.trim2Espacio1,
-      alumnoId
-    )
-    && (
-      entrada == null
-      || entradaNotaNumericaValida(entrada)
-    );
-}
-
-function cambioNotaTrim2Espacio2Valido(nuevo, anterior) {
-  let alumnoId = nuevo.get(["ultimaOperacion", "alumnoId"], "");
-  let reemplazoId = nuevo.get(["ultimaOperacion", "reemplazoId"], "");
-  let entrada = nuevo.trim2Espacio2.get(alumnoId, null);
-  let claves = nuevo.diff(anterior).affectedKeys();
-
-  return claves.hasOnly([
-      "trim2Espacio2",
-      "ultimaOperacion",
-      "actualizadoEn",
-      "actualizadoPor"
-    ])
-    && claves.hasAll(["trim2Espacio2"])
-    && operacionCalificacionesValida(
-      nuevo,
-      "NOTA_ESPACIO",
-      2,
-      nuevo.espacio2Id
-    )
-    && alumnoOperacionExiste(nuevo)
-    && docentePuedeEditarEspacio2(anterior, reemplazoId)
-    && trimestre2EditableCalificaciones(anterior)
-    && cambiaExactamenteAlumno(
-      nuevo.trim2Espacio2,
-      anterior.trim2Espacio2,
-      alumnoId
-    )
-    && (
-      entrada == null
-      || entradaNotaNumericaValida(entrada)
-    );
-}
-
-function cambioNotaTrim2Espacio3Valido(nuevo, anterior) {
-  let alumnoId = nuevo.get(["ultimaOperacion", "alumnoId"], "");
-  let reemplazoId = nuevo.get(["ultimaOperacion", "reemplazoId"], "");
-  let entrada = nuevo.trim2Espacio3.get(alumnoId, null);
-  let claves = nuevo.diff(anterior).affectedKeys();
-
-  return claves.hasOnly([
-      "trim2Espacio3",
-      "ultimaOperacion",
-      "actualizadoEn",
-      "actualizadoPor"
-    ])
-    && claves.hasAll(["trim2Espacio3"])
-    && operacionCalificacionesValida(
-      nuevo,
-      "NOTA_ESPACIO",
-      2,
-      nuevo.espacio3Id
-    )
-    && alumnoOperacionExiste(nuevo)
-    && docentePuedeEditarEspacio3(anterior, reemplazoId)
-    && trimestre2EditableCalificaciones(anterior)
-    && cambiaExactamenteAlumno(
-      nuevo.trim2Espacio3,
-      anterior.trim2Espacio3,
-      alumnoId
-    )
-    && (
-      entrada == null
-      || entradaNotaNumericaValida(entrada)
-    );
-}
-
-function cambioNotaTrim3Espacio1Valido(nuevo, anterior) {
-  let alumnoId = nuevo.get(["ultimaOperacion", "alumnoId"], "");
-  let reemplazoId = nuevo.get(["ultimaOperacion", "reemplazoId"], "");
-  let entrada = nuevo.trim3Espacio1.get(alumnoId, null);
-  let claves = nuevo.diff(anterior).affectedKeys();
-
-  return claves.hasOnly([
-      "trim3Espacio1",
-      "ultimaOperacion",
-      "actualizadoEn",
-      "actualizadoPor"
-    ])
-    && claves.hasAll(["trim3Espacio1"])
-    && operacionCalificacionesValida(
-      nuevo,
-      "NOTA_ESPACIO",
-      3,
-      nuevo.espacio1Id
-    )
-    && alumnoOperacionExiste(nuevo)
-    && docentePuedeEditarEspacio1(anterior, reemplazoId)
-    && trimestre3EditableCalificaciones(anterior)
-    && !baseRecActiva(anterior)
-    && cambiaExactamenteAlumno(
-      nuevo.trim3Espacio1,
-      anterior.trim3Espacio1,
-      alumnoId
-    )
-    && (
-      entrada == null
-      || entradaNotaNumericaValida(entrada)
-    );
-}
-
-function cambioNotaTrim3Espacio2Valido(nuevo, anterior) {
-  let alumnoId = nuevo.get(["ultimaOperacion", "alumnoId"], "");
-  let reemplazoId = nuevo.get(["ultimaOperacion", "reemplazoId"], "");
-  let entrada = nuevo.trim3Espacio2.get(alumnoId, null);
-  let claves = nuevo.diff(anterior).affectedKeys();
-
-  return claves.hasOnly([
-      "trim3Espacio2",
-      "ultimaOperacion",
-      "actualizadoEn",
-      "actualizadoPor"
-    ])
-    && claves.hasAll(["trim3Espacio2"])
-    && operacionCalificacionesValida(
-      nuevo,
-      "NOTA_ESPACIO",
-      3,
-      nuevo.espacio2Id
-    )
-    && alumnoOperacionExiste(nuevo)
-    && docentePuedeEditarEspacio2(anterior, reemplazoId)
-    && trimestre3EditableCalificaciones(anterior)
-    && !baseRecActiva(anterior)
-    && cambiaExactamenteAlumno(
-      nuevo.trim3Espacio2,
-      anterior.trim3Espacio2,
-      alumnoId
-    )
-    && (
-      entrada == null
-      || entradaNotaNumericaValida(entrada)
-    );
-}
-
-function cambioNotaTrim3Espacio3Valido(nuevo, anterior) {
-  let alumnoId = nuevo.get(["ultimaOperacion", "alumnoId"], "");
-  let reemplazoId = nuevo.get(["ultimaOperacion", "reemplazoId"], "");
-  let entrada = nuevo.trim3Espacio3.get(alumnoId, null);
-  let claves = nuevo.diff(anterior).affectedKeys();
-
-  return claves.hasOnly([
-      "trim3Espacio3",
-      "ultimaOperacion",
-      "actualizadoEn",
-      "actualizadoPor"
-    ])
-    && claves.hasAll(["trim3Espacio3"])
-    && operacionCalificacionesValida(
-      nuevo,
-      "NOTA_ESPACIO",
-      3,
-      nuevo.espacio3Id
-    )
-    && alumnoOperacionExiste(nuevo)
-    && docentePuedeEditarEspacio3(anterior, reemplazoId)
-    && trimestre3EditableCalificaciones(anterior)
-    && !baseRecActiva(anterior)
-    && cambiaExactamenteAlumno(
-      nuevo.trim3Espacio3,
-      anterior.trim3Espacio3,
-      alumnoId
-    )
-    && (
-      entrada == null
-      || entradaNotaNumericaValida(entrada)
-    );
-}
-
-function cambioTrim1Valido(nuevo, anterior) {
-  let alumnoId = nuevo.get(["ultimaOperacion", "alumnoId"], "");
-  let reemplazoId = nuevo.get(["ultimaOperacion", "reemplazoId"], "");
-  let entrada = nuevo.trim1Resultado.get(alumnoId, null);
-  let claves = nuevo.diff(anterior).affectedKeys();
-  let notasCompletas = tresNotasCargadas(
-    nuevo.trim1Espacio1,
-    nuevo.trim1Espacio2,
-    nuevo.trim1Espacio3,
-    alumnoId
-  );
-
-  return claves.hasOnly([
-      "trim1Resultado",
-      "ultimaOperacion",
-      "actualizadoEn",
-      "actualizadoPor"
-    ])
-    && claves.hasAll(["trim1Resultado"])
-    && operacionCalificacionesValida(nuevo, "TRIM", 1, "")
-    && alumnoOperacionExiste(nuevo)
-    && docentePuedeEditarCompartido(anterior, reemplazoId)
-    && trimestre1EditableCalificaciones(anterior)
-    && cambiaExactamenteAlumno(
-      nuevo.trim1Resultado,
-      anterior.trim1Resultado,
-      alumnoId
-    )
-    && (
-      notasCompletas
-        ? (
-            entradaTrimManualValida(entrada)
-            || entradaTrimAutoValida(
-              entrada,
-              resultadoAutomatico(
-                nuevo.trim1Espacio1,
-                nuevo.trim1Espacio2,
-                nuevo.trim1Espacio3,
-                alumnoId
-              )
-            )
-          )
-        : entrada == null
-    );
-}
-
-function cambioTrim2Valido(nuevo, anterior) {
-  let alumnoId = nuevo.get(["ultimaOperacion", "alumnoId"], "");
-  let reemplazoId = nuevo.get(["ultimaOperacion", "reemplazoId"], "");
-  let entrada = nuevo.trim2Resultado.get(alumnoId, null);
-  let claves = nuevo.diff(anterior).affectedKeys();
-  let notasCompletas = tresNotasCargadas(
-    nuevo.trim2Espacio1,
-    nuevo.trim2Espacio2,
-    nuevo.trim2Espacio3,
-    alumnoId
-  );
-
-  return claves.hasOnly([
-      "trim2Resultado",
-      "ultimaOperacion",
-      "actualizadoEn",
-      "actualizadoPor"
-    ])
-    && claves.hasAll(["trim2Resultado"])
-    && operacionCalificacionesValida(nuevo, "TRIM", 2, "")
-    && alumnoOperacionExiste(nuevo)
-    && docentePuedeEditarCompartido(anterior, reemplazoId)
-    && trimestre2EditableCalificaciones(anterior)
-    && cambiaExactamenteAlumno(
-      nuevo.trim2Resultado,
-      anterior.trim2Resultado,
-      alumnoId
-    )
-    && (
-      notasCompletas
-        ? (
-            entradaTrimManualValida(entrada)
-            || entradaTrimAutoValida(
-              entrada,
-              resultadoAutomatico(
-                nuevo.trim2Espacio1,
-                nuevo.trim2Espacio2,
-                nuevo.trim2Espacio3,
-                alumnoId
-              )
-            )
-          )
-        : entrada == null
-    );
-}
-
-function cambioTrim3Valido(nuevo, anterior) {
-  let alumnoId = nuevo.get(["ultimaOperacion", "alumnoId"], "");
-  let reemplazoId = nuevo.get(["ultimaOperacion", "reemplazoId"], "");
-  let entrada = nuevo.trim3Resultado.get(alumnoId, null);
-  let claves = nuevo.diff(anterior).affectedKeys();
-  let notasCompletas = tresNotasCargadas(
-    nuevo.trim3Espacio1,
-    nuevo.trim3Espacio2,
-    nuevo.trim3Espacio3,
-    alumnoId
-  );
-
-  return claves.hasOnly([
-      "trim3Resultado",
-      "ultimaOperacion",
-      "actualizadoEn",
-      "actualizadoPor"
-    ])
-    && claves.hasAll(["trim3Resultado"])
-    && operacionCalificacionesValida(nuevo, "TRIM", 3, "")
-    && alumnoOperacionExiste(nuevo)
-    && docentePuedeEditarCompartido(anterior, reemplazoId)
-    && trimestre3EditableCalificaciones(anterior)
-    && cambiaExactamenteAlumno(
-      nuevo.trim3Resultado,
-      anterior.trim3Resultado,
-      alumnoId
-    )
-    && (
-      notasCompletas
-        ? (
-            entradaTrimManualValida(entrada)
-            || entradaTrimAutoValida(
-              entrada,
-              resultadoAutomatico(
-                nuevo.trim3Espacio1,
-                nuevo.trim3Espacio2,
-                nuevo.trim3Espacio3,
-                alumnoId
-              )
-            )
-          )
-        : entrada == null
-    );
 }
 
 function cambioCalificacionFinalValido(nuevo, anterior) {
@@ -1988,11 +2137,6 @@ function cambioFebreroValido(nuevo, anterior) {
     );
 }
 
-
-/* =====================================================
-   CIERRE / REAPERTURA DE TRIMESTRES
-===================================================== */
-
 function cambiaExactamenteCierreTrimestre(
   nuevo,
   anterior,
@@ -2008,64 +2152,6 @@ function cambiaExactamenteCierreTrimestre(
     && claves.hasAll([trimestreClave]);
 }
 
-function entradaCierreTrimestreValida(entrada, pendientes) {
-  return entrada is map
-    && entrada.keys().hasOnly([
-      "estado",
-      "cerradoPor",
-      "cerradoEn",
-      "pendientesAlCerrar",
-      "reabiertoPor",
-      "reabiertoEn"
-    ])
-    && entrada.get("estado", "") == "CERRADO"
-    && entrada.get("cerradoPor", "") == request.auth.token.email
-    && entrada.get("cerradoEn", null) == request.time
-    && entrada.get("pendientesAlCerrar", -1) is int
-    && entrada.get("pendientesAlCerrar", -1) == pendientes
-    && pendientes >= 0
-    && entrada.get("reabiertoPor", "") == ""
-    && entrada.get("reabiertoEn", null) == null;
-}
-
-function operacionCierreTrimestreValida(
-  datos,
-  trimestre
-) {
-  let operacion = datos.get("ultimaOperacion", {});
-
-  return operacion is map
-    && operacion.keys().hasOnly([
-      "tipo",
-      "trimestre",
-      "reemplazoId",
-      "pendientes",
-      "por",
-      "en"
-    ])
-    && operacion.get("tipo", "") == "CERRAR_TRIMESTRE"
-    && operacion.get("trimestre", -1) == trimestre
-    && operacion.get("reemplazoId", "") is string
-    && operacion.get("reemplazoId", "") == ""
-    && operacion.get("pendientes", -1) is int
-    && operacion.get("pendientes", -1) >= 0
-    && operacion.get("por", "") == request.auth.token.email
-    && operacion.get("en", null) == request.time
-    && datos.get("actualizadoPor", "") == request.auth.token.email
-    && datos.get("actualizadoEn", null) == request.time;
-}
-
-function docenteAsignadoPuedeCerrarTrimestre(datos) {
-  /*
-   * Cerrar el trimestre es una atribución de quien tiene una
-   * asignación directa y activa en alguno de los tres Talleres.
-   * Un reemplazo temporal de reemplazos_docentes puede cargar y
-   * editar notas, pero no cerrar el trimestre.
-   */
-  return docentePuedeEditarCompartido(datos, "");
-}
-
-// REC-05.8: autorización directa y calendario del cierre, sin releer perfiles.
 function asignacionCierreRecValida(id, curso, espacio, ciclo, correo) {
   let a = get(/databases/$(database)/documents/asignaciones_docentes/$(id)).data;
   return id is string && id.size() > 0 && a != null
@@ -2074,6 +2160,7 @@ function asignacionCierreRecValida(id, curso, espacio, ciclo, correo) {
     && a.get("espacioId", "") == espacio && a.get("espacioTipo", "") == "TALLER"
     && a.get("cicloLectivo", 0) == ciclo;
 }
+
 function actorCierreRecValido(d) {
   let perfil = perfilUsuario();
   let correo = request.auth.token.email;
@@ -2086,6 +2173,7 @@ function actorCierreRecValido(d) {
       || (d.get("espacio3DocenteCorreo", "") == correo ? asignacionCierreRecValida(d.get("espacio3AsignacionId", ""),curso,d.get("espacio3Id", ""),ciclo,correo) : false))
     : false;
 }
+
 function sinProcesoCierreRec(d,p) {
   let cs = d.get("recuperatorios", {});
   let inicio = p.get("recuperatoriosInicio", "");
@@ -2100,6 +2188,7 @@ function sinProcesoCierreRec(d,p) {
           && cs["2"].inicio == inicio && cs["2"].fin == fin
           && cs["3"].inicio == inicio && cs["3"].fin == fin)));
 }
+
 function calendarioCierreRecValido(d,t) {
   let p = periodosRec(d);
   let pref = "trimestre"+string(t);
@@ -2111,6 +2200,7 @@ function calendarioCierreRecValido(d,t) {
     && request.time >= inicioDiaArgentina(inicio) && request.time < finDiaArgentinaExclusivo(fin)
     && (t != 3 || sinProcesoCierreRec(d,p));
 }
+
 function cierreRecCompacto(n,a,t,claves) {
   let clave = string(t);
   let op = n.get("ultimaOperacion", {});
@@ -2132,31 +2222,6 @@ function cierreRecCompacto(n,a,t,claves) {
     && entrada.get("reabiertoPor", "") == "" && entrada.get("reabiertoEn", null) == null
     && cierreRecCompleto(a,t) && calendarioCierreRecValido(a,t)
     && esCicloRecVigente(a);
-}
-
-function cierreTrimestre1DocenteValido(nuevo, anterior) {
-  return request.auth != null && actorCierreRecValido(anterior) ? cierreRecCompacto(nuevo,anterior,1,nuevo.diff(anterior).affectedKeys()) : false;
-}
-
-function cierreTrimestre2DocenteValido(nuevo, anterior) {
-  return request.auth != null && actorCierreRecValido(anterior) ? cierreRecCompacto(nuevo,anterior,2,nuevo.diff(anterior).affectedKeys()) : false;
-}
-
-function cierreTrimestre3DocenteValido(nuevo, anterior) {
-  return request.auth != null && actorCierreRecValido(anterior) ? cierreRecCompacto(nuevo,anterior,3,nuevo.diff(anterior).affectedKeys()) : false;
-}
-
-function docentePuedeCerrarTrimestre(nuevo, anterior) {
-  let trimestre =
-    nuevo.get(["ultimaOperacion", "trimestre"], -1);
-
-  return trimestre == 1
-    ? cierreTrimestre1DocenteValido(nuevo, anterior)
-    : trimestre == 2
-      ? cierreTrimestre2DocenteValido(nuevo, anterior)
-      : trimestre == 3
-        ? cierreTrimestre3DocenteValido(nuevo, anterior)
-        : false;
 }
 
 function operacionReaperturaTrimestreValida(datos, trimestre) {
@@ -2261,25 +2326,7 @@ function soportePuedeReabrirTrimestre(nuevo, anterior) {
         : false;
 }
 
-function actualizacionTocaCierreTrimestre(nuevo, anterior) {
-  let claves = nuevo.diff(anterior).affectedKeys();
-
-  return claves.hasAny(["cierresTrimestres"]);
-}
-
-function actualizacionCierreTrimestreValida(nuevo, anterior) {
-  let tipo =
-    nuevo.get(["ultimaOperacion", "tipo"], "");
-
-  return tipo == "CERRAR_TRIMESTRE"
-    ? docentePuedeCerrarTrimestre(nuevo, anterior)
-    : tipo == "REABRIR_TRIMESTRE"
-      ? soportePuedeReabrirTrimestre(nuevo, anterior)
-      : false;
-}
-
-function actualizacionTocaCalificaciones(nuevo, anterior) {
-  let claves = nuevo.diff(anterior).affectedKeys();
+function actualizacionTocaCalificaciones(claves) {
 
   return claves.hasAny([
     "trim1Espacio1",
@@ -2301,1168 +2348,214 @@ function actualizacionTocaCalificaciones(nuevo, anterior) {
 }
 
 function docentePuedeActualizarCalificaciones(nuevo, anterior) {
-  let tipo =
-    nuevo.get(["ultimaOperacion", "tipo"], "");
-
-  let trimestre =
-    nuevo.get(["ultimaOperacion", "trimestre"], -1);
-
-  let espacioId =
-    nuevo.get(["ultimaOperacion", "espacioId"], "");
-
-  /*
-   * No se vuelve a validar toda la estructura del registro aquí.
-   * Los cambios docentes sólo pueden tocar el mapa de la calificación
-   * correspondiente, ultimaOperacion y los campos de auditoría.
-   * Cada validador específico controla esos campos y vuelve a validar
-   * el rol DOCENTE mediante docentePuedeEditarEspacio*().
-   *
-   * Evitar las comprobaciones globales redundantes es necesario para
-   * no superar el límite de 1000 expresiones de Firestore Rules.
-   */
-  return tipo == "NOTA_ESPACIO"
-    ? (
-        trimestre == 1
-          ? (
-              espacioId == nuevo.get("espacio1Id", "")
-                ? cambioNotaTrim1Espacio1Valido(nuevo, anterior)
-                : espacioId == nuevo.get("espacio2Id", "")
-                  ? cambioNotaTrim1Espacio2Valido(nuevo, anterior)
-                  : espacioId == nuevo.get("espacio3Id", "")
-                    ? cambioNotaTrim1Espacio3Valido(nuevo, anterior)
-                    : false
-            )
-          : trimestre == 2
-            ? (
-                espacioId == nuevo.get("espacio1Id", "")
-                  ? cambioNotaTrim2Espacio1Valido(nuevo, anterior)
-                  : espacioId == nuevo.get("espacio2Id", "")
-                    ? cambioNotaTrim2Espacio2Valido(nuevo, anterior)
-                    : espacioId == nuevo.get("espacio3Id", "")
-                      ? cambioNotaTrim2Espacio3Valido(nuevo, anterior)
-                      : false
-              )
-            : trimestre == 3
-              ? (
-                  espacioId == nuevo.get("espacio1Id", "")
-                    ? cambioNotaTrim3Espacio1Valido(nuevo, anterior)
-                    : espacioId == nuevo.get("espacio2Id", "")
-                      ? cambioNotaTrim3Espacio2Valido(nuevo, anterior)
-                      : espacioId == nuevo.get("espacio3Id", "")
-                        ? cambioNotaTrim3Espacio3Valido(nuevo, anterior)
-                        : false
-                )
-              : false
-      )
-
-    : tipo == "TRIM"
-      ? (
-          trimestre == 1
-            ? cambioTrim1Valido(nuevo, anterior)
-            : trimestre == 2
-              ? cambioTrim2Valido(nuevo, anterior)
-              : trimestre == 3
-                ? cambioTrim3Valido(nuevo, anterior)
-                : false
-        )
-
-      : tipo == "FINAL"
-        ? cambioCalificacionFinalValido(nuevo, anterior)
-
-        : tipo == "DICIEMBRE"
-          ? cambioDiciembreValido(nuevo, anterior)
-
-          : tipo == "FEBRERO"
-            ? cambioFebreroValido(nuevo, anterior)
-
-            : false;
+  let tipo = nuevo.get(["ultimaOperacion", "tipo"], "");
+  // Las notas de área y TRIM se despachan directamente desde actualizacionRegistroRec.
+  return tipo == "FINAL" ? cambioCalificacionFinalValido(nuevo, anterior)
+    : tipo == "DICIEMBRE" ? cambioDiciembreValido(nuevo, anterior)
+    : tipo == "FEBRERO" ? cambioFebreroValido(nuevo, anterior) : false;
 }
 
-    function horarioCorrespondeAlDocente() {
-      return esDocentePorPerfil()
-        && resource.data.estado == "ACTIVO"
-        && resource.data.docenteCorreo == request.auth.token.email;
-    }
-
-    function horarioCorrespondeAlAlumno() {
-      return esAlumnoPorPerfil()
-        && resource.data.estado == "ACTIVO"
-        && resource.data.cursoAnio == perfilUsuario().cursoAnio
-        && resource.data.cursoDivision == perfilUsuario().cursoDivision;
-    }
-    
-    function horarioExisteParaAsistencia(datosAsistencia) {
-  return datosAsistencia.horarioId is string
-    && datosAsistencia.horarioId.size() > 0
-    && exists(
-      /databases/$(database)/documents/horarios/$(datosAsistencia.horarioId)
-    );
-}
-
-function reemplazoCorrespondeAAsistencia(
-  datosAsistencia,
-  horario
-) {
-  let reemplazoId =
-    datosAsistencia.get("reemplazoId", "");
-
-  let rutaReemplazo =
-    /databases/$(database)/documents/reemplazos_docentes/$(reemplazoId);
-
-  return reemplazoId is string
-    && reemplazoId.size() > 0
-    && exists(rutaReemplazo)
-    && get(rutaReemplazo).data.estado == "ACTIVO"
-    && get(rutaReemplazo).data.titularCorreo
-      == horario.docenteCorreo
-    && get(rutaReemplazo).data.tipoHorario
-      == horario.tipoHorario
-    && datosAsistencia.fecha
-      >= get(rutaReemplazo).data.fechaDesde
-    && datosAsistencia.fecha
-      <= get(rutaReemplazo).data.fechaHasta
-    && (
-      (
-        horario.get("asignacionId", "") != ""
-        && get(rutaReemplazo).data.asignacionTitularId
-          == horario.get("asignacionId", "")
-      )
-      ||
-      (
-        horario.cursoId
-          == get(rutaReemplazo).data.cursoId
-        && horario.espacioId
-          == get(rutaReemplazo).data.espacioId
-      )
-    );
-}
-
-function reemplazoValidoParaAsistencia(
-  datosAsistencia,
-  horario
-) {
-  let reemplazoId =
-    datosAsistencia.get("reemplazoId", "");
-
-  let rutaReemplazo =
-    /databases/$(database)/documents/reemplazos_docentes/$(reemplazoId);
-
-  return reemplazoCorrespondeAAsistencia(
-      datosAsistencia,
-      horario
-    )
-    && get(rutaReemplazo).data.reemplazanteCorreo
-      == request.auth.token.email
-    && datosAsistencia.docenteCorreo
-      == request.auth.token.email
-    && datosAsistencia.docenteTitularCorreo
-      == horario.docenteCorreo;
-}
-
-function docenteAsignadoActualPuedeLeerAsistenciaTaller(datosAsistencia) {
-  let horarioId = datosAsistencia.get("horarioId", "");
-  let rutaHorario =
-    /databases/$(database)/documents/horarios/$(horarioId);
-
-  return esDocentePorPerfil()
-    && datosAsistencia.get("tipoHorario", "") == "TALLER"
-    && horarioId is string
-    && horarioId.size() > 0
-    && exists(rutaHorario)
-    && get(rutaHorario).data.estado == "ACTIVO"
-    && get(rutaHorario).data.tipoHorario == "TALLER"
-    && get(rutaHorario).data.docenteCorreo
-      == request.auth.token.email
-    && datosAsistencia.get("cursoId", "")
-      == get(rutaHorario).data.get("cursoId", "")
-    && datosAsistencia.get("espacioId", "")
-      == get(rutaHorario).data.get("espacioId", "");
-}
-
-function reemplazoPuedeLeerAsistenciaTaller(datosAsistencia) {
-  let horarioId = datosAsistencia.get("horarioId", "");
-  let rutaHorario =
-    /databases/$(database)/documents/horarios/$(horarioId);
-
-  let reemplazoId = datosAsistencia.get("reemplazoId", "");
-  let rutaReemplazo =
-    /databases/$(database)/documents/reemplazos_docentes/$(reemplazoId);
-
-  return esDocentePorPerfil()
-    && datosAsistencia.get("tipoHorario", "") == "TALLER"
-    && horarioId is string
-    && horarioId.size() > 0
-    && exists(rutaHorario)
-    && get(rutaHorario).data.estado == "ACTIVO"
-    && reemplazoCorrespondeAAsistencia(
-      datosAsistencia,
-      get(rutaHorario).data
-    )
-    && get(rutaReemplazo).data.reemplazanteCorreo
-      == request.auth.token.email;
-}
-
-function gestionPuedeVincularReemplazoAsistenciaTaller(
-  datosNuevos,
-  datosAnteriores
-) {
-  let horarioId = datosAnteriores.get("horarioId", "");
-  let rutaHorario =
-    /databases/$(database)/documents/horarios/$(horarioId);
-
-  return puedeAdministrarReemplazos()
-    && datosAnteriores.get("tipoHorario", "") == "TALLER"
-    && datosNuevos.get("tipoHorario", "") == "TALLER"
-    && datosNuevos.diff(datosAnteriores).affectedKeys().hasOnly([
-      "reemplazoId"
-    ])
-    && horarioId is string
-    && horarioId.size() > 0
-    && exists(rutaHorario)
-    && reemplazoCorrespondeAAsistencia(
-      datosNuevos,
-      get(rutaHorario).data
-    );
-}
-
-// REC-05.5 — autorización compacta: el perfil y el horario se obtienen una vez.
-// MapDiff compara los mismos campos que horarioValidoParaAsistencia.
-// Se comprueba su existencia para no aceptar campos omitidos en ambos mapas.
-function horarioRecCoincide(datos, h) {
-  let campos = ["cursoId","cursoAnio","cursoDivision","cursoNombre","espacioId","dia","horaInicio","horaFin","tipoHorario"];
-  return h.estado == "ACTIVO" && datos.keys().hasAll(campos) && h.keys().hasAll(campos)
-    && !datos.diff(h).affectedKeys().hasAny(campos)
-    && (h.tipoHorario != "TALLER" || datos.grupoTaller == h.grupoTaller);
-}
-function reemplazoHorarioRecValido(datos, h) {
-  let id = datos.get("reemplazoId", "");
-  let r = get(/databases/$(database)/documents/reemplazos_docentes/$(id)).data;
-  return id is string && id.size() > 0 && r != null && r.estado == "ACTIVO"
-    && r.titularCorreo == h.docenteCorreo && r.tipoHorario == h.tipoHorario
-    && datos.fecha >= r.fechaDesde && datos.fecha <= r.fechaHasta
-    && ((h.get("asignacionId", "") != "" && r.get("asignacionTitularId", "") == h.asignacionId)
-      || (h.cursoId == r.cursoId && h.espacioId == r.espacioId))
-    && r.reemplazanteCorreo == request.auth.token.email
-    && datos.docenteCorreo == request.auth.token.email
-    && datos.docenteTitularCorreo == h.docenteCorreo;
-}
-function actorHorarioRecValido(datos, h) {
-  return h.docenteCorreo == request.auth.token.email && datos.docenteCorreo == request.auth.token.email
-    ? true : reemplazoHorarioRecValido(datos,h);
-}
-function docenteHorarioRecValido(datos, nuevo) {
-  let h = get(/databases/$(database)/documents/horarios/$(datos.horarioId)).data;
-  return datos.horarioId is string && datos.horarioId.size() > 0 && h != null
-    && datos.estado == "ACTIVA" && datos.tipoHorario in ["TALLER","EDUCACION_FISICA"]
-    && (!nuevo || h.cicloLectivo == datos.cicloLectivo)
-    && horarioRecCoincide(datos,h) && actorHorarioRecValido(datos,h);
-}
-function autorizaCreacionRec(datos) {
-  let perfil = perfilUsuario();
-  return perfilActivo(perfil) && perfil.get("rol", "") != "DOCENTE_APOYO" && !(perfil.get("roles", []) is list && perfil.get("roles", []).hasAny(["DOCENTE_APOYO"]))
-    ? (perfilTieneAlgunoDeLosRoles(perfil,["SOPORTE"]) ? true
-      : (perfilTieneAlgunoDeLosRoles(perfil,["DOCENTE"]) ? docenteHorarioRecValido(datos,true) : false))
-    : false;
-}
-function autorizaEdicionRec(datos, anterior) {
-  let perfil = perfilUsuario();
-  return perfilActivo(perfil) && perfil.get("rol", "") != "DOCENTE_APOYO" && !(perfil.get("roles", []) is list && perfil.get("roles", []).hasAny(["DOCENTE_APOYO"]))
-    ? (perfilTieneAlgunoDeLosRoles(perfil,["SOPORTE"]) ? true
-      : (perfilTieneAlgunoDeLosRoles(perfil,["DOCENTE"])
-         && datos.docenteCorreo == request.auth.token.email && datos.horarioId == anterior.horarioId
-         && datos.fecha == anterior.fecha && docenteHorarioRecValido(datos,false)
-         ? true : gestionPuedeVincularReemplazoAsistenciaTaller(datos,anterior)))
-    : false;
-}
-function permiteCreacionRec(datos) {
-  // Ternario: una nómina inválida nunca debe ejecutar autorización de horario.
-  return nuevaAsistenciaRecValida(datos) ? autorizaCreacionRec(datos) : false;
-}
-function permiteEdicionRec(datos, anterior) {
-  return preservaNominaRec(datos,anterior) ? autorizaEdicionRec(datos,anterior) : false;
-}
-
-function horarioValidoParaAsistencia(datosAsistencia) {
-  let horario = get(
-    /databases/$(database)/documents/horarios/$(datosAsistencia.horarioId)
-  ).data;
-
-  return horarioExisteParaAsistencia(datosAsistencia)
-
-    && horario.estado == "ACTIVO"
-&& (
-  (
-    horario.docenteCorreo
-      == request.auth.token.email
-
-    && datosAsistencia.docenteCorreo
-      == request.auth.token.email
-  )
-
-  ||
-
-  reemplazoValidoParaAsistencia(
-    datosAsistencia,
-    horario
-  )
-)
-
-    && datosAsistencia.cursoId
-      == horario.cursoId
-
-    && datosAsistencia.cursoAnio
-      == horario.cursoAnio
-
-    && datosAsistencia.cursoDivision
-      == horario.cursoDivision
-
-    && datosAsistencia.cursoNombre
-      == horario.cursoNombre
-
-    && datosAsistencia.espacioId
-      == horario.espacioId
-
-    && datosAsistencia.dia
-      == horario.dia
-
-    && datosAsistencia.horaInicio
-      == horario.horaInicio
-
-    && datosAsistencia.horaFin
-      == horario.horaFin
-
-   
-
-    && datosAsistencia.tipoHorario
-      == horario.tipoHorario
-
-    && (
-      horario.tipoHorario != "TALLER"
-      || datosAsistencia.grupoTaller == horario.grupoTaller
-    );
-}
-
-    match /usuarios/{correo} {
-    
-    /*
- * Regla exclusiva para la consulta
- * “Mis compañeros”.
- *
- * Se coloca antes de las demás comprobaciones
- * para autorizar al alumno sin evaluar primero
- * Soporte, Gestión y Docente.
- */
-allow list: if alumnoPuedeListarCompaneros();
-
-      /*
-       * Lectura individual de perfiles.
-       */
-      allow get: if (
-        usuarioAutenticado()
-        && request.auth.token.email == correo
-      )
-      || esSoporte()
-      || (
-  puedeAdministrarReemplazos()
-  && resource.data.get("estado", "") == "ACTIVO"
-  && (
-    resource.data.get("rol", "") in ["DOCENTE", "PRECEPTORIA"]
-    || resource.data.get("roles", []).hasAny(["DOCENTE", "PRECEPTORIA"])
-  )
-)
-      || (
-        esGestionInstitucional()
-        && resource.data.rol == "ALUMNO"
-      )
-      || (
-        esDocentePorPerfil()
-        && resource.data.rol == "ALUMNO"
-        && resource.data.estado == "ACTIVO"
-        && resource.data.tipoVinculo == "CURSANDO"
-      )
-      || (
-        esDocentePorPerfil()
-        && resource.data.rol == "ALUMNO"
-        && resource.data.estado == "ACTIVO"
-        && resource.data.situacionRevista == "CURSANDO"
-      );
-
-      /*
-       * Consulta de listados de usuarios.
-       */
-/* Lecturas docentes de estudiantes: ruta directa para Si.R.A., Agenda y listados.
- * Se evalúa sin consultar el índice de Preceptoría temporal. La consulta
- * cliente debe restringir rol, estado y condición CURSANDO. */
-allow list: if usuarioAutenticado()
-  && perfilActivoTieneRoles(perfilUsuario(), ["DOCENTE"])
-  && resource.data.get("rol", "") == "ALUMNO"
-  && resource.data.get("estado", "") == "ACTIVO"
-  && (
-    resource.data.get("tipoVinculo", "") == "CURSANDO"
-    || resource.data.get("situacionRevista", "") == "CURSANDO"
-  );
-
-/* Preceptoría: acceso de lectura a la nómina de estudiantes.
- * Aplica tanto a un perfil permanente como a un reemplazo temporal vigente.
- * No habilita la modificación de fichas ni la lectura de otros roles. */
-allow list: if usuarioAutenticado()
-  && resource.data.get("rol", "") == "ALUMNO"
-  && usuarioActivoTieneRoles(["PRECEPTORIA"]);
-
-allow list: if esSoporte()
-
-   /*
-   * Contactos Institucionales puede consultar únicamente
-   * usuarios cuyo rol principal no sea ALUMNO. La consulta
-   * del cliente debe incluir rol != ALUMNO.
-   */
-
-|| (
-  puedeConsultarContactosInstitucionales()
-  && resource.data.get("rol", "") != "ALUMNO"
-)
-
-   /*
-   * Administración de reemplazos puede consultar
-   * docentes activos para titular/reemplazante.
-   */
-
-|| (
-  puedeAdministrarReemplazos()
-  && resource.data.get("estado", "") == "ACTIVO"
-  && (
-    resource.data.get("rol", "") in ["DOCENTE", "PRECEPTORIA"]
-    || resource.data.get("roles", []).hasAny(["DOCENTE", "PRECEPTORIA"])
-  )
-)
-
-   /*
-   * Gestión institucional puede consultar alumnos.
-   */
-   
-  || (
-    esGestionInstitucional()
-    && resource.data.rol == "ALUMNO"
-  )
-
-  /*
-   * Un docente puede consultar a sus colegas activos.
-   * La consulta debe incluir:
-   * rol == DOCENTE y estado == ACTIVO.
-   */
-  || (
-    esDocentePorPerfil()
-    && resource.data.rol == "DOCENTE"
-    && resource.data.estado == "ACTIVO"
-  )
-
-  /*
-   * Los docentes pueden consultar estudiantes activos
-   * que estén cursando.
-   */
-  || (
-    esDocentePorPerfil()
-    && resource.data.rol == "ALUMNO"
-    && resource.data.estado == "ACTIVO"
-    && resource.data.tipoVinculo == "CURSANDO"
-  )
-
-  || (
-    esDocentePorPerfil()
-    && resource.data.rol == "ALUMNO"
-    && resource.data.estado == "ACTIVO"
-    && resource.data.situacionRevista == "CURSANDO"
-  )
-
-    /*
-   * Cada alumno puede consultar únicamente estudiantes
-   * activos de su mismo curso.
-   *
-   * La consulta del cliente debe incluir:
-   * rol == ALUMNO
-   * estado == ACTIVO
-   * cursoId == cursoId del alumno autenticado
-   */
-  || (
-    esAlumnoPorPerfil()
-
-    && perfilUsuario().get("cursoId", "") is string
-    && perfilUsuario().get("cursoId", "").size() > 0
-
-    && resource.data.rol == "ALUMNO"
-    && resource.data.estado == "ACTIVO"
-
-    && resource.data.cursoId
-      == perfilUsuario().get("cursoId", "")
-  );
-
-      /*
-       * Solo Soporte administra usuarios.
-       */
-      /*
- /*
- * Solo Soporte puede crear usuarios.
- */
-allow create: if esSoporte();
-
-/*
- * Solo Soporte puede eliminar usuarios que estén
- * inactivos o hayan sido dados de baja.
- */
-allow delete: if esSoporte()
-  && (
-    resource.data.get("estado", "") == "INACTIVO"
-    || resource.data.get("tipoVinculo", "") == "BAJA"
-  );
-/*
- * Soporte puede realizar cualquier actualización.
- *
- * Gestión Institucional únicamente puede dar de baja
- * estudiantes activos. No puede modificar docentes,
- * personal institucional ni otros datos del alumno.
- */
-allow update: if esSoporte()
-  || (
-    puedeConsultarContactosInstitucionales()
-    && resource.data.get("rol", "") != "ALUMNO"
-    && request.resource.data.diff(resource.data).affectedKeys()
-      .hasOnly(["etiquetasContacto"])
-    && request.resource.data.get("etiquetasContacto", []) is list
-  )
-  || (
-    esGestionInstitucional()
-
-    && resource.data.rol == "ALUMNO"
-    && resource.data.estado == "ACTIVO"
-
-    && request.resource.data.rol == "ALUMNO"
-    && request.resource.data.estado == "INACTIVO"
-    && request.resource.data.tipoVinculo == "BAJA"
-
-    && request.resource.data.cursoId == null
-    && request.resource.data.cursoAnio == null
-    && request.resource.data.cursoDivision == null
-    && request.resource.data.cursoNombre == null
-    && request.resource.data.grupoTaller == null
-
-    && request.resource.data.fechaBaja == request.time
-    && request.resource.data.actualizadoEn == request.time
-    && request.resource.data.actualizadoPor
-      == request.auth.token.email
-
-    && request.resource.data
-      .diff(resource.data)
-      .affectedKeys()
-      .hasOnly([
-        "estado",
-        "tipoVinculo",
-        "cursoId",
-        "cursoAnio",
-        "cursoDivision",
-        "cursoNombre",
-        "grupoTaller",
-        "fechaBaja",
-        "actualizadoEn",
-        "actualizadoPor"
-      ])
-  );
-    }
-
-/*
- * Vinculaciones de Docentes de Apoyo.
- * El vínculo identifica al ESTUDIANTE por correo, no por curso.
- * Los cambios de curso no alteran las autorizaciones.
- */
-match /apoyos_estudiantes/{vinculoId} {
-  allow get, list: if esSoporte()
-    || (
-      esDocenteApoyoPorPerfil()
-      && resource.data.get("estado", "") == "ACTIVO"
-      && resource.data.get("docenteCorreo", "") == request.auth.token.email
-    );
-
-  // Los vínculos se administran a través del backend, que sincroniza
-  // en la misma operación las autorizaciones de Google Drive.
-  // Una escritura directa de cliente podría dejar permisos desfasados.
-  allow create, update, delete: if false;
-
-}
-
-match /asignaciones_docentes/{asignacionId} {
-  /*
-   * Soporte y Gestión pueden consultar todas las asignaciones.
-   *
-   * Los docentes pueden consultar las asignaciones activas
-   * de la escuela para utilizar la Agenda Institucional
-   * y filtrar colegas por curso.
-   */
-  allow get, list: if esSoporte()
-    || esGestionInstitucional()
-    || (
-      esDocentePorPerfil()
-      && resource.data.get("estado", "") in [
-        "ACTIVA",
-        "ACTIVO"
-      ]
-    )
-    || (
-      esAlumnoPorPerfil()
-      && resource.data.get("estado", "") in [
-        "ACTIVA",
-        "ACTIVO"
-      ]
-      && resource.data.cursoAnio == perfilUsuario().cursoAnio
-      && resource.data.cursoDivision == perfilUsuario().cursoDivision
-    );
-
-  allow create, update, delete: if esSoporte();
-}
-
-/* Índice de acceso temporal: sólo Gestión autorizada/Soporte escribe.
- * El reemplazo referenciado se valida al consultar permisos. */
-match /accesos_preceptoria_temporales/{correo} {
-  allow get: if esSoporte() || puedeAdministrarReemplazos()
-    || (usuarioAutenticado() && request.auth.token.email == correo
-      && perfilActivo(perfilUsuario())
-      && perfilTieneAlgunoDeLosRoles(perfilUsuario(), ["DOCENTE"]));
-  allow list: if esSoporte() || puedeAdministrarReemplazos();
-  allow create, update: if (esSoporte() || puedeAdministrarReemplazos())
-    && request.resource.data.reemplazanteCorreo == correo
-    && request.resource.data.reemplazoId is string
-    && request.resource.data.actualizadoPor == request.auth.token.email
-    && request.resource.data.actualizadoEn == request.time
-    && request.resource.data.keys().hasOnly(["reemplazoId", "reemplazanteCorreo", "actualizadoEn", "actualizadoPor"])
-    && getAfter(/databases/$(database)/documents/reemplazos_docentes/$(request.resource.data.reemplazoId)).data.get("tipoHorario", "") == "PRECEPTORIA"
-    && getAfter(/databases/$(database)/documents/reemplazos_docentes/$(request.resource.data.reemplazoId)).data.get("estado", "") == "ACTIVO"
-    && getAfter(/databases/$(database)/documents/reemplazos_docentes/$(request.resource.data.reemplazoId)).data.get("reemplazanteCorreo", "") == correo;
-  allow delete: if esSoporte() || puedeAdministrarReemplazos();
-}
-
-match /reemplazos_docentes/{reemplazoId} {
-
-  /*
-   * LECTURA
-   *
-   * - SOPORTE: todos.
-   * - Gestión Institucional: todos, incluida PRECEPTORIA.
-   * - DOCENTE: solamente aquellos en los que sea
-   *   titular o reemplazante.
-   * - ALUMNO: solamente los correspondientes a su curso.
-   */
-  allow get, list: if esSoporte()
-
-    || esGestionInstitucional()
-
-    || (
-      esDocentePorPerfil()
-      && (
-        resource.data.titularCorreo
-          == request.auth.token.email
-
-        || resource.data.reemplazanteCorreo
-          == request.auth.token.email
-      )
-    )
-
-    || (
-      esAlumnoPorPerfil()
-      && resource.data.cursoId
-        == perfilUsuario().cursoId
-    );
-
-
-  /*
-   * SOPORTE conserva exactamente los permisos
-   * que ya tenía sobre esta colección.
-   *
-   * Esto evita romper la funcionalidad actual de ADMIN.
-   */
-  allow create, update, delete: if esSoporte();
-
-
-  /*
-   * REGISTRO DESDE GESTIÓN
-   *
-   * DIRECCION, SECRETARIA y ASISTENTE_ADMINISTRATIVO.
-   * PRECEPTORIA queda excluida.
-   */
-  allow create: if puedeAdministrarReemplazos()
-
-    && request.resource.data.estado == "ACTIVO"
-
-    && request.resource.data.tipoHorario in [
-      "TALLER",
-      "EDUCACION_FISICA",
-      "PRECEPTORIA"
-    ]
-
-    && (
-      request.resource.data.tipoHorario != "PRECEPTORIA"
-      || (
-        request.resource.data.asignacionTitularId is string
-        && exists(/databases/$(database)/documents/referentes_institucionales/$(request.resource.data.asignacionTitularId))
-        && get(/databases/$(database)/documents/referentes_institucionales/$(request.resource.data.asignacionTitularId)).data.cargo == "PRECEPTOR"
-        && get(/databases/$(database)/documents/referentes_institucionales/$(request.resource.data.asignacionTitularId)).data.estado == "ACTIVO"
-        && get(/databases/$(database)/documents/referentes_institucionales/$(request.resource.data.asignacionTitularId)).data.correo == request.resource.data.titularCorreo
-        && get(/databases/$(database)/documents/referentes_institucionales/$(request.resource.data.asignacionTitularId)).data.cursoId == request.resource.data.cursoId
-        && exists(/databases/$(database)/documents/usuarios/$(request.resource.data.reemplazanteCorreo))
-        && get(/databases/$(database)/documents/usuarios/$(request.resource.data.reemplazanteCorreo)).data.estado == "ACTIVO"
-        && (
-          get(/databases/$(database)/documents/usuarios/$(request.resource.data.reemplazanteCorreo)).data.get("rol", "") in ["DOCENTE", "PRECEPTORIA"]
-          || get(/databases/$(database)/documents/usuarios/$(request.resource.data.reemplazanteCorreo)).data.get("roles", []).hasAny(["DOCENTE", "PRECEPTORIA"])
-        )
-        && request.resource.data.asignacionesTitularIds is list
-        && request.resource.data.asignacionesTitularIds.size() > 0
-        && request.resource.data.asignacionesTitularIds.size() <= 30
-        && request.resource.data.asignacionTitularId in request.resource.data.asignacionesTitularIds
-        && request.resource.data.cursoIds is list
-        && request.resource.data.cursoIds.size() > 0
-        && request.resource.data.cursoIds.size() <= 30
-        && request.resource.data.cursoId in request.resource.data.cursoIds
-        && request.resource.data.fechaDesde is string
-        && request.resource.data.fechaHasta is string
-        && request.resource.data.fechaDesde.matches("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
-        && request.resource.data.fechaHasta.matches("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
-        && request.resource.data.fechaDesde <= request.resource.data.fechaHasta
-      )
-    )
-
-    && request.resource.data.creadoPor
-      == request.auth.token.email
-
-    && request.resource.data.actualizadoPor
-      == request.auth.token.email
-
-    && request.resource.data.creadoEn
-      == request.time
-
-    && request.resource.data.actualizadoEn
-      == request.time;
-
-
-  /*
-   * FINALIZACIÓN DESDE GESTIÓN
-   *
-   * Solamente permite pasar un reemplazo
-   * de ACTIVO a INACTIVO.
-   */
-  allow update: if puedeAdministrarReemplazos()
-
-    && resource.data.estado == "ACTIVO"
-
-    && request.resource.data.estado == "INACTIVO"
-
-    && request.resource.data.actualizadoPor
-      == request.auth.token.email
-
-    && request.resource.data.finalizadoPor
-      == request.auth.token.email
-
-    && request.resource.data.actualizadoEn
-      == request.time
-
-    && request.resource.data.finalizadoEn
-      == request.time
-
-    && request.resource.data
-      .diff(resource.data)
-      .affectedKeys()
-      .hasOnly([
-        "estado",
-        "actualizadoEn",
-        "actualizadoPor",
-        "finalizadoEn",
-        "finalizadoPor"
-      ]);
-}
-
-match /cursos/{cursoId} {
-  /*
-   * Los docentes pueden consultar únicamente cursos activos.
-   * Esto permite cargar el selector completo de cursos
-   * dentro de la Agenda Institucional.
-   */
-  allow get, list: if esSoporte()
-    || esGestionInstitucional()
-    || (
-      esDocentePorPerfil()
-      && resource.data.get("estado", "") == "ACTIVO"
-    );
-
-  allow create, update, delete: if esSoporte();
-}
-
-    match /espacios_curriculares/{espacioId} {
-      allow get, list: if esSoporte()
-        || esGestionInstitucional();
-
-      allow create, update, delete: if esSoporte();
-    }
-
-match /horarios/{horarioId} {
-  allow get, list: if esSoporte()
-    || (
-      (
-        esGestionInstitucional()
-        || esAlumnoPorPerfil()
-        || esDocentePorPerfil()
-        || esDocenteApoyoPorPerfil()
-      )
-      && resource.data.estado == "ACTIVO"
-    );
-
-  allow create, update, delete: if esSoporte();
-}
-
-    match /mesas_examen/{mesaId} {
-      allow get, list: if esSoporte()
-        || esGestionInstitucional()
-        || (
-          esDocentePorPerfil()
-          && resource.data.estado == "PUBLICADA"
-        )
-        || (
-          esAlumnoPorPerfil()
-          && resource.data.estado == "PUBLICADA"
-        );
-
-      allow create: if esSoporte()
-        || (
-          esDireccion()
-          && (
-            request.resource.data.estado == "PUBLICADA"
-            || request.resource.data.estado == "OCULTA"
-          )
-        );
-
-      allow update: if esSoporte()
-        || (
-          esDireccion()
-          && (
-            request.resource.data.estado == "PUBLICADA"
-            || request.resource.data.estado == "OCULTA"
-          )
-        );
-
-      allow delete: if esSoporte();
-    }
-
-    match /asistencias_clases/{asistenciaId} {
-      /*
-       * GET puntual: Si.R.A. de Taller usa un ID determinístico por
-       * clase + fecha. Permitimos que un docente activo consulte también
-       * un ID todavía inexistente; si el documento existe, debe superar
-       * exactamente las mismas validaciones de acceso que antes.
-       */
-      allow get: if esSoporte()
-        || esGestionInstitucional()
-        || (
-          esDocentePorPerfil()
-          && (
-            !exists(
-              /databases/$(database)/documents/asistencias_clases/$(asistenciaId)
-            )
-
-            || resource.data.docenteCorreo
-              == request.auth.token.email
-
-            || resource.data.get("docenteTitularCorreo", "")
-              == request.auth.token.email
-
-            || docenteAsignadoActualPuedeLeerAsistenciaTaller(resource.data)
-
-            || reemplazoPuedeLeerAsistenciaTaller(resource.data)
-          )
-        );
-
-      /*
-       * Las consultas de colección conservan las condiciones anteriores.
-       * Educación Física continúa usando este camino.
-       */
-      allow list: if esSoporte()
-        || esGestionInstitucional()
-        || (
-          esDocentePorPerfil()
-          && (
-            resource.data.docenteCorreo
-              == request.auth.token.email
-
-            || resource.data.get("docenteTitularCorreo", "")
-              == request.auth.token.email
-
-            || docenteAsignadoActualPuedeLeerAsistenciaTaller(resource.data)
-
-            || reemplazoPuedeLeerAsistenciaTaller(resource.data)
-          )
-        );
-
-      allow create: if request.auth != null && resource == null
-        && permiteCreacionRec(request.resource.data);
-
-      allow update: if request.auth != null && resource != null
-        && permiteEdicionRec(request.resource.data,resource.data);
-
-      allow delete: if esSoporte();
-    }
-
-    match /referentes_institucionales/{referenteId} {
-
-      /*
-       * Soporte puede consultar todos los referentes.
-       *
-       * Gestión, estudiantes y docentes solamente pueden
-       * consultar referentes activos.
-       */
-      allow get, list: if esSoporte()
-        || (
-          (
-            esGestionInstitucional()
-            || esAlumnoPorPerfil()
-            || esDocentePorPerfil()
-            || esDocenteApoyoPorPerfil()
-          )
-          && resource.data.estado == "ACTIVO"
-        );
-
-      /*
-       * Solo Soporte puede registrar o modificar referentes.
-       */
-      allow create, update: if esSoporte()
-
-        /*
-         * Cargos institucionales permitidos.
-         */
-        && request.resource.data.cargo in [
-          "DIRECTORA",
-          "VICE_DIRECTORA",
-          "SECRETARIO",
-          "PRO_SECRETARIO",
-          "ASISTENTE_ADMINISTRATIVO",
-          "PRECEPTOR"
-        ]
-
-        /*
-         * Estados permitidos.
-         */
-        && request.resource.data.estado in [
-          "ACTIVO",
-          "INACTIVO"
-        ]
-
-        /*
-         * Validación del alcance.
-         */
-        && (
-          /*
-           * Preceptor/a: debe tener un curso asignado.
-           */
-          (
-            request.resource.data.cargo == "PRECEPTOR"
-            && request.resource.data.alcance == "CURSO"
-            && request.resource.data.cursoId is string
-            && request.resource.data.cursoId.size() > 0
-            && request.resource.data.cursoNombre is string
-            && request.resource.data.cursoNombre.size() > 0
-          )
-
-          ||
-
-          /*
-           * Autoridades y personal de Secretaría:
-           * tienen alcance institucional y no llevan curso.
-           */
-          (
-            request.resource.data.cargo in [
-              "DIRECTORA",
-              "VICE_DIRECTORA",
-              "SECRETARIO",
-              "PRO_SECRETARIO",
-              "ASISTENTE_ADMINISTRATIVO"
-            ]
-            && request.resource.data.alcance == "INSTITUCIONAL"
-            && request.resource.data.cursoId == null
-            && request.resource.data.cursoNombre == null
-            && request.resource.data.cursoAnio == null
-            && request.resource.data.cursoDivision == null
-          )
-        );
-
-      /*
-       * Los registros no se eliminan físicamente.
-       * La baja se realiza cambiando el estado.
-       */
-      allow delete: if false;
-    }
-
-    /* =====================================================
-       SOLICITUDES DE ALTA - ALUMNOS CON CURSADA COMPLETA
-    ===================================================== */
-
-    match /solicitudes_alta_alumnos/{uid} {
-
-      /*
-       * Un futuro alumno puede crear únicamente
-       * su propia solicitud.
-       *
-       * La identidad y el correo deben provenir
-       * de una autenticación válida con Google.
-       */
-      allow create: if usuarioAutenticado()
-
-        /*
-         * El documento pertenece exclusivamente
-         * al usuario autenticado.
-         */
-        && request.auth.uid == uid
-
-        /*
-         * La autenticación utilizada debe ser Google.
-         */
-        && request.auth.token.firebase.sign_in_provider == "google.com"
-
-        /*
-         * Debe existir un correo verificado.
-         */
-        && request.auth.token.email != null
-        && request.auth.token.email_verified == true
-
-        /*
-         * Si el correo ya pertenece a un usuario
-         * registrado del Portal, no necesita solicitar alta.
-         */
-        && !exists(
-          /databases/$(database)/documents/usuarios/$(request.auth.token.email)
-        )
-
-        /*
-         * Campos obligatorios.
-         */
-        && request.resource.data.keys().hasAll([
-          "uid",
-          "correo",
-          "nombreCompleto",
-          "dni",
-          "estado",
-          "fechaSolicitud"
-        ])
-
-        /*
-         * No se permite enviar ningún otro campo.
-         *
-         * El solicitante NO puede elegir:
-         * - rol
-         * - roles
-         * - tipoVinculo
-         * - estado administrativo
-         * - curso
-         * - permisos
-         */
-        && request.resource.data.keys().hasOnly([
-          "uid",
-          "correo",
-          "nombreCompleto",
-          "dni",
-          "estado",
-          "fechaSolicitud"
-        ])
-
-        /*
-         * UID y correo deben coincidir exactamente
-         * con la identidad autenticada.
-         */
-        && request.resource.data.uid == request.auth.uid
-        && request.resource.data.correo == request.auth.token.email
-
-        /*
-         * Nombre válido.
-         */
-        && request.resource.data.nombreCompleto is string
-        && request.resource.data.nombreCompleto.size() >= 5
-        && request.resource.data.nombreCompleto.size() <= 120
-
-        /*
-         * DNI argentino: 7 u 8 números, sin puntos.
-         */
-        && request.resource.data.dni is string
-        && request.resource.data.dni.matches("^[0-9]{7,8}$")
-
-        /*
-         * Toda solicitud nueva nace obligatoriamente
-         * como PENDIENTE.
-         */
-        && request.resource.data.estado == "PENDIENTE"
-
-        /*
-         * La fecha la establece Firestore.
-         */
-        && request.resource.data.fechaSolicitud == request.time;
-
-
-      /*
-       * El solicitante puede consultar únicamente
-       * su propia solicitud.
-       *
-       * Soporte puede consultar cualquier solicitud.
-       */
-      allow get: if (
-        usuarioAutenticado()
-        && request.auth.uid == uid
-      )
-      || esSoporte();
-
-
-      /*
-       * Solamente Soporte puede listar solicitudes.
-       */
-      allow list: if esSoporte();
-
-
-      /*
-       * El solicitante jamás puede modificar ni
-       * eliminar una solicitud después de enviarla.
-       *
-       * Más adelante Soporte podrá aprobarla o rechazarla.
-       */
-      allow update, delete: if esSoporte();
-    }
-    
-    /* =====================================================
-       REGISTRO DE CALIFICACIONES DE TALLER - FASE 2
-
-       Modelo: un documento por curso + ciclo lectivo.
-
-       Seguridad:
-       - SOPORTE crea, consulta, sincroniza metadatos y elimina.
-       - SOPORTE no puede modificar calificaciones ya creadas.
-       - DOCENTE titular edita solamente su espacio de Taller.
-       - DOCENTE reemplazante edita el mismo espacio únicamente
-         mientras el reemplazo se encuentre vigente.
-       - Titular y reemplazante pueden trabajar durante la misma
-         vigencia sin bloquearse mutuamente.
-       - Sólo un docente con asignación directa y activa en el curso
-         puede cerrar el trimestre; un reemplazo temporal no puede.
-       - TRIM / Final / Diciembre / Febrero son campos compartidos
-         entre los docentes de Taller autorizados del curso.
-       - Las ventanas temporales se validan con request.time.
-       - Cada escritura docente modifica solamente un alumno.
-    ===================================================== */
-
-// Cierre: no evaluar ramas de notas, sincronización o convocatoria.
 function actualizacionRegistroRec(n,a) {
   let claves = n.diff(a).affectedKeys();
   let tipo = n.get(["ultimaOperacion","tipo"], "");
   let t = n.get(["ultimaOperacion","trimestre"], -1);
-  return claves.hasAny(["recuperatorios","recuperatoriosBase"])
+  return tipo == "TRIM" && claves.hasAny(["trim1Resultado","trim2Resultado","trim3Resultado"])
+    ? (t in [1,2,3] && cambioTrimRec(n,a,t,claves))
+    : tipo == "NOTA_ESPACIO" && claves.hasAny([
+        "trim1Espacio1","trim1Espacio2","trim1Espacio3",
+        "trim2Espacio1","trim2Espacio2","trim2Espacio3",
+        "trim3Espacio1","trim3Espacio2","trim3Espacio3"])
+      ? (t in [1,2,3] && cambioNotaEspacioRec(n,a,t,claves))
+    : claves.hasAny(["recuperatorios","recuperatoriosBase"])
     ? cambioRecValido(n,a)
     : claves.hasAny(["cierresTrimestres"])
       ? (tipo == "CERRAR_TRIMESTRE"
         ? (t in [1,2,3] && actorCierreRecValido(a) ? cierreRecCompacto(n,a,t,claves) : false)
-        : (actualizacionTocaCalificaciones(n,a) ? false : actualizacionCierreTrimestreValida(n,a)))
-      : (actualizacionTocaCalificaciones(n,a) ? docentePuedeActualizarCalificaciones(n,a)
-        : (certificacionRecValida(n,a) || soportePuedeSincronizarRegistroCalificaciones(n,a)));
+        : (actualizacionTocaCalificaciones(claves) ? false : (tipo == "REABRIR_TRIMESTRE" ? soportePuedeReabrirTrimestre(n,a) : false)))
+      : (actualizacionTocaCalificaciones(claves) ? docentePuedeActualizarCalificaciones(n,a)
+        : ((claves.hasOnly(["alumnosObligatorios","alumnosExceptuados","actualizadoEn","actualizadoPor"]) && certificacionRecValida(n,a)) || soportePuedeSincronizarRegistroCalificaciones(n,a,claves)));
 }
 
-match /calificaciones_taller/{registroId} {
+function docentePuedeEditarEspacioRec(datos, reemplazoId, e) {
+  let correo = request.auth.token.email;
+  let pref = "espacio" + string(e);
+  let perfil = perfilUsuario();
+  let rol = perfil.get("rol", "");
+  let roles = perfil.get("roles", []);
+  return perfilActivo(perfil)
+    && (rol == "DOCENTE" || (roles is list && "DOCENTE" in roles))
+    && rol != "DOCENTE_APOYO" && !(roles is list && "DOCENTE_APOYO" in roles)
+    && (reemplazoId is string && reemplazoId.size() > 0
+      ? (reemplazoId == datos.get("reemplazosEspacio"+string(e),{}).get(correo, "")
+        && reemplazoCalificacionesVigenteEscritura(reemplazoId,datos[pref+"AsignacionId"],datos.cursoId,datos[pref+"Id"],datos.cicloLectivo))
+      : asignacionCierreRecValida(datos[pref+"AsignacionId"],datos.cursoId,datos[pref+"Id"],datos.cicloLectivo,correo));
+}
+
+function trimestreCalificacionesAbiertoRec(datos, t) {
+  let cicloId = datos.get("cicloLectivoDocId", "");
+  let rutaPeriodos =
+    /databases/$(database)/documents/configuracion_periodos/$(cicloId);
+  let periodos = get(rutaPeriodos).data;
+  let inicio = periodos.get("trimestre" + string(t) + "Inicio", "");
+  let fin = periodos.get("trimestre" + string(t) + "CargaFin", periodos.get("trimestre" + string(t) + "Fin", ""));
+
+  return exists(rutaPeriodos)
+    && periodos.get("cicloLectivo", 0) == datos.get("cicloLectivo", 0)
+    && fechaISOCalificacionesValida(inicio)
+    && fechaISOCalificacionesValida(fin)
+    && request.time >= inicioDiaArgentina(inicio)
+    && request.time < finDiaArgentinaExclusivo(fin);
+}
+
+// REC-07: una sola consulta de períodos para las escrituras del tercer trimestre.
+// La configuración de recuperatorios se valida al guardarla; los campos
+// incompletos se rechazan preventivamente en lugar de habilitar la carga.
+function fueraRecuperatoriosNotas(p) {
+  let i = p.get("recuperatoriosInicio", "");
+  let f = p.get("recuperatoriosFin", "");
+  return (i == "" && f == "")
+    || (fechaISOCalificacionesValida(i) && fechaISOCalificacionesValida(f)
+      && i <= f && f == p.get("trimestre3Fin", "")
+      && (request.time >= finDiaArgentinaExclusivo(f)
+        || request.time < inicioDiaArgentina(i)));
+}
+
+function trimestre3EditableNotasRec(datos, notaArea) {
+  let p = get(/databases/$(database)/documents/configuracion_periodos/$(datos.cicloLectivoDocId)).data;
+  let inicio = p.get("trimestre3Inicio", "");
+  let fin = p.get("trimestre3CargaFin", p.get("trimestre3Fin", ""));
+  return p.cicloLectivo == datos.cicloLectivo
+    && datos.cicloLectivoDocId == string(datos.cicloLectivo)
+    && datos.get(["cierresTrimestres", "3", "estado"], "ABIERTO") != "CERRADO"
+    && fechaISOCalificacionesValida(inicio) && fechaISOCalificacionesValida(fin)
+    && request.time >= inicioDiaArgentina(inicio) && request.time < finDiaArgentinaExclusivo(fin)
+    && fueraRecuperatoriosNotas(p)
+    && (!notaArea || !baseRecActiva(datos));
+}
+
+function trimestreEditableRec(datos, t, notaArea) {
+  return t == 3 ? trimestre3EditableNotasRec(datos, notaArea)
+    : trimestreCalificacionesAbiertoRec(datos, t)
+      && datos.get(["cierresTrimestres", string(t), "estado"], "ABIERTO") != "CERRADO";
+}
+
+function cambioNotaEspacioRec(nuevo, anterior, t, claves) {
+  let op = nuevo.ultimaOperacion;
+  let id = op.get("alumnoId", "");
+  let espacio = op.get("espacioId", "");
+  let e = espacio == anterior.get("espacio1Id", "") ? 1
+    : espacio == anterior.get("espacio2Id", "") ? 2
+    : espacio == anterior.get("espacio3Id", "") ? 3 : 0;
+  let campo = "trim" + string(t) + "Espacio" + string(e);
+  let mapa = nuevo[campo];
+  let entrada = mapa.get(id, null);
+  let correo = request.auth.token.email;
+  return e != 0
+    && claves.hasOnly([campo,"ultimaOperacion","actualizadoEn","actualizadoPor"])
+    && claves.hasAll([campo])
+    && op is map && op.keys().hasOnly(["tipo","alumnoId","trimestre","espacioId","reemplazoId","por","en"])
+    && op.tipo == "NOTA_ESPACIO" && op.trimestre == t
+    && id is string && id.size() > 0 && id in anterior.alumnos
+    && op.get("reemplazoId", "") is string
+    && op.por == correo && op.en == request.time
+    && nuevo.actualizadoPor == correo && nuevo.actualizadoEn == request.time
+    && mapa.diff(anterior[campo]).affectedKeys() == [id].toSet()
+    && (entrada == null || (entrada is map && entrada.keys().hasOnly(["valor","por","en"])
+      && entrada.valor is int && entrada.valor >= 1 && entrada.valor <= 10
+      && entrada.por == correo && entrada.en == request.time))
+    && trimestreEditableRec(anterior,t,true)
+    && docentePuedeEditarEspacioRec(anterior,op.get("reemplazoId", ""),e);
+}
+
+// REC-07: ruta específica para consolidar TRIM, sin repetir validaciones de notas.
+// Los mapas de notas son los anteriores: sólo se permite tocar el resultado de un alumno.
+function notaTrimValorRec(mapa, id) {
+  let nota = mapa.get(id, null);
+  return nota is map ? nota.get("valor", 0) : 0;
+}
+
+function notaTrimCompletaRec(v) {
+  return v is int && v >= 1 && v <= 10;
+}
+
+function valorAutoTrimRec(v, a, b, c) {
+  // Con tres enteros, el promedio nunca tiene fracción exactamente 0,5.
+  // La desigualdad entera equivale al redondeo institucional sin math.floor/ceil.
+  return a < 6 || b < 6 || c < 6
+    ? v in [a,b,c] && v <= a && v <= b && v <= c
+    : (a+b+c >= 3*v-1 && a+b+c <= 3*v+1);
+}
+
+function entradaTrimReducidaRec(entrada, a, b, c) {
+  return notaTrimCompletaRec(a) && notaTrimCompletaRec(b) && notaTrimCompletaRec(c)
+    ? (entrada is map && entrada.keys().hasOnly(["valor","modo","por","en"])
+      && entrada.valor is int
+      && entrada.por == request.auth.token.email && entrada.en == request.time
+      && (entrada.modo == "MANUAL"
+        ? entrada.valor >= 1 && entrada.valor <= 10
+        : entrada.modo == "AUTO" && valorAutoTrimRec(entrada.valor,a,b,c)))
+    : entrada == null;
+}
+
+function titularTrimRec(d, correo) {
+  // Igual criterio que el cierre trimestral: sincronizar el registro si cambió el titular.
+  // El metadato nunca autoriza por sí solo: se comprueba la asignación activa.
+  let curso = d.get("cursoId", "");
+  let ciclo = d.get("cicloLectivo", 0);
+  return (d.get("espacio1DocenteCorreo", "") == correo
+      && asignacionCierreRecValida(d.get("espacio1AsignacionId", ""),curso,d.get("espacio1Id", ""),ciclo,correo))
+    || (d.get("espacio2DocenteCorreo", "") == correo
+      && asignacionCierreRecValida(d.get("espacio2AsignacionId", ""),curso,d.get("espacio2Id", ""),ciclo,correo))
+    || (d.get("espacio3DocenteCorreo", "") == correo
+      && asignacionCierreRecValida(d.get("espacio3AsignacionId", ""),curso,d.get("espacio3Id", ""),ciclo,correo));
+}
+
+function suplenteTrimRec(d, id, correo) {
+  // Selecciona los dos identificadores como lista; sólo una validación del reemplazo.
+  let par = id == d.get("reemplazosEspacio1", {}).get(correo, "")
+    ? [d.espacio1AsignacionId,d.espacio1Id]
+    : id == d.get("reemplazosEspacio2", {}).get(correo, "")
+      ? [d.espacio2AsignacionId,d.espacio2Id]
+      : id == d.get("reemplazosEspacio3", {}).get(correo, "")
+        ? [d.espacio3AsignacionId,d.espacio3Id] : [];
+  return par.size() == 2 && reemplazoCalificacionesVigenteEscritura(id,par[0],d.cursoId,par[1],d.cicloLectivo);
+}
+
+function actorTrimRec(d, id) {
+  let correo = request.auth.token.email;
+  let perfil = perfilUsuario();
+  let rol = perfil.get("rol", "");
+  let roles = perfil.get("roles", []);
+  return perfilActivo(perfil)
+    && (rol == "DOCENTE" || (roles is list && "DOCENTE" in roles))
+    && rol != "DOCENTE_APOYO" && !(roles is list && "DOCENTE_APOYO" in roles)
+    && (id == "" ? titularTrimRec(d,correo) : suplenteTrimRec(d,id,correo));
+}
+
+function cambioTrimRec(nuevo, anterior, t, claves) {
+  let pref = "trim" + string(t);
+  let campo = pref + "Resultado";
+  let op = nuevo.ultimaOperacion;
+  let id = op.get("alumnoId", "");
+  let mapa = nuevo[campo];
+  let correo = request.auth.token.email;
+  return claves.hasOnly([campo,"ultimaOperacion","actualizadoEn","actualizadoPor"])
+    && claves.hasAll([campo])
+    && op is map && op.keys().hasOnly(["tipo","alumnoId","trimestre","espacioId","reemplazoId","por","en"])
+    && op.tipo == "TRIM" && op.trimestre == t && op.get("espacioId", "") == ""
+    && id is string && id.size() > 0 && id in anterior.alumnos
+    && op.get("reemplazoId", "") is string
+    && op.por == correo && op.en == request.time
+    && nuevo.actualizadoPor == correo && nuevo.actualizadoEn == request.time
+    && mapa.diff(anterior[campo]).affectedKeys() == [id].toSet()
+    && trimestreEditableRec(anterior,t,false)
+    && actorTrimRec(anterior,op.get("reemplazoId", ""))
+    && entradaTrimReducidaRec(mapa.get(id,null),
+      notaTrimValorRec(anterior[pref+"Espacio1"],id),
+      notaTrimValorRec(anterior[pref+"Espacio2"],id),
+      notaTrimValorRec(anterior[pref+"Espacio3"],id));
+}
+
   allow get: if esSoporte()
     || docentePuedeLeerCalificacionesTaller(resource.data);
 
@@ -3495,11 +2588,7 @@ match /calificaciones_taller/{registroId} {
   allow delete: if esSoporte();
 }
 
-    /* =====================================================
-   CONFIGURACIÓN DE PERÍODOS DE ASISTENCIA
-===================================================== */
 
-/* Ciclo lectivo institucional vigente. */
 match /migraciones_ciclo/{documentoId} {
 
       function estadoMigracionValido() {
@@ -3557,7 +2646,8 @@ match /migraciones_ciclo/{documentoId} {
       allow list, delete: if false;
     }
 
-    match /configuracion_institucional/{documentoId} {
+
+match /configuracion_institucional/{documentoId} {
   allow get: if documentoId == "ciclo_lectivo"
     && (
       esSoporte()
@@ -3591,7 +2681,35 @@ match /migraciones_ciclo/{documentoId} {
   allow list, delete: if false;
 }
 
+
 match /configuracion_periodos/{cicloLectivo} {
+
+function plazoRecValido(p, t, ciclo) {
+  let fin = p.get("trimestre"+string(t)+"Fin", "");
+  let plazo = p.get("trimestre"+string(t)+"CargaFin", fin);
+  return fechaISOCalificacionesValida(fin) && fechaISOCalificacionesValida(plazo)
+    && int(plazo[0:4]) == ciclo && inicioDiaArgentina(plazo) >= inicioDiaArgentina(fin);
+}
+
+function configRecNuevaValida(p) {
+  let ciclo = p.get("cicloLectivo", 0);
+  let i = p.get("recuperatoriosInicio", "");
+  let f = p.get("recuperatoriosFin", "");
+  return ciclo is int && plazoRecValido(p,1,ciclo) && plazoRecValido(p,2,ciclo) && plazoRecValido(p,3,ciclo)
+    && ((i == "" && f == "") || (periodoRecConfigurado(p) && int(i[0:4]) == ciclo && int(f[0:4]) == ciclo
+      && inicioDiaArgentina(i) >= inicioDiaArgentina(p.trimestre3Inicio)
+      && inicioDiaArgentina(p.trimestre3CargaFin) > inicioDiaArgentina(f)));
+}
+
+function tocaConfigRec(nuevo, anterior) {
+  return nuevo.diff(anterior).affectedKeys().hasAny(["recuperatoriosInicio","recuperatoriosFin","trimestre1CargaFin","trimestre2CargaFin","trimestre3CargaFin"]) || (periodoRecConfigurado(anterior) && nuevo.diff(anterior).affectedKeys().hasAny(["trimestre3Fin"]));
+}
+
+function fechasRecNoAlteradas(nuevo, anterior) {
+  return !periodoRecConfigurado(anterior) || request.time < inicioDiaArgentina(anterior.recuperatoriosInicio)
+    || !nuevo.diff(anterior).affectedKeys().hasAny(["recuperatoriosInicio","recuperatoriosFin","trimestre3Fin"]);
+}
+
 
   /*
    * Soporte administra las fechas de los trimestres.
@@ -3614,7 +2732,22 @@ match /configuracion_periodos/{cicloLectivo} {
   allow list, delete: if false;
 }
 
-    match /accesos_recientes/{uid} {
+
+match /accesos_recientes/{uid} {
+
+function usuarioActivo() {
+  return usuarioAutenticado()
+    && perfilActivo(perfilUsuario());
+}
+
+function perfilTieneRol(rolBuscado) {
+  return usuarioAutenticado()
+    && perfilTieneAlgunoDeLosRoles(
+      perfilUsuario(),
+      [rolBuscado]
+    );
+}
+
 
   /*
    * Solo Soporte puede consultar la actividad
@@ -3641,8 +2774,9 @@ match /configuracion_periodos/{cicloLectivo} {
     && perfilTieneRol(request.resource.data.rol)
     && request.resource.data.nombreCompleto is string
     && request.resource.data.ultimoIngreso == request.time;
-    
+
     allow delete: if esSoporte();
 }
-  }
+
+}
 }
