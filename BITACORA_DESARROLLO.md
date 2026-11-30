@@ -478,3 +478,14 @@ El titular aprobó 15 convocados por grupo y área de Taller en una toma de asis
 - Las asignaciones desactualizadas requieren sincronización desde Soporte.
 - Ciclo 2027 preparado, no activado y sin modificaciones.
 - Pendiente: publicación y validación operativa real.
+
+## 2026-11-30 — Cierre técnico REC-07 y continuidad 2027
+
+- Publicación de reglas Firestore confirmada por el responsable y push exitoso a main: `918b98b`. Integridad SHA-256 verificada; árbol local limpio al finalizar. 349/349 comprobaciones aprobadas y compilación remota satisfactoria.
+- Recuperatorios de Taller: desarrollo y publicación cerrados. Por decisión del responsable, la validación operativa con datos reales queda diferida al ciclo lectivo 2027. Configurar las fechas reales y plazo administrativo cuando corresponda; validar nóminas, Si.R.A., informes, notas y cierre. Resolver únicamente incidencias efectivamente observadas. Esta decisión sustituye el estado anterior de publicación pendiente y el plan de prueba piloto 2026.
+- Verificar, sin cargar datos de ensayo, que no hayan quedado períodos ficticios de las pruebas anteriores; no consta una confirmación final de su restauración. No preparar nóminas reales de 2026 para probar la funcionalidad.
+- 2027 sigue PREPARADO, NO ACTIVADO. No repetir migración, promoción, activación ni limpieza hasta la oportunidad institucional. Seguir el procedimiento de continuidad del 26/11.
+- Pendientes históricos sin constancia documental de cierre: completar auditoría institucional de seguridad y servicios asociados; verificar permisos efectivos de Drive y seguimiento de cuotas en Docentes de Apoyo; validar Si.R.A. por los cuatro períodos y visibilidad de DAI en Docentes/Gestión; comprobar reemplazos temporales de Preceptoría y revocación al finalizar; validar Modo Lluvia en Taller y EF y ajustes visuales/impresiones históricamente pendientes. El despliegue de reglas y las 349 pruebas no equivalen a una auditoría integral ni a pruebas reales de todos estos módulos.
+- Para el inicio 2027: verificar respaldo (incluida cobertura de Apps Script), asignaciones y horarios, matrícula, períodos, Documentación Académica, S.I.M.E. y consultas históricas. No limpiar asistencia histórica.
+- Mejoras públicas autorizadas para análisis: Proyectos, Galería y limpieza conservadora de archivos. Seguimiento de indexación y redirección del dominio; GA4 público ya cuenta con eventos confirmados, sin necesidad de reinstalarlo. La eventual migración parcial de Apps Script a Firebase queda sujeta a decisión de Dirección, sin implementación aprobada.
+- Los pendientes históricos son comprobaciones o mejoras, no fallos actuales confirmados. No se afirma revisión de la base real ni de documentos locales excluidos de Git. Mantener el respaldo anterior de reglas y posponer la limpieza de temporales hasta verificar qué debe conservarse.
