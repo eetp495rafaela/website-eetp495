@@ -1,7 +1,8 @@
+import { fase as faseRec } from "./recuperatorios-core.mjs";
 /* E.E.T.P. N° 495 · Integración 39 · Vista de solo lectura para Soporte y Gestión. */
 import { getApp, getApps, initializeApp } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js";
-import { getFirestore, collection, getDocs, query, where } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
+import { getFirestore, collection, getDocs, getDoc, doc, query, where } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
 import {
   escaparHtml,
   obtenerFechaArgentina,
@@ -110,6 +111,9 @@ if (vista && etiquetaFecha && botonActualizar && seccion) {
     vista.innerHTML = '<p class="sira-hoy-mensaje">Consultando los horarios previstos para hoy...</p>';
 
     try {
+      const ps=await getDoc(doc(db,"configuracion_periodos",String(fecha.anio)));
+      const etapaRec=faseRec(ps.data(),fecha.fechaISO);
+      if(etapaRec==='FINALIZADO'){vista.innerHTML='<p class="sira-hoy-mensaje">El ciclo lectivo finalizó. No hay nuevas clases de asistencia.</p>';return;}
       let resultado;
       try {
         // Filtro por día para reducir lecturas: no consulta registros de asistencia.
@@ -146,6 +150,7 @@ if (vista && etiquetaFecha && botonActualizar && seccion) {
           sinVerificarReemplazos = true;
         }
         dibujarFilas(clases, reemplazos, fecha);
+        if(etapaRec==='RECUPERATORIOS')vista.insertAdjacentHTML('afterbegin','<p class="sira-hoy-aviso">Período de recuperatorios: la previsión muestra horarios, no confirma que haya estudiantes convocados. Consultá la nómina de cada área en Si.R.A.</p>');
         if (sinVerificarReemplazos) {
           vista.insertAdjacentHTML("beforeend", '<p class="sira-hoy-aviso">No fue posible verificar los reemplazos vigentes; los nombres mostrados corresponden a los horarios registrados.</p>');
         }

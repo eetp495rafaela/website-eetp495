@@ -1,3 +1,4 @@
+import { validarPeriodos as validarPeriodosRecuperatorios } from "./recuperatorios-core.mjs";
 import { obtenerCicloVigente } from "./ciclo-lectivo.js";
 
 import {
@@ -283,6 +284,11 @@ async function cargarPeriodosAsistencia(cicloLectivo) {
       trimestre2Fin.value = "";
       trimestre3Inicio.value = "";
       trimestre3Fin.value = "";
+      document.getElementById("trimestre1CargaFin").value = "";
+      document.getElementById("trimestre2CargaFin").value = "";
+      document.getElementById("trimestre3CargaFin").value = "";
+      document.getElementById("recuperatoriosInicio").value = "";
+      document.getElementById("recuperatoriosFin").value = "";
 
       mostrarPeriodosRegistradosAdmin(cicloLectivo, null);
       mensajePeriodosAsistencia.textContent = `Todavía no hay períodos configurados para ${cicloLectivo}.`;
@@ -303,6 +309,11 @@ async function cargarPeriodosAsistencia(cicloLectivo) {
 
     trimestre3Inicio.value = datos.trimestre3Inicio || "";
     trimestre3Fin.value = datos.trimestre3Fin || "";
+    document.getElementById("trimestre1CargaFin").value = datos.trimestre1CargaFin || datos.trimestre1Fin || "";
+    document.getElementById("trimestre2CargaFin").value = datos.trimestre2CargaFin || datos.trimestre2Fin || "";
+    document.getElementById("trimestre3CargaFin").value = datos.trimestre3CargaFin || datos.trimestre3Fin || "";
+    document.getElementById("recuperatoriosInicio").value = datos.recuperatoriosInicio || "";
+    document.getElementById("recuperatoriosFin").value = datos.recuperatoriosFin || "";
 
     mensajePeriodosAsistencia.textContent = `Períodos del ciclo lectivo ${cicloLectivo} cargados correctamente.`;
 
@@ -336,6 +347,10 @@ async function guardarPeriodosAsistencia() {
 
   const t3Inicio = trimestre3Inicio?.value || "";
   const t3Fin = trimestre3Fin?.value || "";
+  const extrasRec = Object.fromEntries(['trimestre1CargaFin','trimestre2CargaFin','trimestre3CargaFin','recuperatoriosInicio','recuperatoriosFin'].map(k=>[k,document.getElementById(k).value]));
+  for (const [n,f] of [[1,t1Fin],[2,t2Fin],[3,t3Fin]]) extrasRec[`trimestre${n}CargaFin`] ||= f;
+  const erroresRec = validarPeriodosRecuperatorios({trimestre1Inicio:t1Inicio,trimestre1Fin:t1Fin,trimestre2Inicio:t2Inicio,trimestre2Fin:t2Fin,trimestre3Inicio:t3Inicio,trimestre3Fin:t3Fin,...extrasRec},cicloLectivo);
+  if (erroresRec.length) { mensajePeriodosAsistencia.textContent=erroresRec.join(' '); mensajePeriodosAsistencia.className='mensaje-formulario error'; return; }
 
   if (
     !cicloLectivo ||
@@ -379,6 +394,7 @@ async function guardarPeriodosAsistencia() {
 
         trimestre3Inicio: t3Inicio,
         trimestre3Fin: t3Fin,
+        ...extrasRec,
 
         actualizadoEn: serverTimestamp(),
         actualizadoPor: normalizarCorreo(usuarioSoporte.email),

@@ -70,6 +70,7 @@
       rel="stylesheet"
       href="../assets/css/portales/tema-portales-2027.css?v=periodos-asistencia-1"
     />
+    <link rel="stylesheet" href="../assets/css/portales/recuperatorios-admin.css?v=1" />
   </head>
   <body class="portal-soporte-2027" data-rol-permitido="SOPORTE">
     <header class="topbar p27-original-header">
@@ -3997,6 +3998,8 @@
                       <div class="campo-documentacion">
                         <label for="trimestre1Fin">Fin</label>
                         <input id="trimestre1Fin" type="date" />
+                        <label for="trimestre1CargaFin">Plazo de carga y cierre</label>
+                        <input id="trimestre1CargaFin" type="date" />
                       </div>
                     </div>
                   </div>
@@ -4011,6 +4014,8 @@
                       <div class="campo-documentacion">
                         <label for="trimestre2Fin">Fin</label>
                         <input id="trimestre2Fin" type="date" />
+                        <label for="trimestre2CargaFin">Plazo de carga y cierre</label>
+                        <input id="trimestre2CargaFin" type="date" />
                       </div>
                     </div>
                   </div>
@@ -4025,13 +4030,19 @@
                       <div class="campo-documentacion">
                         <label for="trimestre3Fin">Fin</label>
                         <input id="trimestre3Fin" type="date" />
+                        <label for="trimestre3CargaFin">Plazo de carga y cierre</label>
+                        <input id="trimestre3CargaFin" type="date" />
                       </div>
                     </div>
                   </div>
                 </div>
               </div>
-              <div class="acciones">
-                <button
+              <div class="bloque-trimestre-asistencia rec-bloque-periodos">
+                <h4>Recuperatorios de Taller</h4>
+                <div class="fechas-trimestre-asistencia rec-fila-periodos">
+                  <div class="campo-documentacion"><label for="recuperatoriosInicio">Inicio</label><input id="recuperatoriosInicio" type="date" /></div><div class="campo-documentacion"><label for="recuperatoriosFin">Fin</label><input id="recuperatoriosFin" type="date" /></div>
+                  <div class="acciones rec-guardar-periodos">
+                    <button
                   class="btn-accion"
                   id="btnGuardarPeriodosAsistencia"
                   type="button"
@@ -4039,6 +4050,9 @@
                   <i class="fa-solid fa-floppy-disk"></i>
                   Guardar períodos
                 </button>
+                  </div>
+                </div>
+                <p>Si se configura, finaliza junto con el tercer trimestre. El plazo de carga debe continuar después.</p>
               </div>
               <p class="mensaje-formulario" id="mensajePeriodosAsistencia"></p>
               <div
@@ -4804,7 +4818,7 @@
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
     <script
-      src="../assets/js/admin.js?v=filtro-ciclo-1"
+      src="../assets/js/admin.js?v=rec-20261130-1"
       type="module"
     ></script>
     <script
@@ -4816,7 +4830,7 @@
       type="module"
     ></script>
     <script
-      src="../assets/js/calificaciones-taller-admin.js?v=20260930-1"
+      src="../assets/js/calificaciones-taller-admin.js?v=rec-20261130-visual-1"
       type="module"
     ></script>
     <script
@@ -4838,7 +4852,7 @@
     ></script>
     <script src="../assets/js/sira-admin.js" type="module"></script>
     <script
-      src="../assets/js/sira-previsiones-hoy.js?v=40"
+      src="../assets/js/sira-previsiones-hoy.js?v=rec-20261130-1"
       type="module"
     ></script>
     <script

@@ -440,3 +440,29 @@ son operaciones independientes.
 9. Conservar informes históricos, verificar su accesibilidad y realizar respaldo antes de decidir si limpiar los registros operativos de 2026.
 
 Pendiente verificar cobertura del backup de Apps Script y ciclo de Documentación Académica; revisar vínculos horarios al editar asignaciones y consultas históricas antes de limpiar. No ejecutar limpieza de asistencias como parte del cambio anual. No hay reversión de activación desde la interfaz.
+
+
+## REC — Recuperatorios de Taller (propuesta de integración, 30/11/2026)
+
+- Ver alcance, pruebas pendientes y procedimiento en `RECUPERATORIOS_TALLER.md`.
+- Sin cambios de datos ni activación del ciclo 2027. No publicar sin verificar las reglas en el emulador.
+
+
+### REC-05.8 — Alcance operativo acordado (30/11/2026)
+
+El titular aprobó 15 convocados por grupo y área de Taller en una toma de asistencia. Las variantes anteriores superaron 35 casos, pero agotaron el presupuesto de 1000 expresiones con 20 convocados. Se rechaza explícitamente una nómina superior sin truncarla, se avisa a Soporte y se mantiene sin límite nuevo la asistencia habitual. La convocatoria de un mismo estudiante en distintas áreas es independiente y no admite duplicación dentro de una clase. La preparación de 2027 permanece intacta. REC-05.7 llegó a 47/53; se separa ahora la autorización y el despacho del cierre docente, conservando las verificaciones de notas completas, calendario, auditoría, asignación directa y ciclo vigente. Para el cierre se exige que el correo registrado coincida también con una asignación directa activa; si no coincide, Soporte debe sincronizar el registro. Se preserva la exclusión de perfiles DOCENTE_APOYO en la autorización compacta.
+
+
+### REC-06.3 — Ajustes visuales de Soporte (30/11/2026)
+
+- Acciones de Calificaciones de Taller: cuatro iconos de 36 × 36 px, títulos accesibles, colores institucionales y eliminación diferenciada.
+- Recuperatorios: Inicio, Fin y Guardar períodos alineados en escritorio; adaptación a pantallas pequeñas. El botón sigue guardando todos los períodos.
+- Sin cambios de lógica, permisos, datos ni preparación del ciclo 2027. Ajustes visuales aprobados por el responsable el 30/11/2026.
+
+
+### REC-07.1 — Consolidación local (30/11/2026)
+
+- REC-05.8: 54/54 comprobaciones de seguridad en dos ejecuciones, 18/18 del núcleo. REC-06.1: 78/78 generales (incluyen núcleo). REC-06.2: 66/66 + 17/17 + 7/7 de regresión, con datos ficticios. Total: 222 comprobaciones contabilizadas sin repetir la segunda ejecución de REC-05.8.
+- REC-06.3: ajustes visuales de Soporte aprobados por el responsable. El intento local de preparar una nómina contra producción fue rechazado; las pruebas operativas reales continúan pendientes.
+- Alcance aprobado: 15 convocados por área, curso y grupo; sin recorte automático. Período previsto 30/11–11/12/2026; plazo administrativo a definir institucionalmente. El botón Guardar períodos afecta toda la configuración.
+- Publicación pendiente: comprobar períodos reales, coordinar reglas y GitHub Pages, verificar curso piloto y documentar resultados. Ciclo 2027 preparado y no activado; no intervenir en sus datos.

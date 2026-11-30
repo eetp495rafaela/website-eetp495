@@ -1,0 +1,73 @@
+/* REC-06.3: presentación de Soporte; no altera otros módulos. */
+body.portal-soporte-2027 .acciones-registro-calificaciones.rec-acciones-compactas {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 162px;
+}
+body.portal-soporte-2027 .rec-acciones-compactas > .btn-tabla {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 36px;
+  width: 36px;
+  min-width: 36px;
+  max-width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  margin: 0;
+  box-sizing: border-box;
+  border-radius: 8px;
+  font-size: 15px;
+  line-height: 1;
+}
+body.portal-soporte-2027 .rec-acciones-compactas > .btn-tabla:focus-visible {
+  outline: 2px solid #60a5fa;
+  outline-offset: 2px;
+}
+body.portal-soporte-2027 #panelPeriodosAsistencia .rec-fila-periodos {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 14px;
+}
+body.portal-soporte-2027 #panelPeriodosAsistencia .rec-fila-periodos > .campo-documentacion {
+  min-width: 0;
+  margin: 0;
+}
+body.portal-soporte-2027 #panelPeriodosAsistencia .rec-fila-periodos > .rec-guardar-periodos {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  align-items: end;
+  justify-content: flex-end;
+}
+body.portal-soporte-2027 #panelPeriodosAsistencia .rec-guardar-periodos > #btnGuardarPeriodosAsistencia {
+  height: 42px;
+  min-height: 42px;
+  margin: 0;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+body.portal-soporte-2027 #panelPeriodosAsistencia .rec-bloque-periodos > p {
+  margin: 10px 0 0;
+}
+@media (max-width: 1000px) {
+  body.portal-soporte-2027 #panelPeriodosAsistencia .rec-fila-periodos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  body.portal-soporte-2027 #panelPeriodosAsistencia .rec-fila-periodos > .rec-guardar-periodos {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 560px) {
+  body.portal-soporte-2027 #panelPeriodosAsistencia .rec-fila-periodos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  body.portal-soporte-2027 #panelPeriodosAsistencia .rec-guardar-periodos > #btnGuardarPeriodosAsistencia {
+    width: 100%;
+  }
+}

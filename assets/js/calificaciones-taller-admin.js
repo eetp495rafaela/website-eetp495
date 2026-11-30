@@ -1,3 +1,5 @@
+import { prepararBaseRecuperatorios, gestionarRecuperatorios } from "./recuperatorios-ui.mjs";
+import { cursantes } from "./recuperatorios-core.mjs";
 import { obtenerCicloVigente } from "./ciclo-lectivo.js";
 
 import {
@@ -520,6 +522,8 @@ function crearDatosRegistro({
     reemplazosEspacio3: reemplazos[2] || {},
 
     alumnos: crearMapaAlumnos(estudiantes),
+    alumnosObligatorios: cursantes({alumnos:crearMapaAlumnos(estudiantes)}).map(a=>a.id).sort(),
+    alumnosExceptuados: estudiantes.filter(a=>!["G1","G2"].includes(normalizarMayusculas(a.grupoTaller))).map(a=>a.id).sort(),
 
     trim1Espacio1: {},
     trim1Espacio2: {},
@@ -584,6 +588,8 @@ async function sincronizarRegistroCalificacionesExistente({
 
   const cambios = {
     alumnos: crearMapaAlumnos(estudiantes),
+    alumnosObligatorios: cursantes({alumnos:crearMapaAlumnos(estudiantes)}).map(a=>a.id).sort(),
+    alumnosExceptuados: estudiantes.filter(a=>!["G1","G2"].includes(normalizarMayusculas(a.grupoTaller))).map(a=>a.id).sort(),
     actualizadoEn: serverTimestamp(),
     actualizadoPor: normalizarCorreo(usuarioSoporteCalificaciones?.email),
   };
@@ -992,7 +998,10 @@ function renderizarRegistrosCalificacionesTaller() {
           <td>${htmlEstadoTrimestreRegistro(registro, 2)}</td>
           <td>${htmlEstadoTrimestreRegistro(registro, 3)}</td>
           <td>
-            <div class="acciones-tabla acciones-registro-calificaciones">
+            <div class="acciones-tabla acciones-registro-calificaciones rec-acciones-compactas">
+               <button type="button" class="btn-tabla btn-editar btn-icono-tabla btn-rec-base" data-registro-id="${escaparHtml(registro.id)}" title="Preparar recuperatorios" aria-label="Preparar recuperatorios"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i></button>
+               <button type="button" class="btn-tabla btn-editar btn-icono-tabla btn-rec-gestionar" data-registro-id="${escaparHtml(registro.id)}" title="Gestionar recuperatorios" aria-label="Gestionar recuperatorios"><i class="fa-solid fa-users" aria-hidden="true"></i></button>
+               <button type="button" class="btn-tabla btn-editar btn-icono-tabla btn-rec-matricula" data-registro-id="${escaparHtml(registro.id)}" title="Validar matrícula para cierre" aria-label="Validar matrícula para cierre"><i class="fa-solid fa-clipboard-check" aria-hidden="true"></i></button>
               <button
                 type="button"
                 class="btn-tabla btn-desactivar btn-icono-tabla btn-eliminar-registro-calificaciones-tabla"
@@ -1009,6 +1018,23 @@ function renderizarRegistrosCalificacionesTaller() {
     })
     .join("");
 
+  for (const b of cuerpoRegistrosCalificaciones.querySelectorAll('.btn-rec-base,.btn-rec-gestionar,.btn-rec-matricula')) b.addEventListener('click',async()=>{
+    const registroId=b.dataset.registroId, correo=normalizarCorreo(usuarioSoporteCalificaciones?.email);
+    b.disabled=true;
+    try {
+      if (b.classList.contains('btn-rec-base')) {
+        const x=await Swal.fire({title:'Preparar recuperatorios',text:'Se fijarán los estudiantes obligatorios según las notas actuales. Desde esta preparación no podrán modificarse las notas de las áreas del 3° trimestre hasta finalizar el recuperatorio. No modifica notas ni asistencias.',showCancelButton:true,confirmButtonText:'Preparar',cancelButtonText:'Cancelar'});
+        if(x.isConfirmed){const cambio=await prepararBaseRecuperatorios(db,registroId,correo);await Swal.fire({icon:'success',title:cambio?'Nómina base preparada':'Ya estaba preparada'});}
+      } else if(b.classList.contains('btn-rec-matricula')) {
+        const ref=doc(db,'calificaciones_taller',registroId),s=await getDoc(ref);
+        if(!s.exists())throw Error('Registro inexistente.');
+        const r=s.data(), ids=cursantes(r).map(a=>a.id).sort();
+        if(Number(r.cicloLectivo)!==await obtenerCicloVigente(db))throw Error('La validación nueva sólo se habilita para el ciclo vigente.');
+        const x=await Swal.fire({title:'Validar matrícula',text:`Se certificarán ${ids.length} estudiantes de G1/G2 para el control de cierre. Verificá previamente la matrícula del curso.`,showCancelButton:true,confirmButtonText:'Validar',cancelButtonText:'Cancelar'});
+        if(x.isConfirmed){await updateDoc(ref,{alumnosObligatorios:ids,alumnosExceptuados:Object.keys(r.alumnos||{}).filter(id=>!ids.includes(id)).sort(),actualizadoPor:correo,actualizadoEn:serverTimestamp()});await Swal.fire({icon:'success',title:'Matrícula validada'});}
+      } else await gestionarRecuperatorios({db,registroId,correo,soporte:true});
+    } catch(e) { await Swal.fire({icon:'error',title:'Operación rechazada',text:e.message}); } finally {b.disabled=false;}
+  });
   cuerpoRegistrosCalificaciones
     .querySelectorAll(".btn-reabrir-registro-calificaciones")
     .forEach((boton) => {

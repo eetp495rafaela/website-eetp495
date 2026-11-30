@@ -672,13 +672,234 @@ function configuracionPeriodosCalificacionesValida(datos) {
     );
 }
 
+
+// REC-05.8 — controles de calendario, nómina y cierre (15 por clase). La base la certifica únicamente Soporte.
+function periodosRec(datos) {
+  let id = string(datos.get("cicloLectivo", 0));
+  let ruta = /databases/$(database)/documents/configuracion_periodos/$(id);
+  return exists(ruta) ? get(ruta).data : {};
+}
+function periodoRecConfigurado(p) {
+  return p != null && fechaISOCalificacionesValida(p.get("recuperatoriosInicio", ""))
+    && fechaISOCalificacionesValida(p.get("recuperatoriosFin", ""))
+    && inicioDiaArgentina(p.recuperatoriosInicio) <= inicioDiaArgentina(p.recuperatoriosFin)
+    && p.recuperatoriosFin == p.get("trimestre3Fin", "");
+}
+function enRecuperatorios(datos) {
+  let p = periodosRec(datos);
+  return periodoRecConfigurado(p) && request.time >= inicioDiaArgentina(p.recuperatoriosInicio)
+    && request.time < finDiaArgentinaExclusivo(p.recuperatoriosFin);
+}
+function baseRecActiva(datos) {
+  let b = datos.get("recuperatoriosBase", {});
+  return fechaISOCalificacionesValida(b.get("fin", "")) && request.time < finDiaArgentinaExclusivo(b.fin);
+}
+function matriculaRecValida(datos) {
+  let ids = datos.get("alumnosObligatorios", null);
+  let ex = datos.get("alumnosExceptuados", null);
+  return ids is list && ex is list && ids.size() == ids.toSet().size() && ex.size() == ex.toSet().size()
+    && ids.toSet().intersection(ex.toSet()).size() == 0 && datos.alumnos.keys().hasAll(ids) && datos.alumnos.keys().hasAll(ex)
+    && ids.size()+ex.size() == datos.alumnos.size();
+}
+function auditoriaRec(nuevo) {
+  return nuevo.get("actualizadoPor", "") == request.auth.token.email && nuevo.get("actualizadoEn", null) == request.time;
+}
+function esCicloRecVigente(datos) {
+  return datos.get("cicloLectivo", 0) == get(/databases/$(database)/documents/configuracion_institucional/ciclo_lectivo).data.cicloVigente;
+}
+function certificacionRecValida(nuevo, anterior) {
+  return esSoporte() && esCicloRecVigente(anterior) && nuevo.diff(anterior).affectedKeys().hasOnly(["alumnosObligatorios","alumnosExceptuados","actualizadoEn","actualizadoPor"])
+    && !baseRecActiva(anterior) && matriculaRecValida(nuevo) && auditoriaRec(nuevo);
+}
+function listaRecValida(lista, ids) {
+  return lista is list && lista.size() == lista.toSet().size() && ids.hasAll(lista);
+}
+function preparacionRecValida(nuevo, anterior) {
+  let b = nuevo.get("recuperatoriosBase", {});
+  let p = periodosRec(anterior);
+  let ids = nuevo.get("alumnosObligatorios", []);
+  return esSoporte() && esCicloRecVigente(anterior) && nuevo.diff(anterior).affectedKeys().hasOnly(["recuperatoriosBase","alumnosObligatorios","alumnosExceptuados","actualizadoEn","actualizadoPor"])
+    && !anterior.keys().hasAny(["recuperatoriosBase","recuperatorios"])
+    && matriculaRecValida(nuevo) && auditoriaRec(nuevo) && periodoRecConfigurado(p)
+    && b.keys().hasOnly(["inicio","fin","por","en","obligatorios1","obligatorios2","obligatorios3","grupo1","grupo2"])
+    && b.inicio == p.recuperatoriosInicio && b.fin == p.recuperatoriosFin && b.por == request.auth.token.email && b.en == request.time
+    && request.time < finDiaArgentinaExclusivo(b.fin)
+    && listaRecValida(b.grupo1, ids) && listaRecValida(b.grupo2, ids)
+    && b.grupo1.size() + b.grupo2.size() == ids.size() && b.grupo1.toSet().intersection(b.grupo2.toSet()).size() == 0
+    && listaRecValida(b.obligatorios1, ids) && listaRecValida(b.obligatorios2, ids) && listaRecValida(b.obligatorios3, ids);
+}
+function confirmacionRecArea(nuevo, anterior, a) {
+  let old = anterior.get("recuperatorios", {});
+  let now = nuevo.get("recuperatorios", {});
+  let c = now.get(a, {});
+  let b = anterior.get("recuperatoriosBase", {});
+  let p = periodosRec(anterior);
+  let rep = c.get("reemplazoId", "");
+  return esCicloRecVigente(anterior) && nuevo.diff(anterior).affectedKeys().hasOnly(["recuperatorios","actualizadoEn","actualizadoPor"])
+    && now.diff(old).affectedKeys().hasOnly([a]) && !old.keys().hasAny([a])
+    && periodoRecConfigurado(p) && b.get("inicio", "") == p.recuperatoriosInicio && b.get("fin", "") == p.recuperatoriosFin
+    && request.time < finDiaArgentinaExclusivo(b.fin) && auditoriaRec(nuevo)
+    && c.keys().hasOnly(["inicio","fin","alumnos","grupo1","grupo2","por","en","reemplazoId"])
+    && c.inicio == b.inicio && c.fin == b.fin && c.por == request.auth.token.email && c.en == request.time
+    && (!trimestre3Cerrado(anterior) || c.alumnos.size() == 0)
+    && listaRecValida(c.alumnos, anterior.alumnosObligatorios) && c.alumnos.hasAll(b["obligatorios"+a])
+    && c.grupo1.size() <= 15 && c.grupo2.size() <= 15
+    && listaRecValida(c.grupo1, c.alumnos) && listaRecValida(c.grupo2, c.alumnos)
+    && b.grupo1.hasAll(c.grupo1) && b.grupo2.hasAll(c.grupo2)
+    && c.grupo1.size() + c.grupo2.size() == c.alumnos.size()
+    && c.grupo1.toSet().intersection(c.grupo2.toSet()).size() == 0
+    && (esSoporte() || (a == "1" ? docentePuedeEditarEspacio1(anterior, rep) : a == "2" ? docentePuedeEditarEspacio2(anterior, rep) : docentePuedeEditarEspacio3(anterior, rep)));
+}
+function cambioRecValido(nuevo, anterior) {
+  let claves = nuevo.diff(anterior).affectedKeys();
+  let diff = nuevo.get("recuperatorios", {}).diff(anterior.get("recuperatorios", {})).affectedKeys();
+  return claves.hasAny(["recuperatoriosBase"]) ? preparacionRecValida(nuevo, anterior)
+    : diff.hasOnly(["1"]) && diff.hasAll(["1"]) ? confirmacionRecArea(nuevo, anterior, "1")
+    : diff.hasOnly(["2"]) && diff.hasAll(["2"]) ? confirmacionRecArea(nuevo, anterior, "2")
+    : diff.hasOnly(["3"]) && diff.hasAll(["3"]) && confirmacionRecArea(nuevo, anterior, "3");
+}
+function mapaRecCompleto(m, ids) {
+  // Las escrituras individuales existentes garantizan notas numéricas válidas o null.
+  // Un null heredado incluso de un exalumno bloquea preventivamente el cierre.
+  return m.keys().hasAll(ids) && !m.values().hasAny([null]);
+}
+function cierreRecCompleto(datos, t) {
+  let ids = datos.get("alumnosObligatorios", []);
+  let pref = "trim"+string(t);
+  return matriculaRecValida(datos) && mapaRecCompleto(datos[pref+"Espacio1"], ids)
+    && mapaRecCompleto(datos[pref+"Espacio2"], ids) && mapaRecCompleto(datos[pref+"Espacio3"], ids)
+    && mapaRecCompleto(datos[pref+"Resultado"], ids);
+}
+function cierreRecSinProceso(datos) {
+  let p = periodosRec(datos);
+  let cs = datos.get("recuperatorios", {});
+  return !periodoRecConfigurado(p) || request.time >= finDiaArgentinaExclusivo(p.recuperatoriosFin)
+    || (cs.keys().hasAll(["1","2","3"]) && cs["1"].alumnos.size() == 0 && cs["2"].alumnos.size() == 0 && cs["3"].alumnos.size() == 0
+      && cs["1"].inicio == p.recuperatoriosInicio && cs["1"].fin == p.recuperatoriosFin
+      && cs["2"].inicio == p.recuperatoriosInicio && cs["2"].fin == p.recuperatoriosFin
+      && cs["3"].inicio == p.recuperatoriosInicio && cs["3"].fin == p.recuperatoriosFin);
+}
+function fechaAsistenciaRecValida(datos, p) {
+  let fecha = datos.get("fecha", "");
+  let ciclo = datos.get("cicloLectivo", 0);
+  let fin = p.get("trimestre3Fin", "");
+  return fechaISOCalificacionesValida(fecha) && ciclo is int && int(fecha[0:4]) == ciclo
+    && esCicloRecVigente(datos)
+    && (!fechaISOCalificacionesValida(fin) || (fecha <= fin
+      && inicioDiaArgentina(fecha) < finDiaArgentinaExclusivo(fin)
+      && request.time < finDiaArgentinaExclusivo(fin)));
+}
+function fechaEnRec(datos, p) {
+  let inicio = p.get("recuperatoriosInicio", "");
+  let fin = p.get("recuperatoriosFin", "");
+  let fecha = datos.get("fecha", "");
+  return fechaISOCalificacionesValida(inicio) && fechaISOCalificacionesValida(fin)
+    && inicio <= fin && fin == p.get("trimestre3Fin", "")
+    && fechaISOCalificacionesValida(fecha) && fecha >= inicio && fecha <= fin;
+}
+
+
+
+
+
+
+
+
+
+
+function recProyectarIds(r) {
+  let cantidad = r.size();
+  let x = r.concat(r);
+  return cantidad == 0 ? [] : (cantidad <= 1 ? [x[0].alumnoId] : (cantidad <= 2 ? [x[0].alumnoId, x[1].alumnoId] : (cantidad <= 4 ? [x[0].alumnoId, x[1].alumnoId, x[2].alumnoId, x[3].alumnoId] : (cantidad <= 8 ? [x[0].alumnoId, x[1].alumnoId, x[2].alumnoId, x[3].alumnoId, x[4].alumnoId, x[5].alumnoId, x[6].alumnoId, x[7].alumnoId] : (cantidad <= 16 ? [x[0].alumnoId, x[1].alumnoId, x[2].alumnoId, x[3].alumnoId, x[4].alumnoId, x[5].alumnoId, x[6].alumnoId, x[7].alumnoId, x[8].alumnoId, x[9].alumnoId, x[10].alumnoId, x[11].alumnoId, x[12].alumnoId, x[13].alumnoId, x[14].alumnoId, x[15].alumnoId] : (cantidad <= 32 ? [x[0].alumnoId, x[1].alumnoId, x[2].alumnoId, x[3].alumnoId, x[4].alumnoId, x[5].alumnoId, x[6].alumnoId, x[7].alumnoId, x[8].alumnoId, x[9].alumnoId, x[10].alumnoId, x[11].alumnoId, x[12].alumnoId, x[13].alumnoId, x[14].alumnoId, x[15].alumnoId, x[16].alumnoId, x[17].alumnoId, x[18].alumnoId, x[19].alumnoId, x[20].alumnoId, x[21].alumnoId, x[22].alumnoId, x[23].alumnoId, x[24].alumnoId, x[25].alumnoId, x[26].alumnoId, x[27].alumnoId, x[28].alumnoId, x[29].alumnoId, x[30].alumnoId, x[31].alumnoId] : [x[0].alumnoId, x[1].alumnoId, x[2].alumnoId, x[3].alumnoId, x[4].alumnoId, x[5].alumnoId, x[6].alumnoId, x[7].alumnoId, x[8].alumnoId, x[9].alumnoId, x[10].alumnoId, x[11].alumnoId, x[12].alumnoId, x[13].alumnoId, x[14].alumnoId, x[15].alumnoId, x[16].alumnoId, x[17].alumnoId, x[18].alumnoId, x[19].alumnoId, x[20].alumnoId, x[21].alumnoId, x[22].alumnoId, x[23].alumnoId, x[24].alumnoId, x[25].alumnoId, x[26].alumnoId, x[27].alumnoId, x[28].alumnoId, x[29].alumnoId, x[30].alumnoId, x[31].alumnoId, x[32].alumnoId, x[33].alumnoId, x[34].alumnoId, x[35].alumnoId, x[36].alumnoId, x[37].alumnoId, x[38].alumnoId, x[39].alumnoId, x[40].alumnoId, x[41].alumnoId, x[42].alumnoId, x[43].alumnoId, x[44].alumnoId, x[45].alumnoId, x[46].alumnoId, x[47].alumnoId, x[48].alumnoId, x[49].alumnoId]))))))[0:cantidad];
+}
+function recProyectarEstados(r) {
+  let cantidad = r.size();
+  let x = r.concat(r);
+  return cantidad == 0 ? [] : (cantidad <= 1 ? [x[0].estado] : (cantidad <= 2 ? [x[0].estado, x[1].estado] : (cantidad <= 4 ? [x[0].estado, x[1].estado, x[2].estado, x[3].estado] : (cantidad <= 8 ? [x[0].estado, x[1].estado, x[2].estado, x[3].estado, x[4].estado, x[5].estado, x[6].estado, x[7].estado] : (cantidad <= 16 ? [x[0].estado, x[1].estado, x[2].estado, x[3].estado, x[4].estado, x[5].estado, x[6].estado, x[7].estado, x[8].estado, x[9].estado, x[10].estado, x[11].estado, x[12].estado, x[13].estado, x[14].estado, x[15].estado] : (cantidad <= 32 ? [x[0].estado, x[1].estado, x[2].estado, x[3].estado, x[4].estado, x[5].estado, x[6].estado, x[7].estado, x[8].estado, x[9].estado, x[10].estado, x[11].estado, x[12].estado, x[13].estado, x[14].estado, x[15].estado, x[16].estado, x[17].estado, x[18].estado, x[19].estado, x[20].estado, x[21].estado, x[22].estado, x[23].estado, x[24].estado, x[25].estado, x[26].estado, x[27].estado, x[28].estado, x[29].estado, x[30].estado, x[31].estado] : [x[0].estado, x[1].estado, x[2].estado, x[3].estado, x[4].estado, x[5].estado, x[6].estado, x[7].estado, x[8].estado, x[9].estado, x[10].estado, x[11].estado, x[12].estado, x[13].estado, x[14].estado, x[15].estado, x[16].estado, x[17].estado, x[18].estado, x[19].estado, x[20].estado, x[21].estado, x[22].estado, x[23].estado, x[24].estado, x[25].estado, x[26].estado, x[27].estado, x[28].estado, x[29].estado, x[30].estado, x[31].estado, x[32].estado, x[33].estado, x[34].estado, x[35].estado, x[36].estado, x[37].estado, x[38].estado, x[39].estado, x[40].estado, x[41].estado, x[42].estado, x[43].estado, x[44].estado, x[45].estado, x[46].estado, x[47].estado, x[48].estado, x[49].estado]))))))[0:cantidad];
+}
+function registrosNominaRecValidos(registros, ids) {
+  return registros is list && ids is list && ids.size() > 0 && ids.size() <= 15
+    && registros.size() == ids.size()
+    && recProyectarIds(registros) == ids
+    && recProyectarEstados(registros).hasOnly(["PRESENTE","AUSENTE","TARDE"]);
+}
+function recNominaHistoricaIgual(n, a) {
+  return n is list && a is list && n.size() == a.size() && a.size() <= 15
+    && recProyectarIds(n) == recProyectarIds(a)
+    && recProyectarEstados(n).hasOnly(["PRESENTE","AUSENTE","TARDE"]);
+}
+function nominaAsistenciaRecValida(datos, p) {
+  let inicio = p.get("recuperatoriosInicio", "");
+  let fin = p.get("recuperatoriosFin", "");
+  return datos.get("tipoHorario", "") != "TALLER" || !(int(datos.get("cursoAnio", 0)) in [1,2])
+    ? true
+    : (inicio == "" && fin == "" ? true
+      : (fechaISOCalificacionesValida(inicio) && fechaISOCalificacionesValida(fin)
+         && inicio <= fin && fin == p.get("trimestre3Fin", "")
+         ? (datos.fecha < inicio ? true : nominaTallerRecValida(datos,p)) : false));
+}
+function nuevaAsistenciaRecValida(datos) {
+  let p = periodosRec(datos);
+  return fechaAsistenciaRecValida(datos,p) ? nominaAsistenciaRecValida(datos,p) : false;
+}
+function nominaTallerRecValida(datos,p) {
+  let id = string(datos.cicloLectivo)+"__"+datos.cursoId;
+  let r = get(/databases/$(database)/documents/calificaciones_taller/$(id)).data;
+  let a = datos.espacioId == r.get("espacio1Id", "") ? "1" : datos.espacioId == r.get("espacio2Id", "") ? "2" : datos.espacioId == r.get("espacio3Id", "") ? "3" : "";
+  let c = r.get("recuperatorios", {}).get(a, {});
+  let ids = datos.grupoTaller == "G1" ? c.get("grupo1",[]) : datos.grupoTaller == "G2" ? c.get("grupo2",[]) : [];
+  return a != "" && c.get("inicio", "") == p.recuperatoriosInicio && c.get("fin", "") == p.recuperatoriosFin
+    && registrosNominaRecValidos(datos.registros, ids);
+}
+
+
+
+
+
+
+
+
+
+
+
+function preservaNominaRec(nuevo, anterior) {
+  let a = anterior.get("registros", []);
+  let n = nuevo.get("registros", []);
+  return n == a || !fechaEnRec(anterior, periodosRec(anterior)) || recNominaHistoricaIgual(n, a);
+}
+
+
+
+function plazoRecValido(p, t, ciclo) {
+  let fin = p.get("trimestre"+string(t)+"Fin", "");
+  let plazo = p.get("trimestre"+string(t)+"CargaFin", fin);
+  return fechaISOCalificacionesValida(fin) && fechaISOCalificacionesValida(plazo)
+    && int(plazo[0:4]) == ciclo && inicioDiaArgentina(plazo) >= inicioDiaArgentina(fin);
+}
+function configRecNuevaValida(p) {
+  let ciclo = p.get("cicloLectivo", 0);
+  let i = p.get("recuperatoriosInicio", "");
+  let f = p.get("recuperatoriosFin", "");
+  return ciclo is int && plazoRecValido(p,1,ciclo) && plazoRecValido(p,2,ciclo) && plazoRecValido(p,3,ciclo)
+    && ((i == "" && f == "") || (periodoRecConfigurado(p) && int(i[0:4]) == ciclo && int(f[0:4]) == ciclo
+      && inicioDiaArgentina(i) >= inicioDiaArgentina(p.trimestre3Inicio)
+      && inicioDiaArgentina(p.trimestre3CargaFin) > inicioDiaArgentina(f)));
+}
+function tocaConfigRec(nuevo, anterior) {
+  return nuevo.diff(anterior).affectedKeys().hasAny(["recuperatoriosInicio","recuperatoriosFin","trimestre1CargaFin","trimestre2CargaFin","trimestre3CargaFin"]) || (periodoRecConfigurado(anterior) && nuevo.diff(anterior).affectedKeys().hasAny(["trimestre3Fin"]));
+}
+function fechasRecNoAlteradas(nuevo, anterior) {
+  return !periodoRecConfigurado(anterior) || request.time < inicioDiaArgentina(anterior.recuperatoriosInicio)
+    || !nuevo.diff(anterior).affectedKeys().hasAny(["recuperatoriosInicio","recuperatoriosFin","trimestre3Fin"]);
+}
+
 function trimestre1CalificacionesAbierto(datos) {
   let cicloId = datos.get("cicloLectivoDocId", "");
   let rutaPeriodos =
     /databases/$(database)/documents/configuracion_periodos/$(cicloId);
   let periodos = get(rutaPeriodos).data;
   let inicio = periodos.get("trimestre1Inicio", "");
-  let fin = periodos.get("trimestre1Fin", "");
+  let fin = periodos.get("trimestre1CargaFin", periodos.get("trimestre1Fin", ""));
 
   return exists(rutaPeriodos)
     && periodos.get("cicloLectivo", 0) == datos.get("cicloLectivo", 0)
@@ -694,7 +915,7 @@ function trimestre2CalificacionesAbierto(datos) {
     /databases/$(database)/documents/configuracion_periodos/$(cicloId);
   let periodos = get(rutaPeriodos).data;
   let inicio = periodos.get("trimestre2Inicio", "");
-  let fin = periodos.get("trimestre2Fin", "");
+  let fin = periodos.get("trimestre2CargaFin", periodos.get("trimestre2Fin", ""));
 
   return exists(rutaPeriodos)
     && periodos.get("cicloLectivo", 0) == datos.get("cicloLectivo", 0)
@@ -710,7 +931,7 @@ function trimestre3CalificacionesAbierto(datos) {
     /databases/$(database)/documents/configuracion_periodos/$(cicloId);
   let periodos = get(rutaPeriodos).data;
   let inicio = periodos.get("trimestre3Inicio", "");
-  let fin = periodos.get("trimestre3Fin", "");
+  let fin = periodos.get("trimestre3CargaFin", periodos.get("trimestre3Fin", ""));
 
   return exists(rutaPeriodos)
     && periodos.get("cicloLectivo", 0) == datos.get("cicloLectivo", 0)
@@ -759,11 +980,12 @@ function trimestre2EditableCalificaciones(datos) {
 
 function trimestre3EditableCalificaciones(datos) {
   return trimestre3CalificacionesAbierto(datos)
+    && !enRecuperatorios(datos)
     && !trimestre3Cerrado(datos);
 }
 
 function calificacionFinalAbierta(datos) {
-  return trimestre3CalificacionesAbierto(datos);
+  return trimestre3CalificacionesAbierto(datos) && !enRecuperatorios(datos);
 }
 
 function diciembreCalificacionesAbierto(datos) {
@@ -1141,6 +1363,8 @@ function soportePuedeCrearRegistroCalificaciones(datos) {
   return esSoporte()
     && estructuraRegistroCalificacionesValida(datos)
     && registroCalificacionesNuevoSinNotas(datos)
+    && (!datos.keys().hasAny(["alumnosObligatorios","alumnosExceptuados"]) || matriculaRecValida(datos))
+    && !datos.keys().hasAny(["recuperatoriosBase","recuperatorios"])
     && asignacionTallerActiva(
       datos.espacio1AsignacionId,
       datos.cursoId,
@@ -1192,10 +1416,14 @@ function soportePuedeSincronizarRegistroCalificaciones(nuevo, anterior) {
       "reemplazosEspacio2",
       "reemplazosEspacio3",
       "alumnos",
+      "alumnosObligatorios",
+      "alumnosExceptuados",
       "actualizadoEn",
       "actualizadoPor"
     ])
     && estructuraRegistroCalificacionesValida(nuevo)
+    && (!nuevo.keys().hasAny(["alumnosObligatorios","alumnosExceptuados"]) || matriculaRecValida(nuevo))
+    && (!baseRecActiva(anterior) || !claves.hasAny(["alumnos","alumnosObligatorios","alumnosExceptuados","espacio1Id","espacio2Id","espacio3Id"]))
     && asignacionTallerActiva(
       nuevo.espacio1AsignacionId,
       nuevo.cursoId,
@@ -1225,7 +1453,7 @@ function cambioNotaTrim1Espacio1Valido(nuevo, anterior) {
   let alumnoId = nuevo.get(["ultimaOperacion", "alumnoId"], "");
   let reemplazoId = nuevo.get(["ultimaOperacion", "reemplazoId"], "");
   let entrada = nuevo.trim1Espacio1.get(alumnoId, null);
-  let claves = nuevo.diff(anterior).affectedKeys();
+  let claves = nuevo.diff(anterior).affectedKeyq();
 
   return claves.hasOnly([
       "trim1Espacio1",
@@ -1441,6 +1669,7 @@ function cambioNotaTrim3Espacio1Valido(nuevo, anterior) {
     && alumnoOperacionExiste(nuevo)
     && docentePuedeEditarEspacio1(anterior, reemplazoId)
     && trimestre3EditableCalificaciones(anterior)
+    && !baseRecActiva(anterior)
     && cambiaExactamenteAlumno(
       nuevo.trim3Espacio1,
       anterior.trim3Espacio1,
@@ -1474,6 +1703,7 @@ function cambioNotaTrim3Espacio2Valido(nuevo, anterior) {
     && alumnoOperacionExiste(nuevo)
     && docentePuedeEditarEspacio2(anterior, reemplazoId)
     && trimestre3EditableCalificaciones(anterior)
+    && !baseRecActiva(anterior)
     && cambiaExactamenteAlumno(
       nuevo.trim3Espacio2,
       anterior.trim3Espacio2,
@@ -1507,6 +1737,7 @@ function cambioNotaTrim3Espacio3Valido(nuevo, anterior) {
     && alumnoOperacionExiste(nuevo)
     && docentePuedeEditarEspacio3(anterior, reemplazoId)
     && trimestre3EditableCalificaciones(anterior)
+    && !baseRecActiva(anterior)
     && cambiaExactamenteAlumno(
       nuevo.trim3Espacio3,
       anterior.trim3Espacio3,
@@ -1834,70 +2065,85 @@ function docenteAsignadoPuedeCerrarTrimestre(datos) {
   return docentePuedeEditarCompartido(datos, "");
 }
 
-function cierreTrimestre1DocenteValido(nuevo, anterior) {
-  let pendientes =
-    nuevo.get(["ultimaOperacion", "pendientes"], -1);
-  let entrada =
-    nuevo.get(["cierresTrimestres", "1"], {});
-  let claves = nuevo.diff(anterior).affectedKeys();
-
-  return claves.hasOnly([
-      "cierresTrimestres",
-      "ultimaOperacion",
-      "actualizadoEn",
-      "actualizadoPor"
-    ])
+// REC-05.8: autorización directa y calendario del cierre, sin releer perfiles.
+function asignacionCierreRecValida(id, curso, espacio, ciclo, correo) {
+  let a = get(/databases/$(database)/documents/asignaciones_docentes/$(id)).data;
+  return id is string && id.size() > 0 && a != null
+    && a.get("estado", "") in ["ACTIVA", "ACTIVO"]
+    && a.get("docenteCorreo", "") == correo && a.get("cursoId", "") == curso
+    && a.get("espacioId", "") == espacio && a.get("espacioTipo", "") == "TALLER"
+    && a.get("cicloLectivo", 0) == ciclo;
+}
+function actorCierreRecValido(d) {
+  let perfil = perfilUsuario();
+  let correo = request.auth.token.email;
+  let curso = d.get("cursoId", "");
+  let ciclo = d.get("cicloLectivo", 0);
+  return correo in [d.get("espacio1DocenteCorreo", ""),d.get("espacio2DocenteCorreo", ""),d.get("espacio3DocenteCorreo", "")]
+    && perfilActivoTieneRoles(perfil,["DOCENTE"]) && perfil.get("rol", "") != "DOCENTE_APOYO" && !(perfil.get("roles", []) is list && perfil.get("roles", []).hasAny(["DOCENTE_APOYO"]))
+    ? ((d.get("espacio1DocenteCorreo", "") == correo ? asignacionCierreRecValida(d.get("espacio1AsignacionId", ""),curso,d.get("espacio1Id", ""),ciclo,correo) : false)
+      || (d.get("espacio2DocenteCorreo", "") == correo ? asignacionCierreRecValida(d.get("espacio2AsignacionId", ""),curso,d.get("espacio2Id", ""),ciclo,correo) : false)
+      || (d.get("espacio3DocenteCorreo", "") == correo ? asignacionCierreRecValida(d.get("espacio3AsignacionId", ""),curso,d.get("espacio3Id", ""),ciclo,correo) : false))
+    : false;
+}
+function sinProcesoCierreRec(d,p) {
+  let cs = d.get("recuperatorios", {});
+  let inicio = p.get("recuperatoriosInicio", "");
+  let fin = p.get("recuperatoriosFin", "");
+  return (inicio == "" && fin == "")
+    || (fechaISOCalificacionesValida(inicio) && fechaISOCalificacionesValida(fin)
+      && inicio <= fin && fin == p.get("trimestre3Fin", "")
+      && (request.time >= finDiaArgentinaExclusivo(fin)
+        || (cs.keys().hasAll(["1","2","3"])
+          && cs["1"].alumnos.size() == 0 && cs["2"].alumnos.size() == 0 && cs["3"].alumnos.size() == 0
+          && cs["1"].inicio == inicio && cs["1"].fin == fin
+          && cs["2"].inicio == inicio && cs["2"].fin == fin
+          && cs["3"].inicio == inicio && cs["3"].fin == fin)));
+}
+function calendarioCierreRecValido(d,t) {
+  let p = periodosRec(d);
+  let pref = "trimestre"+string(t);
+  let inicio = p.get(pref+"Inicio", "");
+  let fin = p.get(pref+"CargaFin",p.get(pref+"Fin", ""));
+  return d.get("cicloLectivoDocId", "") == string(d.get("cicloLectivo", 0))
+    && p.get("cicloLectivo", 0) == d.get("cicloLectivo", 0)
+    && fechaISOCalificacionesValida(inicio) && fechaISOCalificacionesValida(fin)
+    && request.time >= inicioDiaArgentina(inicio) && request.time < finDiaArgentinaExclusivo(fin)
+    && (t != 3 || sinProcesoCierreRec(d,p));
+}
+function cierreRecCompacto(n,a,t,claves) {
+  let clave = string(t);
+  let op = n.get("ultimaOperacion", {});
+  let cs = n.get("cierresTrimestres", {});
+  let prev = a.get("cierresTrimestres", {});
+  let entrada = cs.get(clave, {});
+  let correo = request.auth.token.email;
+  return claves.hasOnly(["cierresTrimestres","ultimaOperacion","actualizadoEn","actualizadoPor"])
     && claves.hasAll(["cierresTrimestres"])
-    && operacionCierreTrimestreValida(nuevo, 1)
-    && docenteAsignadoPuedeCerrarTrimestre(anterior)
-    && trimestre1CalificacionesAbierto(anterior)
-    && !trimestre1Cerrado(anterior)
-    && cambiaExactamenteCierreTrimestre(nuevo, anterior, "1")
-    && entradaCierreTrimestreValida(entrada, pendientes);
+    && op is map && op.keys().hasOnly(["tipo","trimestre","reemplazoId","pendientes","por","en"])
+    && op.tipo == "CERRAR_TRIMESTRE" && op.trimestre == t && op.get("reemplazoId", "") == ""
+    && op.pendientes is int && op.pendientes == 0 && op.por == correo && op.en == request.time
+    && n.actualizadoPor == correo && n.actualizadoEn == request.time
+    && cs is map && prev is map && cs.diff(prev).affectedKeys() == [clave].toSet()
+    && prev.get(clave, {}).get("estado", "ABIERTO") != "CERRADO"
+    && entrada is map && entrada.keys().hasOnly(["estado","cerradoPor","cerradoEn","pendientesAlCerrar","reabiertoPor","reabiertoEn"])
+    && entrada.estado == "CERRADO" && entrada.cerradoPor == correo && entrada.cerradoEn == request.time
+    && entrada.pendientesAlCerrar is int && entrada.pendientesAlCerrar == 0
+    && entrada.get("reabiertoPor", "") == "" && entrada.get("reabiertoEn", null) == null
+    && cierreRecCompleto(a,t) && calendarioCierreRecValido(a,t)
+    && esCicloRecVigente(a);
+}
+
+function cierreTrimestre1DocenteValido(nuevo, anterior) {
+  return request.auth != null && actorCierreRecValido(anterior) ? cierreRecCompacto(nuevo,anterior,1,nuevo.diff(anterior).affectedKeys()) : false;
 }
 
 function cierreTrimestre2DocenteValido(nuevo, anterior) {
-  let pendientes =
-    nuevo.get(["ultimaOperacion", "pendientes"], -1);
-  let entrada =
-    nuevo.get(["cierresTrimestres", "2"], {});
-  let claves = nuevo.diff(anterior).affectedKeys();
-
-  return claves.hasOnly([
-      "cierresTrimestres",
-      "ultimaOperacion",
-      "actualizadoEn",
-      "actualizadoPor"
-    ])
-    && claves.hasAll(["cierresTrimestres"])
-    && operacionCierreTrimestreValida(nuevo, 2)
-    && docenteAsignadoPuedeCerrarTrimestre(anterior)
-    && trimestre2CalificacionesAbierto(anterior)
-    && !trimestre2Cerrado(anterior)
-    && cambiaExactamenteCierreTrimestre(nuevo, anterior, "2")
-    && entradaCierreTrimestreValida(entrada, pendientes);
+  return request.auth != null && actorCierreRecValido(anterior) ? cierreRecCompacto(nuevo,anterior,2,nuevo.diff(anterior).affectedKeys()) : false;
 }
 
 function cierreTrimestre3DocenteValido(nuevo, anterior) {
-  let pendientes =
-    nuevo.get(["ultimaOperacion", "pendientes"], -1);
-  let entrada =
-    nuevo.get(["cierresTrimestres", "3"], {});
-  let claves = nuevo.diff(anterior).affectedKeys();
-
-  return claves.hasOnly([
-      "cierresTrimestres",
-      "ultimaOperacion",
-      "actualizadoEn",
-      "actualizadoPor"
-    ])
-    && claves.hasAll(["cierresTrimestres"])
-    && operacionCierreTrimestreValida(nuevo, 3)
-    && docenteAsignadoPuedeCerrarTrimestre(anterior)
-    && trimestre3CalificacionesAbierto(anterior)
-    && !trimestre3Cerrado(anterior)
-    && cambiaExactamenteCierreTrimestre(nuevo, anterior, "3")
-    && entradaCierreTrimestreValida(entrada, pendientes);
+  return request.auth != null && actorCierreRecValido(anterior) ? cierreRecCompacto(nuevo,anterior,3,nuevo.diff(anterior).affectedKeys()) : false;
 }
 
 function docentePuedeCerrarTrimestre(nuevo, anterior) {
@@ -2277,6 +2523,63 @@ function gestionPuedeVincularReemplazoAsistenciaTaller(
       datosNuevos,
       get(rutaHorario).data
     );
+}
+
+// REC-05.5 — autorización compacta: el perfil y el horario se obtienen una vez.
+// MapDiff compara los mismos campos que horarioValidoParaAsistencia.
+// Se comprueba su existencia para no aceptar campos omitidos en ambos mapas.
+function horarioRecCoincide(datos, h) {
+  let campos = ["cursoId","cursoAnio","cursoDivision","cursoNombre","espacioId","dia","horaInicio","horaFin","tipoHorario"];
+  return h.estado == "ACTIVO" && datos.keys().hasAll(campos) && h.keys().hasAll(campos)
+    && !datos.diff(h).affectedKeys().hasAny(campos)
+    && (h.tipoHorario != "TALLER" || datos.grupoTaller == h.grupoTaller);
+}
+function reemplazoHorarioRecValido(datos, h) {
+  let id = datos.get("reemplazoId", "");
+  let r = get(/databases/$(database)/documents/reemplazos_docentes/$(id)).data;
+  return id is string && id.size() > 0 && r != null && r.estado == "ACTIVO"
+    && r.titularCorreo == h.docenteCorreo && r.tipoHorario == h.tipoHorario
+    && datos.fecha >= r.fechaDesde && datos.fecha <= r.fechaHasta
+    && ((h.get("asignacionId", "") != "" && r.get("asignacionTitularId", "") == h.asignacionId)
+      || (h.cursoId == r.cursoId && h.espacioId == r.espacioId))
+    && r.reemplazanteCorreo == request.auth.token.email
+    && datos.docenteCorreo == request.auth.token.email
+    && datos.docenteTitularCorreo == h.docenteCorreo;
+}
+function actorHorarioRecValido(datos, h) {
+  return h.docenteCorreo == request.auth.token.email && datos.docenteCorreo == request.auth.token.email
+    ? true : reemplazoHorarioRecValido(datos,h);
+}
+function docenteHorarioRecValido(datos, nuevo) {
+  let h = get(/databases/$(database)/documents/horarios/$(datos.horarioId)).data;
+  return datos.horarioId is string && datos.horarioId.size() > 0 && h != null
+    && datos.estado == "ACTIVA" && datos.tipoHorario in ["TALLER","EDUCACION_FISICA"]
+    && (!nuevo || h.cicloLectivo == datos.cicloLectivo)
+    && horarioRecCoincide(datos,h) && actorHorarioRecValido(datos,h);
+}
+function autorizaCreacionRec(datos) {
+  let perfil = perfilUsuario();
+  return perfilActivo(perfil) && perfil.get("rol", "") != "DOCENTE_APOYO" && !(perfil.get("roles", []) is list && perfil.get("roles", []).hasAny(["DOCENTE_APOYO"]))
+    ? (perfilTieneAlgunoDeLosRoles(perfil,["SOPORTE"]) ? true
+      : (perfilTieneAlgunoDeLosRoles(perfil,["DOCENTE"]) ? docenteHorarioRecValido(datos,true) : false))
+    : false;
+}
+function autorizaEdicionRec(datos, anterior) {
+  let perfil = perfilUsuario();
+  return perfilActivo(perfil) && perfil.get("rol", "") != "DOCENTE_APOYO" && !(perfil.get("roles", []) is list && perfil.get("roles", []).hasAny(["DOCENTE_APOYO"]))
+    ? (perfilTieneAlgunoDeLosRoles(perfil,["SOPORTE"]) ? true
+      : (perfilTieneAlgunoDeLosRoles(perfil,["DOCENTE"])
+         && datos.docenteCorreo == request.auth.token.email && datos.horarioId == anterior.horarioId
+         && datos.fecha == anterior.fecha && docenteHorarioRecValido(datos,false)
+         ? true : gestionPuedeVincularReemplazoAsistenciaTaller(datos,anterior)))
+    : false;
+}
+function permiteCreacionRec(datos) {
+  // Ternario: una nómina inválida nunca debe ejecutar autorización de horario.
+  return nuevaAsistenciaRecValida(datos) ? autorizaCreacionRec(datos) : false;
+}
+function permiteEdicionRec(datos, anterior) {
+  return preservaNominaRec(datos,anterior) ? autorizaEdicionRec(datos,anterior) : false;
 }
 
 function horarioValidoParaAsistencia(datosAsistencia) {
@@ -2893,41 +3196,11 @@ match /horarios/{horarioId} {
           )
         );
 
-      allow create: if esSoporte()
-        || (
-          esDocentePorPerfil()
-          && request.resource.data.estado == "ACTIVA"
-          && (
-            request.resource.data.tipoHorario == "TALLER"
-            || request.resource.data.tipoHorario == "EDUCACION_FISICA"
-          )
-          && horarioValidoParaAsistencia(
-            request.resource.data
-          )
-        );
+      allow create: if request.auth != null && resource == null
+        && permiteCreacionRec(request.resource.data);
 
-      allow update: if esSoporte()
-        || gestionPuedeVincularReemplazoAsistenciaTaller(
-          request.resource.data,
-          resource.data
-        )
-        || (
-          esDocentePorPerfil()
-          && request.resource.data.docenteCorreo
-            == request.auth.token.email
-          && request.resource.data.estado == "ACTIVA"
-          && resource.data.horarioId
-            == request.resource.data.horarioId
-          && resource.data.fecha
-            == request.resource.data.fecha
-          && (
-            request.resource.data.tipoHorario == "TALLER"
-            || request.resource.data.tipoHorario == "EDUCACION_FISICA"
-          )
-          && horarioValidoParaAsistencia(
-            request.resource.data
-          )
-        );
+      allow update: if request.auth != null && resource != null
+        && permiteEdicionRec(request.resource.data,resource.data);
 
       allow delete: if esSoporte();
     }
@@ -3174,6 +3447,21 @@ match /horarios/{horarioId} {
        - Cada escritura docente modifica solamente un alumno.
     ===================================================== */
 
+// Cierre: no evaluar ramas de notas, sincronización o convocatoria.
+function actualizacionRegistroRec(n,a) {
+  let claves = n.diff(a).affectedKeys();
+  let tipo = n.get(["ultimaOperacion","tipo"], "");
+  let t = n.get(["ultimaOperacion","trimestre"], -1);
+  return claves.hasAny(["recuperatorios","recuperatoriosBase"])
+    ? cambioRecValido(n,a)
+    : claves.hasAny(["cierresTrimestres"])
+      ? (tipo == "CERRAR_TRIMESTRE"
+        ? (t in [1,2,3] && actorCierreRecValido(a) ? cierreRecCompacto(n,a,t,claves) : false)
+        : (actualizacionTocaCalificaciones(n,a) ? false : actualizacionCierreTrimestreValida(n,a)))
+      : (actualizacionTocaCalificaciones(n,a) ? docentePuedeActualizarCalificaciones(n,a)
+        : (certificacionRecValida(n,a) || soportePuedeSincronizarRegistroCalificaciones(n,a)));
+}
+
 match /calificaciones_taller/{registroId} {
   allow get: if esSoporte()
     || docentePuedeLeerCalificacionesTaller(resource.data);
@@ -3199,26 +3487,7 @@ match /calificaciones_taller/{registroId} {
    * únicamente la rama DOCENTE. Así se evita consumir expresiones
    * evaluando primero la rama de SOPORTE.
    */
-  allow update: if actualizacionTocaCalificaciones(
-      request.resource.data,
-      resource.data
-    )
-    ? docentePuedeActualizarCalificaciones(
-        request.resource.data,
-        resource.data
-      )
-    : actualizacionTocaCierreTrimestre(
-        request.resource.data,
-        resource.data
-      )
-      ? actualizacionCierreTrimestreValida(
-          request.resource.data,
-          resource.data
-        )
-      : soportePuedeSincronizarRegistroCalificaciones(
-          request.resource.data,
-          resource.data
-        );
+  allow update: if request.auth != null && actualizacionRegistroRec(request.resource.data,resource.data);
 
   /*
    * Eliminación anual controlada únicamente por SOPORTE.
@@ -3327,7 +3596,8 @@ match /configuracion_periodos/{cicloLectivo} {
   /*
    * Soporte administra las fechas de los trimestres.
    */
-  allow create, update: if esSoporte();
+  allow create: if esSoporte() && (!request.resource.data.keys().hasAny(["recuperatoriosInicio","recuperatoriosFin","trimestre1CargaFin","trimestre2CargaFin","trimestre3CargaFin"]) || configRecNuevaValida(request.resource.data));
+    allow update: if esSoporte() && (!tocaConfigRec(request.resource.data,resource.data) || configRecNuevaValida(request.resource.data)) && fechasRecNoAlteradas(request.resource.data,resource.data);
 
   /*
    * Soporte, Gestión Institucional y Docentes

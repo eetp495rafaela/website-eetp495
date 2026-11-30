@@ -1,3 +1,5 @@
+import { gestionarRecuperatorios } from "./recuperatorios-ui.mjs";
+import { trimestreEditable as trimestreEditableRec, cierrePermitido, trimestreCierre, fase as faseRec, hoyArgentina as hoyRec, cursantes } from "./recuperatorios-core.mjs";
 import { obtenerCicloVigente } from "./ciclo-lectivo.js";
 
 import {
@@ -20,6 +22,7 @@ import {
   query,
   where,
   updateDoc,
+  runTransaction,
   serverTimestamp,
   FieldPath,
 } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
@@ -540,37 +543,7 @@ function fechaArgentinaISO() {
 }
 
 function determinarTrimestreEditable(configuracion) {
-  if (!configuracion) return 0;
-
-  const hoy = fechaArgentinaISO();
-
-  const periodos = [
-    {
-      trimestre: 1,
-      inicio: String(configuracion.trimestre1Inicio || ""),
-      fin: String(configuracion.trimestre1Fin || ""),
-    },
-    {
-      trimestre: 2,
-      inicio: String(configuracion.trimestre2Inicio || ""),
-      fin: String(configuracion.trimestre2Fin || ""),
-    },
-    {
-      trimestre: 3,
-      inicio: String(configuracion.trimestre3Inicio || ""),
-      fin: String(configuracion.trimestre3Fin || ""),
-    },
-  ];
-
-  const vigente = periodos.find(
-    (periodo) =>
-      /^\d{4}-\d{2}-\d{2}$/.test(periodo.inicio) &&
-      /^\d{4}-\d{2}-\d{2}$/.test(periodo.fin) &&
-      hoy >= periodo.inicio &&
-      hoy <= periodo.fin,
-  );
-
-  return vigente?.trimestre || 0;
+  return trimestreEditableRec(configuracion,fechaArgentinaISO());
 }
 
 function obtenerNumeroEspacioRegistro(registro, espacioId) {
@@ -1034,7 +1007,7 @@ function actualizarBotonCerrarTrimestre() {
 
   if (!boton) return;
 
-  const trimestre = trimestreEditableCalificacionesTallerDocente;
+  const trimestre = trimestreCierre(configuracionPeriodosCalificacionesTallerDocente,registroCalificacionesTallerDocente,fechaArgentinaISO());
   const esAsignacionDirecta =
     accesoEditableCalificacionesTallerDocente?.origen !== "REEMPLAZO";
 
@@ -1066,7 +1039,7 @@ async function solicitarCierreTrimestre() {
     return;
   }
 
-  const trimestre = trimestreEditableCalificacionesTallerDocente;
+  const trimestre = trimestreCierre(configuracionPeriodosCalificacionesTallerDocente,registroCalificacionesTallerDocente,fechaArgentinaISO());
 
   if (![1, 2, 3].includes(trimestre)) return;
 
@@ -1161,40 +1134,18 @@ async function solicitarCierreTrimestre() {
 
     const cursoNombre = escaparHtml(registroActual.cursoNombre || "este curso");
 
-    const textoPendientes =
-      pendientes === 1
-        ? "Queda 1 calificación de Taller sin cargar."
-        : `Quedan ${pendientes} calificaciones de Taller sin cargar.`;
+    const motivoRec = cierrePermitido(registroActual,trimestre,configuracionPeriodosCalificacionesTallerDocente,fechaArgentinaISO());
+    const idsRequeridos = cursantes(registroActual).map(a=>a.id).sort();
+    const idsCertificados = registroActual.alumnosObligatorios;
+    if (!Array.isArray(idsCertificados) || JSON.stringify([...idsCertificados].sort())!==JSON.stringify(idsRequeridos)) {
+      await Swal.fire({icon:'warning',title:'Matrícula sin validar',text:'Solicitá a Soporte que valide la matrícula del curso antes de cerrar.'});return;
+    }
+    if (pendientes>0 || motivoRec) {await Swal.fire({icon:'warning',title:'No se puede cerrar el trimestre',text:pendientes>0?`Faltan ${pendientes} calificaciones de las tres áreas.`:motivoRec});return;}
 
     const resultado = await Swal.fire({
-      icon: pendientes > 0 ? "warning" : "question",
+      icon: "question",
       title: "Confirmar cierre del trimestre",
-      html:
-        pendientes > 0
-          ? `
-              <p>
-                Vas a cerrar el
-                <strong>${nombreTrimestre(trimestre)}</strong>
-                de <strong>${cursoNombre}</strong>.
-              </p>
-
-              <p>
-                <strong>${textoPendientes}</strong>
-              </p>
-
-              <p>
-                Al confirmar, se guardará para cada estudiante el TRIM que
-                corresponda: el calculado automáticamente o el valor que haya
-                sido corregido manualmente.
-              </p>
-
-              <p>
-                Podés cerrar igualmente, pero una vez confirmado
-                ningún docente de Taller podrá modificar las
-                calificaciones de este trimestre.
-              </p>
-            `
-          : `
+      html: `
               <p>
                 Vas a cerrar el
                 <strong>${nombreTrimestre(trimestre)}</strong>
@@ -1310,6 +1261,7 @@ async function solicitarCierreTrimestre() {
             String(entradaExistente.modo || "AUTO").toUpperCase() === modoFinal;
 
       if (!entradaYaCoincide) {
+        if (faseRec(configuracionPeriodosCalificacionesTallerDocente,fechaArgentinaISO())==='RECUPERATORIOS' && trimestre===3) throw Error('El resultado TRIM aún no está consolidado. Cerrá después del período de recuperatorios.');
         const marcaTiempoTrim = serverTimestamp();
 
         await updateDoc(
@@ -1374,7 +1326,15 @@ async function solicitarCierreTrimestre() {
       en: marcaTiempo,
     };
 
-    await updateDoc(
+    await runTransaction(db, async tx => {
+      const actual=await tx.get(referencia);
+      const ps=await tx.get(doc(db,"configuracion_periodos",String(registroActual.cicloLectivo)));
+      if(!actual.exists()||!ps.exists())throw Error('El registro o la configuración dejaron de estar disponibles.');
+      const r=actual.data(), p=ps.data(), ids=cursantes(r).map(a=>a.id).sort();
+      if(trimestreCierre(p,r,fechaArgentinaISO())!==trimestre || cierrePermitido(r,trimestre,p,fechaArgentinaISO()) || JSON.stringify(ids)!==JSON.stringify(idsRequeridos))throw Error('Los datos cambiaron. Revisá las calificaciones antes de cerrar.');
+      const campos=[1,2,3].map(e=>campoNotaTrimestre(trimestre,e)).concat(campoResultadoTrimestre(trimestre));
+      if(ids.some(id=>campos.some(c=>obtenerValorMapa(r[c],id)!==obtenerValorMapa(registroActual[c],id)||String(r[c]?.[id]?.modo||'')!==String(registroActual[c]?.[id]?.modo||''))))throw Error('Otro docente modificó las notas. Volvé a consultar el registro.');
+      tx.update(
       referencia,
       new FieldPath("cierresTrimestres", String(trimestre)),
       cierre,
@@ -1384,7 +1344,8 @@ async function solicitarCierreTrimestre() {
       marcaTiempo,
       "actualizadoPor",
       correo,
-    );
+      );
+    });
 
     await Swal.fire({
       icon: "success",
@@ -1627,6 +1588,7 @@ function celdaNota(registro, trimestre, espacioNumero, alumnoId) {
 
   const editable =
     trimestre === trimestreEditableCalificacionesTallerDocente &&
+    !(trimestre===3 && registro.recuperatoriosBase?.fin && fechaArgentinaISO()<=registro.recuperatoriosBase.fin) &&
     espacioNumero === espacioEditableNumeroCalificacionesTallerDocente &&
     accesoEditableCalificacionesTallerDocente;
 
@@ -1824,6 +1786,11 @@ function conectarControlesEdicion() {
     boton.addEventListener("click", guardarCambiosPendientes);
   }
 
+  document.getElementById('btnGestionarRecuperatorios')?.addEventListener('click',async()=>{
+    if(cambiosPendientesCalificacionesTallerDocente.size||cambiosPendientesTrimCalificacionesTallerDocente.size){await Swal.fire({icon:'warning',title:'Guardá primero los cambios pendientes'});return;}
+    const cambio=await gestionarRecuperatorios({db,registroId:registroCalificacionesTallerDocente.id,correo:normalizarCorreo(usuarioCalificacionesTallerDocente.email),area:espacioEditableNumeroCalificacionesTallerDocente,reemplazoId:accesoEditableCalificacionesTallerDocente.origen==='REEMPLAZO'?accesoEditableCalificacionesTallerDocente.reemplazoId||'':''});
+    if(cambio)await cargarRegistroSeleccionado();
+  });
   const botonCerrarTrimestre = document.getElementById(
     "btnCerrarTrimestreCalificacionesTallerDocente",
   );
@@ -2420,8 +2387,7 @@ function renderizarTabla(registro) {
     espacioEditableNumeroCalificacionesTallerDocente > 0;
 
   const puedeCerrarTrimestre =
-    puedeEditar &&
-    accesoEditableCalificacionesTallerDocente.origen !== "REEMPLAZO";
+    !!accesoEditableCalificacionesTallerDocente && accesoEditableCalificacionesTallerDocente.origen !== "REEMPLAZO" && trimestreCierre(configuracionPeriodosCalificacionesTallerDocente,registro,fechaArgentinaISO())>0;
 
   vistaCalificacionesTallerDocente.innerHTML = `
     <div class="tabla-calificaciones-taller-contenedor">
@@ -2464,6 +2430,8 @@ function renderizarTabla(registro) {
     </div>
 
     ${controlesPdfCalificacionesTaller(registro)}
+    ${!puedeEditar && puedeCerrarTrimestre ? `<div class="acciones-calificaciones-taller-docente"><button id="btnCerrarTrimestreCalificacionesTallerDocente" class="btn-cerrar-trimestre-calificaciones-taller-docente" type="button">Cerrar trimestre</button></div>` : ''}
+    ${accesoEditableCalificacionesTallerDocente && espacioEditableNumeroCalificacionesTallerDocente>0 && configuracionPeriodosCalificacionesTallerDocente?.recuperatoriosInicio ? `<div class="acciones-calificaciones-taller-docente"><button type="button" id="btnGestionarRecuperatorios" class="btn-guardar-calificaciones-taller-docente">Gestionar recuperatorios</button></div>` : ''}
 
     ${
       puedeEditar

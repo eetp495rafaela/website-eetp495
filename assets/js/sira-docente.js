@@ -1,3 +1,5 @@
+import { obtenerCicloVigente as obtenerCicloVigenteRec } from "./ciclo-lectivo.js";
+import { fase as faseRec, hoyArgentina as hoyRec, filtrarNomina, cursantes, validarCantidadRec } from "./recuperatorios-core.mjs";
 import {
   initializeApp,
   getApp,
@@ -17,6 +19,7 @@ import {
   where,
   doc,
   getDoc,
+  getDocFromServer,
   setDoc,
   serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
@@ -52,6 +55,9 @@ let usuarioSiraActual = null;
 let clasesSiraDisponibles = [];
 let claseSiraSeleccionada = null;
 let estudiantesSiraActuales = [];
+let faseSiraRec = "NORMAL";
+let fechaCargaSiraRec = "";
+let cicloVigenteCacheRec = null;
 let asistenciaSiraActual = null;
 
 const DIAS_SIRA = [
@@ -616,7 +622,7 @@ function renderizarListaEstudiantesSira(clase, estudiantes) {
       ${renderizarEncabezadoClaseSira(clase)}
 
       <p class="mensaje-formulario mensaje-error">
-        No se encontraron estudiantes para esta clase.
+        ${faseSiraRec === "RECUPERATORIOS" ? "No hay estudiantes convocados a recuperatorio." : "No se encontraron estudiantes para esta clase."}
       </p>
     `;
 
@@ -778,6 +784,33 @@ async function cargarEstudiantesParaClaseSira() {
     asistenciaSiraActual = await obtenerAsistenciaExistenteSira(clase);
     console.log("Si.R.A. - Asistencia existente cargada", asistenciaSiraActual);
 
+    const fechaRec=String(fechaSiraDocente?.value||'');
+    fechaCargaSiraRec=fechaRec;
+    const cicloRec=obtenerCicloLectivoSiraDesdeFecha(fechaRec);
+    if(!asistenciaSiraActual){
+      if(!cicloVigenteCacheRec||Date.now()-cicloVigenteCacheRec.en>60000)cicloVigenteCacheRec={valor:await obtenerCicloVigenteRec(db),en:Date.now()};
+      if(cicloRec!==cicloVigenteCacheRec.valor)throw Error('Sólo se pueden registrar nuevas clases del ciclo lectivo vigente.');
+    }
+    const ps=await getDocFromServer(doc(db,'configuracion_periodos',String(cicloRec)));
+    if(fechaSiraDocente?.value!==fechaRec||claseSiraSeleccionada?.id!==clase.id)return;
+    const p=ps.data(); faseSiraRec=faseRec(p,fechaRec);
+    if(faseSiraRec==='SIN_CONFIG') throw Error('Períodos de asistencia sin configuración válida.');
+    if(faseSiraRec==='FINALIZADO'||(!asistenciaSiraActual&&faseRec(p,hoyRec())==='FINALIZADO')) throw Error('El ciclo lectivo finalizó. No se pueden registrar nuevas clases.');
+    if(asistenciaSiraActual && Array.isArray(asistenciaSiraActual.registros)){
+      estudiantesSiraActuales=asistenciaSiraActual.registros.map(a=>({id:a.alumnoId,correo:a.alumnoCorreo,nombreCompleto:a.alumnoNombre,dni:a.alumnoDni,grupoTaller:a.grupoTaller}));
+      renderizarListaEstudiantesSira(clase,estudiantesSiraActuales);mostrarMensajeSira('Asistencia existente: se conserva la nómina original.');return;
+    }
+    if(faseSiraRec==='RECUPERATORIOS'&&tipo==='TALLER'&&[1,2].includes(Number(clase.cursoAnio))){
+      const rs=await getDocFromServer(doc(db,'calificaciones_taller',`${cicloRec}__${clase.cursoId}`));
+      if(fechaSiraDocente?.value!==fechaRec||claseSiraSeleccionada?.id!==clase.id)return;
+      if(!rs.exists())throw Error('Registro de calificaciones no inicializado.');
+      const r=rs.data();const grupo=String(clase.grupoTaller||'').toUpperCase();
+      const candidatos=cursantes(r).filter(a=>String(a.grupoTaller).toUpperCase()===grupo).map(a=>({...a,nombreCompleto:a.nombre||a.nombreCompleto||a.id}));
+      const nominaRec=filtrarNomina(r,clase,p,candidatos).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
+      validarCantidadRec(nominaRec);
+      estudiantesSiraActuales=nominaRec;
+      renderizarListaEstudiantesSira(clase,estudiantesSiraActuales);mostrarMensajeSira(estudiantesSiraActuales.length?'Nómina de recuperatorios cargada.':'No hay estudiantes convocados a recuperatorio.');return;
+    }
     let consultaEstudiantes = null;
 
     if (tipo === "TALLER") {
@@ -993,6 +1026,7 @@ async function guardarAsistenciaSira() {
     .trim()
     .toUpperCase();
 
+  if(fecha!==fechaCargaSiraRec){mostrarMensajeSira('La fecha cambió. Volvé a cargar la clase.','error');return;}
   const modoLluvia =
     (tipo === "EDUCACION_FISICA" || tipo === "TALLER") &&
     document.getElementById("modoLluviaSiraDocente")?.checked === true;
