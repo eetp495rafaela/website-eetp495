@@ -489,3 +489,26 @@ El titular aprobó 15 convocados por grupo y área de Taller en una toma de asis
 - Para el inicio 2027: verificar respaldo (incluida cobertura de Apps Script), asignaciones y horarios, matrícula, períodos, Documentación Académica, S.I.M.E. y consultas históricas. No limpiar asistencia histórica.
 - Mejoras públicas autorizadas para análisis: Proyectos, Galería y limpieza conservadora de archivos. Seguimiento de indexación y redirección del dominio; GA4 público ya cuenta con eventos confirmados, sin necesidad de reinstalarlo. La eventual migración parcial de Apps Script a Firebase queda sujeta a decisión de Dirección, sin implementación aprobada.
 - Los pendientes históricos son comprobaciones o mejoras, no fallos actuales confirmados. No se afirma revisión de la base real ni de documentos locales excluidos de Git. Mantener el respaldo anterior de reglas y posponer la limpieza de temporales hasta verificar qué debe conservarse.
+
+
+## 2026-12-01 — Publicación REC-08
+
+- Implementación consolidada en ee11a20.
+- 84/84 pruebas de Firestore aprobadas.
+- 22/22 pruebas del núcleo aprobadas.
+- Regresión de PDF aprobada.
+- Convocatorias considerando los tres trimestres.
+- Edición del tercer trimestre para convocados.
+- Ampliación controlada de convocatorias.
+- Conservación de asistencias históricas.
+- Validación de matrícula para cierre corregida.
+- Columnas Diciembre y Febrero retiradas.
+- Datos históricos preservados.
+- Compilación y despliegue de Firestore exitosos.
+- Advertencias de compilación pendientes de revisión.
+- Verificación posterior por API pendiente por HTTP 403.
+- Respaldos y procedimiento de reversión conservados.
+- Sin modificaciones de datos reales.
+- Ciclo 2027 preparado, no activado e intacto.
+- Pendiente validación funcional en producción.
+- AUD-01 continúa abierta.
