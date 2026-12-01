@@ -1,6 +1,17 @@
 # REC — Recuperatorios de Taller y cierre trimestral
 
-## REC-08 — operación
+## REC-09 — procedimiento vigente
+
+- Soporte inicializa el registro del ciclo vigente con los tres trimestres abiertos, sin notas. Las fechas de asistencia no vencen la carga ordinaria de un trimestre abierto.
+- Cada docente modifica las notas de su Taller. Guardar admite carga parcial y, en recuperatorios, ratifica o rectifica las calificaciones visibles habilitadas. Las notas faltantes no convocan por sí solas. La aprobación es desde 6.
+- Los resultados TRIM son revisables en la tabla. Confirmar cada trimestre consolida el resultado automático o manual de todo el curso. Se requiere la matrícula validada y todas las notas de las tres áreas; el titular que confirma cierra el trimestre para todos. Soporte es el único que puede reabrirlo, mientras el registro no tenga Final cerrado.
+- Se mantiene la protección durante recuperatorios: sólo se rectifican notas ya cargadas del 3° trimestre de los convocados habilitados. Las notas faltantes se pueden completar como carga ordinaria. El docente registra manualmente la nota de un ausente, de 1 a 10.
+- Si se detecta una nueva desaprobación después de preparar la nómina, se utiliza la misma acción Preparar recuperatorios y se amplía la convocatoria sin quitar convocados existentes. La gestión administrativa no extiende el período de asistencia. Se conserva la protección contra cierre anticipado de un 3° trimestre con recuperatorios aún en curso.
+- Con los tres trimestres cerrados, CALIF. FINAL propone exactamente el 3°TRIM y permite correcciones en la columna. Confirmar CALIF. FINAL guarda y cierra todo el registro. No hay botones individuales por estudiante.
+- Si.R.A. muestra los convocados por nombre de A a Z, sin cambiar la pertenencia a la nómina ni las asistencias históricas.
+- Ciclo 2027 no activado ni modificado.
+
+## REC-08 — referencia histórica (reemplazada por REC-09)
 
 1. Soporte prepara la base por curso del ciclo vigente. El cálculo usa las notas por área de los tres trimestres e incluye las desaprobadas y las notas pendientes del tercer trimestre. Cuando un TRIM desaprobado carece de un área desaprobada identificable, el docente del área o Soporte puede asignarla al confirmar o ampliar la convocatoria.
 2. Docentes confirman o amplían su área para ambos grupos. Si.R.A. usa la convocatoria vigente para nuevas asistencias por curso, área y grupo. Una ampliación conserva la nómina de cada asistencia ya registrada. Una aprobación durante el período conserva al estudiante en esa nómina. Las asistencias nuevas omiten DNI y las ediciones conservan los datos históricos.

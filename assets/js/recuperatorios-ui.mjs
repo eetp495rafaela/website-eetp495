@@ -1,6 +1,6 @@
 import {obtenerCicloVigente} from "./ciclo-lectivo.js";
 import {doc,getDoc,runTransaction,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js';
-import {AREA,candidatos,nomina,cursantes,convocatoria,fase,hoyArgentina,validarPeriodos,validarCantidadRec,trimestresSinArea} from './recuperatorios-core.mjs?v=rec-08';
+import {AREA,candidatos,nomina,cursantes,convocatoria,fase,hoyArgentina,validarPeriodos,validarCantidadRec,trimestresSinArea} from './recuperatorios-core.mjs?v=rec-09';
 const escape = s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const ids=r=>cursantes(r).map(a=>a.id).sort();
@@ -31,12 +31,13 @@ export async function prepararBaseRecuperatorios(db,registroId,correo){
   return runTransaction(db,async tx=>{
     const snap=await tx.get(ref); if(!snap.exists())throw Error('Registro no inicializado.');
     const r=snap.data();if(Number(r.cicloLectivo)!==vigente)throw Error('Sólo se prepara el ciclo lectivo vigente.');const ps=await tx.get(doc(db,'configuracion_periodos',String(r.cicloLectivo)));
-    const p=ps.data(); if(!p||!p.recuperatoriosInicio||validarPeriodos(p,r.cicloLectivo).length||hoyArgentina()>p.recuperatoriosFin)throw Error('Configurá primero un período de recuperatorios válido.');
-    if(baseCorrecta(r,p)&&r.recuperatoriosBase.version===8)return false;
+    const p=ps.data(); if(!p||!p.recuperatoriosInicio||validarPeriodos(p,r.cicloLectivo).length)throw Error('Configurá primero un período de recuperatorios válido.');
+
     const previa = baseCorrecta(r,p) ? r.recuperatoriosBase : null;
     const base={version:8,inicio:p.recuperatoriosInicio,fin:p.recuperatoriosFin,por:correo,en:serverTimestamp()};
     for(const a of AREA)base[`obligatorios${a}`]=nomina(r,a,previa?.[`obligatorios${a}`]||[]);
     for(const n of [1,2])base[`grupo${n}`]=cursantes(r).filter(a=>String(a.grupoTaller).toUpperCase()===`G${n}`).map(a=>a.id).sort();
+    if(previa?.version===8 && AREA.every(a=>same(base[`obligatorios${a}`],previa[`obligatorios${a}`])))return false;
     for(const a of AREA) for(const g of [1,2]) {
       const grupo=new Set(base[`grupo${g}`]);
       validarCantidadRec(base[`obligatorios${a}`].filter(id=>grupo.has(id)));
@@ -59,7 +60,7 @@ export async function gestionarRecuperatorios({db,registroId,correo,area,soporte
       if(!a.isConfirmed)return false;area=Number(a.value);
     }
     if(!AREA.includes(area))throw Error('Área no autorizada.');
-    const actual=convocatoria(r,area,p), bloqueada=hoyArgentina()>p.recuperatoriosFin||r.recuperatoriosBase.version!==8||r.cierresTrimestres?.["3"]?.estado==="CERRADO";
+    const actual=convocatoria(r,area,p), bloqueada=r.recuperatoriosBase.version!==8||r.cierresTrimestres?.["3"]?.estado==="CERRADO";
     const lista=candidatos(r,area), obligatorio=new Set(r.recuperatoriosBase[`obligatorios${area}`]||[]), elegidos=new Set(actual?.alumnos||[]);
     const ambiguos=new Map(trimestresSinArea(r).map(({id,trimestre})=>[id,trimestre]));
     const html=`<p>${escape(r.cursoNombre)} · ${escape(r[`espacio${area}Nombre`])}</p><p>${escape(p.recuperatoriosInicio)} al ${escape(p.recuperatoriosFin)}</p><p>${bloqueada?'Nómina en consulta. Si todavía no está confirmada, solicitá la preparación de REC-08 a Soporte.':'Confirmá o ampliá la convocatoria de tu área. Si un TRIM figura sin área identificada, marcá al estudiante aquí si corresponde que recupere esta área. Las asistencias anteriores conservan su nómina.'}</p><div style="overflow:auto;max-height:55vh"><table style="width:100%;border-collapse:collapse;font-size:.9em"><thead><tr><th>Estudiante</th><th>Grupo</th><th>1° T</th><th>2° T</th><th>3° T</th><th>Convocar</th></tr></thead><tbody>${lista.map((a,i)=>`<tr><td style="text-align:left;padding:.35em">${escape(a.nombre||a.id)}${ambiguos.has(a.id)?' · TRIM sin área identificada':''}</td><td>${escape(a.grupoTaller)}</td>${a.notas.map(n=>`<td>${n??'—'}</td>`).join('')}<td><input type="checkbox" data-rec-index="${i}" aria-label="Convocar ${escape(a.nombre||a.id)}" ${((elegidos.has(a.id)||obligatorio.has(a.id))?'checked':'')} ${(bloqueada||obligatorio.has(a.id)||elegidos.has(a.id))?'disabled':''}></td></tr>`).join('')}</tbody></table></div>`;
@@ -69,7 +70,7 @@ export async function gestionarRecuperatorios({db,registroId,correo,area,soporte
     await runTransaction(db,async tx=>{
       const [rs,pp]=await Promise.all([tx.get(ref),tx.get(pref)]);const nuevo=rs.data(),periodos=pp.data();
       if(!nuevo||!periodos||nuevo.recuperatoriosBase?.version!==8||!baseCorrecta(nuevo,periodos)||!same(ids(nuevo),ids(r))||!same(nuevo.recuperatoriosBase[`obligatorios${area}`],r.recuperatoriosBase[`obligatorios${area}`])||periodos.recuperatoriosInicio!==p.recuperatoriosInicio||periodos.recuperatoriosFin!==p.recuperatoriosFin)throw Error('Los datos cambiaron. Volvé a abrir la ventana.');
-      if(hoyArgentina()>periodos.recuperatoriosFin)throw Error('El período finalizó.');
+
       const vigente=convocatoria(nuevo,area,periodos);
       const alumnos=[...new Set([...nuevo.recuperatoriosBase[`obligatorios${area}`],...(vigente?.alumnos||[]),...seleccion])].sort();
       if(nuevo.cierresTrimestres?.['3']?.estado==='CERRADO'&&alumnos.length)throw Error('Soporte debe reabrir el 3° trimestre antes de confirmar convocados.');

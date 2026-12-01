@@ -44,11 +44,16 @@ export function nota(reg,t,a,id) {
 export function cursantes(reg) {
   return Object.entries(reg?.alumnos||{}).filter(([,a])=>['G1','G2'].includes(String(a?.grupoTaller||'').trim().toUpperCase())).map(([id,a])=>({...a,id}));
 }
+function resultadoDesaprobadoOIncompleto(reg,t,id) {
+  const entry=reg?.[`trim${t}Resultado`]?.[id];
+  const valor=typeof entry==='object'&&entry!==null?entry.valor:entry;
+  return reg?.cierresTrimestres?.[String(t)]?.estado!=='CERRADO' && entry?.modo!=='MANUAL' || !Number.isInteger(valor)||valor<6||valor>10;
+}
 export function candidatos(reg,area) {
   if(!AREA.includes(area)) throw Error('Área inválida.');
   return cursantes(reg).map(a=>{
     const notas=AREA.map(t=>nota(reg,t,area,a.id));
-    return {...a,notas,obligatorio:notas.some(n=>n!==null&&n<6)||notas[2]===null};
+    return {...a,notas,obligatorio:notas.some((n,i)=>n!==null&&n<6&&resultadoDesaprobadoOIncompleto(reg,i+1,a.id))};
   }).sort((a,b)=>String(a.grupoTaller).localeCompare(String(b.grupoTaller))||String(a.nombre||a.nombreCompleto||a.id).localeCompare(String(b.nombre||b.nombreCompleto||b.id),'es'));
 }
 function trimestreSinArea(reg,id,t) {
@@ -56,6 +61,7 @@ function trimestreSinArea(reg,id,t) {
   const entry = reg[`trim${t}Resultado`]?.[id];
   const value = typeof entry === 'object' ? entry?.valor : entry;
   return Number.isInteger(value) && value >= 1 && value < 6
+    && !(entry?.modo==='AUTO' && reg?.cierresTrimestres?.[String(t)]?.estado!=='CERRADO')
     && !AREA.some(area => { const n=nota(reg,t,area,id); return n!==null && n<6; });
 }
 
@@ -69,27 +75,36 @@ export function notaRecuperable(reg, area, id, periodos, hoy) {
   const confirmada = periodos && convocatoria(reg,area,periodos);
   return !!(base?.version === 8 && confirmada && base.inicio === confirmada.inicio
     && base.fin === confirmada.fin && periodoDeEdicionRec(periodos,hoy)
-    && reg.cierresTrimestres?.['3']?.estado !== 'CERRADO'
+    && trimestresAbiertos(reg).includes(3)
     && confirmada.alumnos.includes(id) && (base[`obligatorios${area}`]?.includes(id)
       || trimestreSinArea(reg,id,confirmada.resoluciones?.[id])));
 }
 
 function periodoDeEdicionRec(p,hoy) {
-  return fase(p,hoy)==='RECUPERATORIOS' ||
-    (fechaISO(p?.recuperatoriosFin) && hoy>p.recuperatoriosFin &&
-      fechaISO(p.trimestre3CargaFin) && hoy<=p.trimestre3CargaFin);
+  return fechaISO(p?.recuperatoriosInicio) && fechaISO(p?.recuperatoriosFin)
+    && hoy>=p.recuperatoriosInicio;
 }
 
 export function notaRecuperacionValida(nueva, anterior) {
-  return Number.isInteger(nueva) && nueva >= 1 && nueva <= 10
-    && (nueva >= 6 || anterior === null || nueva === anterior);
+  return Number.isInteger(nueva) && nueva >= 1 && nueva <= 10;
+}
+
+export function trimestresAbiertos(reg) {
+  return !reg || reg.cierreFinal?.estado==='CERRADO' ? [] : AREA.filter(t=>reg.cierresTrimestres?.[String(t)]?.estado!=='CERRADO');
+}
+
+export function notaOrdinariaEditable(reg,p,hoy,t,a,id) {
+  if (!trimestresAbiertos(reg).includes(t) || !cursantes(reg).some(x=>x.id===id)) return false;
+  if (t!==3) return true;
+  // Antes de preparar recuperatorios, carga ordinaria. Durante el proceso,
+  // una nota faltante sigue siendo carga ordinaria, no una desaprobación.
+  if (!Object.keys(reg.recuperatoriosBase||{}).length && (!fechaISO(p?.recuperatoriosInicio)||hoy<p.recuperatoriosInicio)) return true;
+  return nota(reg,t,a,id)===null;
 }
 
 export function finalEditable(reg,p,hoy) {
-  const fin = p?.trimestre3CargaFin || p?.trimestre3Fin;
-  return Boolean(fechaISO(fin) && fechaISO(p?.trimestre3Inicio) && hoy>=p.trimestre3Inicio && hoy<=fin && (!p.recuperatoriosFin || hoy>p.recuperatoriosFin)
-    && AREA.every(t=>reg?.cierresTrimestres?.[String(t)]?.estado==='CERRADO')
-    && reg?.cierreFinal?.estado!=='CERRADO');
+  return !!reg && AREA.every(t=>reg.cierresTrimestres?.[String(t)]?.estado==='CERRADO')
+    && reg.cierreFinal?.estado!=='CERRADO';
 }
 
 export function nomina(reg,area,seleccion) {
@@ -106,24 +121,19 @@ export function faltantes(reg,t) {
 }
 export function cierrePermitido(reg,t,p,hoy) {
   if(faltantes(reg,t).length) return 'Faltan calificaciones de las áreas de Taller.';
-  if(t===3&&p?.recuperatoriosInicio&&p?.recuperatoriosFin&&(hoy<=p.recuperatoriosFin||reg.recuperatoriosBase?.version===8)) {
+  if(t===3&&p?.recuperatoriosInicio&&p?.recuperatoriosFin&&(hoy<=p.recuperatoriosFin||reg.recuperatoriosBase?.version===8||AREA.some(a=>candidatos(reg,a).some(x=>x.obligatorio))||trimestresSinArea(reg).length)) {
     const cs=AREA.map(a=>convocatoria(reg,a,p));
     if(cs.some(c=>c===null)) return 'Falta confirmar la convocatoria de alguna de las tres áreas.';
+    if (AREA.some(a=>candidatos(reg,a).some(x=>x.obligatorio && !cs[a-1].alumnos.includes(x.id)))) return 'Hay nuevas desaprobaciones pendientes de convocatoria. Solicitá a Soporte actualizar la preparación.';
+    if(trimestresSinArea(reg).some(({id,trimestre})=>!cs.some(c=>c.alumnos.includes(id) && (c.resoluciones?.[id]===trimestre || reg.recuperatoriosBase?.[`obligatorios${cs.indexOf(c)+1}`]?.includes(id))))) return 'Hay resultados TRIM desaprobados sin área de recuperación asignada.';
     if(hoy<=p.recuperatoriosFin&&cs.some(c=>c.alumnos.length)) return 'Hay estudiantes convocados; el cierre debe esperar la finalización del período.';
   }
   return '';
 }
-export function trimestreEditable(p,hoy) {
-  if(!p) return 0;
-  for(const t of AREA){
-    if(!fechaISO(p[`trimestre${t}Inicio`])||!fechaISO(p[`trimestre${t}Fin`])) continue;
-    const fin=p[`trimestre${t}CargaFin`]||p[`trimestre${t}Fin`];
-    if(hoy<p[`trimestre${t}Inicio`]||hoy>fin)continue;
-    if(t===3&&fase(p,hoy)==='RECUPERATORIOS')return 0;
-    return t;
-  }
-  return 0;
+export function trimestreEditable(p,hoy,r) {
+  return trimestresAbiertos(r)[0] || 0;
 }
+
 export function filtrarNomina(reg,clase,p,estudiantes) {
   const area=AREA.find(n=>reg?.[`espacio${n}Id`]===clase.espacioId);
   if(!area) throw Error('El área de la clase no coincide con el Registro de Calificaciones. Solicitá revisión a Soporte.');
@@ -136,12 +146,22 @@ export function filtrarNomina(reg,clase,p,estudiantes) {
 }
 
 export function trimestreCierre(p,r,hoy) {
-  if(!p||!r)return 0;
-  for(const t of AREA){
-    const inicio=p[`trimestre${t}Inicio`],fin=p[`trimestre${t}CargaFin`]||p[`trimestre${t}Fin`];
-    if(!fechaISO(inicio)||!fechaISO(fin)||hoy<inicio||hoy>fin||r.cierresTrimestres?.[String(t)]?.estado==='CERRADO')continue;
-    if(t===3&&fase(p,hoy)==='RECUPERATORIOS'&&cierrePermitido(r,t,p,hoy))return 0;
-    return t;
-  }
-  return 0;
+  return trimestresAbiertos(r).find(t=>!cierrePermitido(r,t,p,hoy)) || 0;
+}
+
+export function ordenarNominaRecVisible(lista) {
+  return [...lista].sort((a,b)=>String(a.nombreCompleto||a.nombre||"").localeCompare(String(b.nombreCompleto||b.nombre||""),"es",{sensitivity:"base"}));
+}
+export function ordenarRegistrosRecPersistencia(lista,anteriores) {
+  const resultado=[...lista];
+  if(Array.isArray(anteriores)) {
+    const posiciones=new Map(anteriores.map((r,i)=>[r.alumnoId,i]));
+    resultado.sort((a,b)=>posiciones.get(a.alumnoId)-posiciones.get(b.alumnoId));
+  } else resultado.sort((a,b)=>a.alumnoId<b.alumnoId?-1:a.alumnoId>b.alumnoId?1:0);
+  return resultado;
+}
+export function notaFinalPropuesta(reg,id) {
+  const valor=x=>typeof x==='object'&&x!==null?(x.valor??x.nota??''):(x??'');
+  const final=valor(reg?.calificacionFinal?.[id]);
+  return final===''?valor(reg?.trim3Resultado?.[id]):final;
 }

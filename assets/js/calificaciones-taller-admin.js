@@ -1,5 +1,5 @@
-import { prepararBaseRecuperatorios, gestionarRecuperatorios, certificarMatriculaRecuperatorios } from "./recuperatorios-ui.mjs?v=rec-08";
-import { cursantes } from "./recuperatorios-core.mjs?v=rec-08";
+import { prepararBaseRecuperatorios, gestionarRecuperatorios, certificarMatriculaRecuperatorios } from "./recuperatorios-ui.mjs?v=rec-09";
+import { cursantes } from "./recuperatorios-core.mjs?v=rec-09";
 import { obtenerCicloVigente } from "./ciclo-lectivo.js";
 
 import {
@@ -160,8 +160,8 @@ async function cargarCursosCalificaciones() {
 
     cursosCalificaciones = resultado.docs
       .map((documento) => ({
-        id: documento.id,
         ...documento.data(),
+        id: documento.id,
       }))
       .filter((curso) => {
         const estado = normalizarMayusculas(curso.estado);
@@ -251,8 +251,8 @@ async function obtenerAsignacionesTaller(cursoId, cicloLectivo) {
 
   const asignaciones = resultado.docs
     .map((documento) => ({
-      id: documento.id,
       ...documento.data(),
+      id: documento.id,
     }))
     .filter((asignacion) => {
       const estado = normalizarMayusculas(asignacion.estado);
@@ -342,8 +342,8 @@ async function obtenerEstudiantesCurso(cursoId) {
 
   const estudiantes = resultado.docs
     .map((documento) => ({
-      id: documento.id,
       ...documento.data(),
+      id: documento.id,
     }))
     .filter((usuario) => {
       const estado = normalizarMayusculas(usuario.estado);
@@ -492,6 +492,8 @@ function crearDatosRegistro({
   estudiantes,
 }) {
   const correoSoporte = normalizarCorreo(usuarioSoporteCalificaciones?.email);
+  const alumnos = crearMapaAlumnos(estudiantes);
+  const obligatorios = cursantes({alumnos}).map(a=>a.id).sort();
 
   return {
     cicloLectivo,
@@ -521,9 +523,9 @@ function crearDatosRegistro({
     reemplazosEspacio2: reemplazos[1] || {},
     reemplazosEspacio3: reemplazos[2] || {},
 
-    alumnos: crearMapaAlumnos(estudiantes),
-    alumnosObligatorios: cursantes({alumnos:crearMapaAlumnos(estudiantes)}).map(a=>a.id).sort(),
-    alumnosExceptuados: estudiantes.filter(a=>!["G1","G2"].includes(normalizarMayusculas(a.grupoTaller))).map(a=>a.id).sort(),
+    alumnos,
+    alumnosObligatorios: obligatorios,
+    alumnosExceptuados: Object.keys(alumnos).filter(id=>!obligatorios.includes(id)).sort(),
 
     trim1Espacio1: {},
     trim1Espacio2: {},
@@ -541,6 +543,7 @@ function crearDatosRegistro({
     trim3Resultado: {},
 
     calificacionFinal: {},
+    cierresTrimestres: {},
 
     ultimaOperacion: {},
 
@@ -584,10 +587,12 @@ async function sincronizarRegistroCalificacionesExistente({
     });
   });
 
+  const alumnos = crearMapaAlumnos(estudiantes);
+  const obligatorios = cursantes({alumnos}).map(a=>a.id).sort();
   const cambios = {
-    alumnos: crearMapaAlumnos(estudiantes),
-    alumnosObligatorios: cursantes({alumnos:crearMapaAlumnos(estudiantes)}).map(a=>a.id).sort(),
-    alumnosExceptuados: estudiantes.filter(a=>!["G1","G2"].includes(normalizarMayusculas(a.grupoTaller))).map(a=>a.id).sort(),
+    alumnos,
+    alumnosObligatorios: obligatorios,
+    alumnosExceptuados: Object.keys(alumnos).filter(id=>!obligatorios.includes(id)).sort(),
     actualizadoEn: serverTimestamp(),
     actualizadoPor: normalizarCorreo(usuarioSoporteCalificaciones?.email),
   };
@@ -743,6 +748,7 @@ async function inicializarRegistroCalificaciones(evento) {
   mostrarMensaje("Verificando datos del curso...");
 
   try {
+    if(cicloLectivo!==await obtenerCicloVigente(db)) throw Error("Sólo se puede inicializar o actualizar el ciclo vigente.");
     const existente = await getDoc(referenciaRegistro);
 
     if (existente.exists()) {

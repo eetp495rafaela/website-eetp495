@@ -4,7 +4,7 @@ Sitio institucional de la E.E.T.P. N° 495 “Malvinas Argentinas”, Rafaela, S
 
 ## Estado actual
 
-- **REC-08:** convocatorias ampliables, certificación de matrícula, edición acotada y cierre de Taller. Las instrucciones están en [Recuperatorios de Taller](RECUPERATORIOS_TALLER.md).
+- **REC-09:** trimestres abiertos hasta confirmación, guardado general, confirmación compartida, Final editable y nómina alfabética de recuperatorios. Las instrucciones están en [Recuperatorios de Taller](RECUPERATORIOS_TALLER.md).
 
 - **Versión vigente en el repositorio:** Website 2027, rama `main`, raíz.
 - **Dominio:** `https://eetp495rafaela.edu.ar/`.

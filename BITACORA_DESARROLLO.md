@@ -512,3 +512,16 @@ El titular aprobó 15 convocados por grupo y área de Taller en una toma de asis
 - Ciclo 2027 preparado, no activado e intacto.
 - Pendiente validación funcional en producción.
 - AUD-01 continúa abierta.
+
+
+## 2026-12-01 — REC-09
+
+- Carga y cierres de trimestres abiertos sin vencimiento administrativo.
+- Guardado general, confirmación TRIM compartida y confirmación de Final.
+- Inicialización de registros sin notas y matrícula coherente.
+- Convocatoria por desaprobación, no por nota faltante.
+- Si.R.A.: nómina visible alfabética y persistencia histórica conservada.
+- 25 pruebas del núcleo y suite de Firestore aprobadas con datos ficticios.
+- Reglas Firestore desplegadas correctamente.
+- Ciclo 2027 no activado ni modificado.
+- Validación funcional en producción pendiente. AUD-01 continúa abierta.

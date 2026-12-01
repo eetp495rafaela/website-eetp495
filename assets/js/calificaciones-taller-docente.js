@@ -1,5 +1,5 @@
-import { gestionarRecuperatorios } from "./recuperatorios-ui.mjs?v=rec-08";
-import { trimestreEditable as trimestreEditableRec, cierrePermitido, trimestreCierre, fase as faseRec, hoyArgentina as hoyRec, cursantes, nota, notaRecuperable, notaRecuperacionValida, finalEditable } from "./recuperatorios-core.mjs?v=rec-08";
+import { gestionarRecuperatorios } from "./recuperatorios-ui.mjs?v=rec-09";
+import { cierrePermitido, trimestresAbiertos, notaOrdinariaEditable, fase as faseRec, hoyArgentina as hoyRec, cursantes, nota, notaRecuperable, notaRecuperacionValida, finalEditable, notaFinalPropuesta } from "./recuperatorios-core.mjs?v=rec-09";
 import { obtenerCicloVigente } from "./ciclo-lectivo.js";
 
 import {
@@ -84,6 +84,15 @@ let espacioEditableNumeroCalificacionesTallerDocente = 0;
 let cambiosPendientesCalificacionesTallerDocente = new Map();
 let cambiosPendientesTrimCalificacionesTallerDocente = new Map();
 let guardandoCalificacionesTallerDocente = false;
+let registroCicloVigenteCalificaciones = false;
+const cambiosFinalTaller = new Map();
+const claveNotaTaller = (t,id)=>JSON.stringify([Number(t),String(id)]);
+function trimestreAbiertoUI(reg,t) {
+  return registroCicloVigenteCalificaciones && !!accesoEditableCalificacionesTallerDocente && trimestresAbiertos(reg).includes(t);
+}
+function finalEditableUI(reg) {
+  return registroCicloVigenteCalificaciones && accesoEditableCalificacionesTallerDocente?.origen==='TITULAR' && finalEditable(reg,configuracionPeriodosCalificacionesTallerDocente,fechaArgentinaISO());
+}
 
 function normalizarCorreo(correo) {
   return String(correo || "")
@@ -355,10 +364,12 @@ function cargarCursosDisponibles() {
   registroCalificacionesTallerDocente = null;
   configuracionPeriodosCalificacionesTallerDocente = null;
   trimestreEditableCalificacionesTallerDocente = 0;
+  registroCicloVigenteCalificaciones=false;
   accesoEditableCalificacionesTallerDocente = null;
   espacioEditableNumeroCalificacionesTallerDocente = 0;
   cambiosPendientesCalificacionesTallerDocente.clear();
   cambiosPendientesTrimCalificacionesTallerDocente.clear();
+  cambiosFinalTaller.clear();
   resumenCalificacionesTallerDocente.hidden = true;
   resumenCalificacionesTallerDocente.innerHTML = "";
   grupoCalificacionesTallerDocente.value = "";
@@ -426,10 +437,12 @@ function prepararSeleccionGrupo() {
   registroCalificacionesTallerDocente = null;
   configuracionPeriodosCalificacionesTallerDocente = null;
   trimestreEditableCalificacionesTallerDocente = 0;
+  registroCicloVigenteCalificaciones=false;
   accesoEditableCalificacionesTallerDocente = null;
   espacioEditableNumeroCalificacionesTallerDocente = 0;
   cambiosPendientesCalificacionesTallerDocente.clear();
   cambiosPendientesTrimCalificacionesTallerDocente.clear();
+  cambiosFinalTaller.clear();
   resumenCalificacionesTallerDocente.hidden = true;
   resumenCalificacionesTallerDocente.innerHTML = "";
   grupoCalificacionesTallerDocente.value = "";
@@ -542,8 +555,8 @@ function fechaArgentinaISO() {
   return `${valores.year}-${valores.month}-${valores.day}`;
 }
 
-function determinarTrimestreEditable(configuracion) {
-  return trimestreEditableRec(configuracion,fechaArgentinaISO());
+function determinarTrimestreEditable(registro) {
+  return trimestresAbiertos(registro)[0] || 0;
 }
 
 function obtenerNumeroEspacioRegistro(registro, espacioId) {
@@ -995,96 +1008,83 @@ function controlesPdfCalificacionesTaller(registro) {
 }
 
 function actualizarBotonCerrarTrimestre() {
-  const boton = document.getElementById(
-    "btnCerrarTrimestreCalificacionesTallerDocente",
-  );
+  const reg=registroCalificacionesTallerDocente;
+  for(const b of vistaCalificacionesTallerDocente?.querySelectorAll('[data-cerrar-trimestre]') || []) {
+    const t=Number(b.dataset.cerrarTrimestre);
+    const motivo=reg ? cierrePermitido(reg,t,configuracionPeriodosCalificacionesTallerDocente,fechaArgentinaISO()) : 'Registro no disponible.';
+    const pendiente=cambiosPendientesCalificacionesTallerDocente.size>0;
+    b.disabled=guardandoCalificacionesTallerDocente||!trimestreAbiertoUI(reg,t)||accesoEditableCalificacionesTallerDocente?.origen!=='TITULAR'||!!motivo||pendiente;
+    b.title=pendiente?'Guardá primero las notas de Taller.':(motivo||`Confirmar ${nombreTrimestre(t)}`);
+  }
+  const final=document.getElementById('btnFinalTaller');
+  if(final) final.disabled=guardandoCalificacionesTallerDocente||!finalEditableUI(reg);
+}
 
-  if (!boton) return;
+function valorFinalTaller(reg,id) {
+  if(cambiosFinalTaller.has(id)) return cambiosFinalTaller.get(id);
+  return notaFinalPropuesta(reg,id);
+}
 
-  const trimestre = trimestreCierre(configuracionPeriodosCalificacionesTallerDocente,registroCalificacionesTallerDocente,fechaArgentinaISO());
-  const esAsignacionDirecta =
-    accesoEditableCalificacionesTallerDocente?.origen !== "REEMPLAZO";
-
-  const puedeCerrar =
-    trimestre > 0 &&
-    accesoEditableCalificacionesTallerDocente &&
-    esAsignacionDirecta &&
-    espacioEditableNumeroCalificacionesTallerDocente > 0 &&
-    registroCalificacionesTallerDocente &&
-    !trimestreCerradoCalificacionesTaller(
-      registroCalificacionesTallerDocente,
-      trimestre,
-    );
-
-  boton.disabled = !puedeCerrar;
-
-  boton.title = puedeCerrar
-    ? `Cerrar ${nombreTrimestre(trimestre)}`
-    : "No hay un trimestre habilitado para cerrar.";
+function celdaFinalTaller(reg,id) {
+  if(!finalEditableUI(reg)||!alumnoCursaTaller(reg,id)) {
+    const v=registroCicloVigenteCalificaciones&&reg.cierresTrimestres?.['3']?.estado==='CERRADO'&&reg.cierreFinal?.estado!=='CERRADO'&&alumnoCursaTaller(reg,id)?notaFinalPropuesta(reg,id):obtenerValorMapa(reg.calificacionFinal,id);
+    return `<td class="nota-anual">${formatearNota(v)}</td>`;
+  }
+  return `<td class="nota-anual"><select class="select-nota-taller-docente select-final-taller-docente" data-final-alumno-id="${escaparHtml(id)}" aria-label="Calificación final">${opcionesNota(valorFinalTaller(reg,id),v=>v!==''||valorFinalTaller(reg,id)==='')}</select></td>`;
 }
 
 async function gestionarFinalTaller() {
-  const registro = registroCalificacionesTallerDocente;
-  const periodos = configuracionPeriodosCalificacionesTallerDocente;
-  if (accesoEditableCalificacionesTallerDocente?.origen !== "TITULAR" ||
-      !finalEditable(registro, periodos, fechaArgentinaISO())) return;
-  const alumnos = cursantes(registro);
-  const opciones = Object.fromEntries(alumnos.map((alumno, indice) =>
-    [indice, alumno.nombre || alumno.nombreCompleto || "Estudiante"]));
-  const referencia = doc(db, "calificaciones_taller", registro.id);
-  const correo = normalizarCorreo(usuarioCalificacionesTallerDocente.email);
+  const registro=registroCalificacionesTallerDocente;
+  if(guardandoCalificacionesTallerDocente||!finalEditableUI(registro)) return;
+  const deseadas=new Map(cursantes(registro).map(({id})=>[id,Number(valorFinalTaller(registro,id))]));
+  if([...deseadas.values()].some(v=>!Number.isInteger(v)||v<1||v>10)) {await Swal.fire({icon:'warning',title:'Faltan calificaciones finales'});return;}
+  const confirmar=await Swal.fire({icon:'question',title:'Confirmar calificaciones finales',text:'Se confirmará el registro completo del curso. Después ningún docente podrá modificar las calificaciones.',showCancelButton:true,confirmButtonText:'Confirmar',cancelButtonText:'Cancelar',focusCancel:true});
+  if(!confirmar.isConfirmed)return;
+  guardandoCalificacionesTallerDocente=true; actualizarBotonCerrarTrimestre();
+  const referencia=doc(db,'calificaciones_taller',registro.id), correo=normalizarCorreo(usuarioCalificacionesTallerDocente.email);
   try {
-    const accion = await Swal.fire({
-      title: "Calificación final", showCancelButton: true, showDenyButton: true,
-      confirmButtonText: "Cargar nota", denyButtonText: "Cerrar Final", cancelButtonText: "Cancelar",
+    for(const [id,valor] of deseadas) {
+      await runTransaction(db,async tx=>{
+        const snap=await tx.get(referencia), actual=snap.data();
+        if(!actual||!finalEditableUI(actual)||!alumnoCursaTaller(actual,id))throw Error('El registro cambió. Volvé a consultarlo.');
+        const previa=obtenerValorMapa(actual.calificacionFinal,id);
+        if(Number(previa)===valor)return;
+        const original=obtenerValorMapa(registro.calificacionFinal,id);
+        if(String(previa)!==String(original))throw Error('Otro docente modificó la calificación final. Volvé a consultar el registro.');
+        const en=serverTimestamp();
+        tx.update(referencia,new FieldPath('calificacionFinal',id),{valor,por:correo,en},'ultimaOperacion',{tipo:'FINAL',alumnoId:id,trimestre:0,espacioId:'',reemplazoId:'',por:correo,en},'actualizadoEn',en,'actualizadoPor',correo);
+      });
+    }
+    await runTransaction(db,async tx=>{
+      const actual=(await tx.get(referencia)).data();
+      const ids=cursantes(actual).map(a=>a.id);
+      if(!finalEditableUI(actual)||ids.length!==deseadas.size||ids.some(id=>Number(obtenerValorMapa(actual.calificacionFinal,id))!==deseadas.get(id)))throw Error('Las notas finales cambiaron. Revisá el registro antes de confirmar.');
+      const en=serverTimestamp();
+      tx.update(referencia,{cierreFinal:{estado:'CERRADO',por:correo,en},ultimaOperacion:{tipo:'CERRAR_FINAL',por:correo,en},actualizadoEn:en,actualizadoPor:correo});
     });
-    if (accion.isDenied) {
-      const confirmar = await Swal.fire({
-        title: "¿Cerrar la calificación Final?", text: "Deben estar cargadas todas las notas finales.",
-        icon: "warning", showCancelButton: true, confirmButtonText: "Cerrar Final",
-      });
-      if (!confirmar.isConfirmed) return;
-      await runTransaction(db, async tx => {
-        const actual = (await tx.get(referencia)).data();
-        if (!finalEditable(actual, periodos, fechaArgentinaISO()) ||
-            cursantes(actual).some(({id}) => !obtenerValorMapa(actual.calificacionFinal, id))) {
-          throw Error("Completá las calificaciones finales antes de cerrar.");
-        }
-        const en = serverTimestamp();
-        tx.update(referencia, {
-          cierreFinal: {estado: "CERRADO", por: correo, en},
-          ultimaOperacion: {tipo: "CERRAR_FINAL", por: correo, en},
-          actualizadoEn: en, actualizadoPor: correo,
-        });
-      });
-    } else if (accion.isConfirmed) {
-      const seleccion = await Swal.fire({title: "Estudiante", input: "select",
-        inputOptions: opciones, inputPlaceholder: "Elegí un estudiante", showCancelButton: true,
-        inputValidator: value => value === "" ? "Elegí un estudiante." : undefined,
-      });
-      if (!seleccion.isConfirmed) return;
-      const alumno = alumnos[Number(seleccion.value)];
-      if (!alumno) return;
-      const resultado = await Swal.fire({title: "Nota final", input: "number", showCancelButton: true,
-        inputAttributes: {min: "1", max: "10", step: "1"},
-        inputValue: obtenerValorMapa(registro.calificacionFinal, alumno.id) ?? "",
-        inputValidator: value => !Number.isInteger(Number(value)) || Number(value)<1 || Number(value)>10
-          ? "Ingresá una nota entera de 1 a 10." : undefined,
-      });
-      if (!resultado.isConfirmed) return;
-      const en = serverTimestamp();
-      await updateDoc(referencia, new FieldPath("calificacionFinal", alumno.id),
-        {valor: Number(resultado.value), por: correo, en}, "ultimaOperacion",
-        {tipo: "FINAL", alumnoId: alumno.id, trimestre: 0, espacioId: "", reemplazoId: "", por: correo, en},
-        "actualizadoEn", en, "actualizadoPor", correo);
-    } else return;
+    cambiosFinalTaller.clear();
+    await Swal.fire({icon:'success',title:'Calificaciones finales confirmadas'});
     await cargarRegistroSeleccionado();
-  } catch (error) {
-    await Swal.fire({icon: "error", title: "No se pudo guardar la calificación final", text: error.message});
+  }catch(error){
+    await Swal.fire({icon:'error',title:'No se pudo confirmar',text:error.message});
+    await cargarRegistroSeleccionado();
+  }finally{guardandoCalificacionesTallerDocente=false;actualizarBotonGuardar();actualizarBotonCerrarTrimestre();}
+}
+
+async function recargarConPendientesTrim() {
+  const id=registroCalificacionesTallerDocente?.id;
+  const pendientes=new Map(cambiosPendientesTrimCalificacionesTallerDocente);
+  await cargarRegistroSeleccionado();
+  if(registroCalificacionesTallerDocente?.id===id) {
+    for(const [clave,valor] of pendientes) {
+      const [t,alumno]=JSON.parse(clave);
+      if(trimestreAbiertoUI(registroCalificacionesTallerDocente,t)&&alumnoCursaTaller(registroCalificacionesTallerDocente,alumno)) cambiosPendientesTrimCalificacionesTallerDocente.set(clave,valor);
+    }
+    renderizarTabla(registroCalificacionesTallerDocente);
   }
 }
 
-async function solicitarCierreTrimestre() {
+async function solicitarCierreTrimestre(trimestre) {
   if (
     !registroCalificacionesTallerDocente ||
     !usuarioCalificacionesTallerDocente ||
@@ -1094,9 +1094,7 @@ async function solicitarCierreTrimestre() {
     return;
   }
 
-  const trimestre = trimestreCierre(configuracionPeriodosCalificacionesTallerDocente,registroCalificacionesTallerDocente,fechaArgentinaISO());
-
-  if (![1, 2, 3].includes(trimestre)) return;
+  if (guardandoCalificacionesTallerDocente || !trimestreAbiertoUI(registroCalificacionesTallerDocente,trimestre)) return;
 
   /*
    * Las notas de los tres Talleres sí deben estar guardadas antes del cierre.
@@ -1151,7 +1149,7 @@ async function solicitarCierreTrimestre() {
         returnFocus: false,
       });
 
-      await cargarRegistroSeleccionado();
+      await recargarConPendientesTrim();
 
       if (seccionCalificacionesTallerDocente) {
         seccionCalificacionesTallerDocente.scrollIntoView({
@@ -1223,7 +1221,7 @@ async function solicitarCierreTrimestre() {
               </p>
             `,
       showCancelButton: true,
-      confirmButtonText: "Cerrar trimestre",
+      confirmButtonText: "Confirmar",
       cancelButtonText: "Cancelar",
       confirmButtonColor: "#7f382d",
       reverseButtons: true,
@@ -1233,9 +1231,10 @@ async function solicitarCierreTrimestre() {
 
     if (!resultado.isConfirmed) return;
 
-    const boton = document.getElementById(
-      "btnCerrarTrimestreCalificacionesTallerDocente",
-    );
+    guardandoCalificacionesTallerDocente=true;
+    actualizarBotonGuardar();
+    actualizarBotonCerrarTrimestre();
+    const boton=vistaCalificacionesTallerDocente.querySelector(`[data-cerrar-trimestre="${trimestre}"]`);
 
     if (boton) {
       boton.disabled = true;
@@ -1269,9 +1268,9 @@ async function solicitarCierreTrimestre() {
         obtenerValorMapa(registroActual[campoResultado], alumnoId),
       );
       const tieneCambioPendiente =
-        cambiosPendientesTrimCalificacionesTallerDocente.has(alumnoId);
+        cambiosPendientesTrimCalificacionesTallerDocente.has(claveNotaTaller(trimestre,alumnoId));
       const valorPendiente = tieneCambioPendiente
-        ? cambiosPendientesTrimCalificacionesTallerDocente.get(alumnoId)
+        ? cambiosPendientesTrimCalificacionesTallerDocente.get(claveNotaTaller(trimestre,alumnoId))
         : null;
 
       let valorFinal = null;
@@ -1316,7 +1315,6 @@ async function solicitarCierreTrimestre() {
             String(entradaExistente.modo || "AUTO").toUpperCase() === modoFinal;
 
       if (!entradaYaCoincide) {
-        if (faseRec(configuracionPeriodosCalificacionesTallerDocente,fechaArgentinaISO())==='RECUPERATORIOS' && trimestre===3) throw Error('El resultado TRIM aún no está consolidado. Cerrá después del período de recuperatorios.');
         const marcaTiempoTrim = serverTimestamp();
 
         await updateDoc(
@@ -1358,7 +1356,7 @@ async function solicitarCierreTrimestre() {
               };
       }
 
-      cambiosPendientesTrimCalificacionesTallerDocente.delete(alumnoId);
+      cambiosPendientesTrimCalificacionesTallerDocente.delete(claveNotaTaller(trimestre,alumnoId));
     }
 
     const marcaTiempo = serverTimestamp();
@@ -1386,7 +1384,7 @@ async function solicitarCierreTrimestre() {
       const ps=await tx.get(doc(db,"configuracion_periodos",String(registroActual.cicloLectivo)));
       if(!actual.exists()||!ps.exists())throw Error('El registro o la configuración dejaron de estar disponibles.');
       const r=actual.data(), p=ps.data(), ids=cursantes(r).map(a=>a.id).sort();
-      if(trimestreCierre(p,r,fechaArgentinaISO())!==trimestre || cierrePermitido(r,trimestre,p,fechaArgentinaISO()) || JSON.stringify(ids)!==JSON.stringify(idsRequeridos))throw Error('Los datos cambiaron. Revisá las calificaciones antes de cerrar.');
+      if(!trimestresAbiertos(r).includes(trimestre) || cierrePermitido(r,trimestre,p,fechaArgentinaISO()) || JSON.stringify(ids)!==JSON.stringify(idsRequeridos))throw Error('Los datos cambiaron. Revisá las calificaciones antes de cerrar.');
       const campos=[1,2,3].map(e=>campoNotaTrimestre(trimestre,e)).concat(campoResultadoTrimestre(trimestre));
       if(ids.some(id=>campos.some(c=>obtenerValorMapa(r[c],id)!==obtenerValorMapa(registroActual[c],id)||String(r[c]?.[id]?.modo||'')!==String(registroActual[c]?.[id]?.modo||''))))throw Error('Otro docente modificó las notas. Volvé a consultar el registro.');
       tx.update(
@@ -1404,7 +1402,7 @@ async function solicitarCierreTrimestre() {
 
     await Swal.fire({
       icon: "success",
-      title: "Trimestre cerrado",
+      title: "Trimestre confirmado",
       text: `${nombreTrimestre(trimestre)} fue cerrado correctamente.`,
       confirmButtonText: "Aceptar",
       returnFocus: false,
@@ -1415,7 +1413,7 @@ async function solicitarCierreTrimestre() {
      * prepararEdicionRegistro() detectará ahora el cierre y dejará
      * el trimestre en modo consulta.
      */
-    await cargarRegistroSeleccionado();
+    await recargarConPendientesTrim();
 
     requestAnimationFrame(() => {
       const destino = document.getElementById("calificaciones-taller-docente");
@@ -1442,14 +1440,14 @@ async function solicitarCierreTrimestre() {
         text:
           error?.code === "permission-denied"
             ? "Firebase rechazó el cierre. El trimestre pudo haber sido cerrado por otro docente o el período ya no está habilitado."
-            : "Ocurrió un error al intentar cerrar el trimestre.",
+            : error.message || "Ocurrió un error al intentar cerrar el trimestre.",
         confirmButtonText: "Aceptar",
         returnFocus: false,
       });
     }
 
-    await cargarRegistroSeleccionado();
-  }
+    await recargarConPendientesTrim();
+  } finally { guardandoCalificacionesTallerDocente=false; actualizarBotonGuardar(); actualizarBotonCerrarTrimestre(); }
 }
 
 function actualizarEstadoVisualEdicion() {
@@ -1477,20 +1475,21 @@ function actualizarEstadoVisualEdicion() {
 
   if (descripcion) {
     descripcion.textContent = puedeEditar
-      ? `Podés consultar el registro completo y cargar las notas de tu Taller durante el ${nombreTrimestre(
-          trimestreEditableCalificacionesTallerDocente,
-        )}. Las demás columnas permanecen en modo lectura.`
-      : "Consultá las calificaciones de los cursos de Taller que tenés asignados. Fuera del período habilitado, la información se muestra sólo en modo lectura.";
+      ? "Podés cargar las notas de tu Taller en los trimestres abiertos y confirmar los resultados completos."
+      : "Consultá las calificaciones de los cursos de Taller que tenés asignados.";
   }
 }
 
 async function prepararEdicionRegistro(registro) {
   configuracionPeriodosCalificacionesTallerDocente = null;
+  registroCicloVigenteCalificaciones=false;
   trimestreEditableCalificacionesTallerDocente = 0;
+  registroCicloVigenteCalificaciones=false;
   accesoEditableCalificacionesTallerDocente = null;
   espacioEditableNumeroCalificacionesTallerDocente = 0;
   cambiosPendientesCalificacionesTallerDocente.clear();
   cambiosPendientesTrimCalificacionesTallerDocente.clear();
+  cambiosFinalTaller.clear();
 
   const cicloId = String(
     registro.cicloLectivoDocId || registro.cicloLectivo || "",
@@ -1510,15 +1509,9 @@ async function prepararEdicionRegistro(registro) {
       configuracionPeriodosCalificacionesTallerDocente =
         documentoPeriodos.data();
 
-      const periodos = configuracionPeriodosCalificacionesTallerDocente;
-      const trimestreVigente = registro.recuperatoriosBase?.version === 8 &&
-        faseRec(periodos, fechaArgentinaISO()) === "RECUPERATORIOS"
-        ? 3 : determinarTrimestreEditable(periodos);
+      registroCicloVigenteCalificaciones=Number(cicloId)===await obtenerCicloVigente(db);
+      trimestreEditableCalificacionesTallerDocente=registroCicloVigenteCalificaciones?determinarTrimestreEditable(registro):0;
 
-      trimestreEditableCalificacionesTallerDocente =
-        trimestreCerradoCalificacionesTaller(registro, trimestreVigente)
-          ? 0
-          : trimestreVigente;
     }
   } catch (error) {
     console.error(
@@ -1579,7 +1572,7 @@ function renderizarResumen(registro, cantidadVisible) {
         ? `
           <span class="chip-calificaciones-taller-docente chip-edicion-calificaciones-taller">
             <strong>Carga:</strong>
-            ${escaparHtml(nombreTrimestre(trimestreEditableCalificacionesTallerDocente))} ·
+            Trimestres abiertos ·
             ${escaparHtml(abreviarNombreTaller(nombreEspacioEditable))}
           </span>
         `
@@ -1612,12 +1605,9 @@ function abreviarNombreTaller(nombre) {
   return original.toUpperCase();
 }
 
-function valorPendienteAlumno(alumnoId, valorOriginal) {
-  if (!cambiosPendientesCalificacionesTallerDocente.has(alumnoId)) {
-    return valorOriginal;
-  }
-
-  return cambiosPendientesCalificacionesTallerDocente.get(alumnoId);
+function valorPendienteAlumno(trimestre, alumnoId, valorOriginal) {
+  const clave=claveNotaTaller(trimestre,alumnoId);
+  return cambiosPendientesCalificacionesTallerDocente.has(clave)?cambiosPendientesCalificacionesTallerDocente.get(clave):valorOriginal;
 }
 
 function opcionesNota(valorSeleccionado, admitida = () => true) {
@@ -1635,20 +1625,13 @@ function opcionesNota(valorSeleccionado, admitida = () => true) {
     .join("");
 }
 
-function modoRecuperacion(registro, trimestre) {
-  return trimestre === 3 && registro?.recuperatoriosBase?.version === 8;
+function modoRecuperacion(registro,trimestre,espacio,id) {
+  return trimestre===3 && notaRecuperable(registro,espacio,id,configuracionPeriodosCalificacionesTallerDocente,fechaArgentinaISO());
 }
 
-function permiteEditarNota(registro, trimestre, espacio, id) {
-  if (trimestre !== trimestreEditableCalificacionesTallerDocente ||
-      espacio !== espacioEditableNumeroCalificacionesTallerDocente ||
-      !accesoEditableCalificacionesTallerDocente) return false;
-  if (modoRecuperacion(registro, trimestre)) {
-    return notaRecuperable(registro, espacio, id,
-      configuracionPeriodosCalificacionesTallerDocente, fechaArgentinaISO());
-  }
-  return !(trimestre === 3 && registro.recuperatoriosBase?.fin &&
-    fechaArgentinaISO() <= registro.recuperatoriosBase.fin);
+function permiteEditarNota(registro,trimestre,espacio,id) {
+  if(!trimestreAbiertoUI(registro,trimestre)||espacio!==espacioEditableNumeroCalificacionesTallerDocente||!alumnoCursaTaller(registro,id))return false;
+  return modoRecuperacion(registro,trimestre,espacio,id)||notaOrdinariaEditable(registro,configuracionPeriodosCalificacionesTallerDocente,fechaArgentinaISO(),trimestre,espacio,id);
 }
 
 function celdaNota(registro, trimestre, espacioNumero, alumnoId) {
@@ -1660,33 +1643,33 @@ function celdaNota(registro, trimestre, espacioNumero, alumnoId) {
   }
 
   const editable = permiteEditarNota(registro, trimestre, espacioNumero, alumnoId);
-  const recuperacion = modoRecuperacion(registro, trimestre);
+  const recuperacion = modoRecuperacion(registro, trimestre, espacioNumero, alumnoId);
   const anterior = nota(registro, trimestre, espacioNumero, alumnoId);
 
   if (!editable) {
     return `<td>${formatearNota(valorOriginal)}</td>`;
   }
 
-  const valorVisible = valorPendienteAlumno(alumnoId, valorOriginal);
+  const valorVisible = valorPendienteAlumno(trimestre, alumnoId, valorOriginal);
 
   return `
     <td class="celda-nota-editable-taller">
       <select
         class="select-nota-taller-docente"
         data-alumno-id="${escaparHtml(alumnoId)}"
+        data-trimestre="${trimestre}"
         aria-label="Calificación de Taller"
       >
         ${opcionesNota(valorVisible, op => !recuperacion ||
           (op === "" ? anterior === null : notaRecuperacionValida(Number(op), anterior)))}
       </select>
-      ${recuperacion && anterior !== null ? `<button type="button" data-confirmar-nota-rec="${escaparHtml(alumnoId)}">Confirmar nota</button>` : ""}
     </td>
   `;
 }
 
 function claseEncabezadoTaller(trimestre, espacioNumero) {
   const editable =
-    trimestre === trimestreEditableCalificacionesTallerDocente &&
+    trimestreAbiertoUI(registroCalificacionesTallerDocente,trimestre) &&
     espacioNumero === espacioEditableNumeroCalificacionesTallerDocente &&
     accesoEditableCalificacionesTallerDocente;
 
@@ -1702,215 +1685,70 @@ function cantidadCambiosPendientes() {
   );
 }
 
+function notasRatificablesVisibles() {
+  const r=registroCalificacionesTallerDocente, area=espacioEditableNumeroCalificacionesTallerDocente;
+  return [...(vistaCalificacionesTallerDocente?.querySelectorAll('select[data-alumno-id][data-trimestre]:not(.select-trim-taller-docente)')||[])].filter(el=>{
+    const t=Number(el.dataset.trimestre), id=el.dataset.alumnoId;
+    return el.value!==''&&permiteEditarNota(r,t,area,id)&&modoRecuperacion(r,t,area,id);
+  });
+}
+
 function actualizarBotonGuardar() {
-  const boton = document.getElementById(
-    "btnGuardarCalificacionesTallerDocente",
-  );
-
-  if (!boton) return;
-
-  const cantidad = cantidadCambiosPendientes();
-
-  boton.disabled = guardandoCalificacionesTallerDocente || cantidad === 0;
-  boton.innerHTML = guardandoCalificacionesTallerDocente
-    ? '<i class="fa-solid fa-spinner fa-spin"></i> Guardando...'
-    : `<i class="fa-solid fa-floppy-disk"></i> Guardar cambios${
-        cantidad ? ` (${cantidad})` : ""
-      }`;
+  const boton=document.getElementById('btnGuardarCalificacionesTallerDocente');
+  if(boton){
+    boton.disabled=guardandoCalificacionesTallerDocente||(!cambiosPendientesCalificacionesTallerDocente.size&&!notasRatificablesVisibles().length);
+    boton.innerHTML=guardandoCalificacionesTallerDocente?'<i class="fa-solid fa-spinner fa-spin"></i> Guardando...':'<i class="fa-solid fa-floppy-disk"></i> Guardar';
+  }
+  actualizarBotonCerrarTrimestre();
 }
 
 function registrarCambioNota(evento) {
-  const select = evento.currentTarget;
-  const alumnoId = String(select.dataset.alumnoId || "");
-
-  if (!alumnoId || !registroCalificacionesTallerDocente) return;
-
-  const campo = campoNotaTrimestre(
-    trimestreEditableCalificacionesTallerDocente,
-    espacioEditableNumeroCalificacionesTallerDocente,
-  );
-
-  const original = obtenerValorMapa(
-    registroCalificacionesTallerDocente[campo],
-    alumnoId,
-  );
-
-  const nuevo = String(select.value || "");
-  const originalNormalizado = String(original ?? "");
-
-  if (nuevo === originalNormalizado) {
-    cambiosPendientesCalificacionesTallerDocente.delete(alumnoId);
-  } else {
-    cambiosPendientesCalificacionesTallerDocente.set(
-      alumnoId,
-      nuevo === "" ? "" : Number(nuevo),
-    );
-  }
-
-  select.classList.toggle(
-    "nota-modificada",
-    cambiosPendientesCalificacionesTallerDocente.has(alumnoId),
-  );
-
-  /*
-   * El TRIM no se recalcula en pantalla mientras la nota está pendiente.
-   * Primero se guarda la calificación y recién entonces se sincroniza el
-   * resultado automático. Así cada escritura de Firestore queda simple y
-   * el TRIM que ve el docente siempre corresponde a notas ya persistidas.
-   */
+  const select=evento.currentTarget,id=select.dataset.alumnoId,t=Number(select.dataset.trimestre),area=espacioEditableNumeroCalificacionesTallerDocente,r=registroCalificacionesTallerDocente;
+  if(!permiteEditarNota(r,t,area,id))return;
+  const clave=claveNotaTaller(t,id), original=obtenerValorMapa(r[campoNotaTrimestre(t,area)],id), nuevo=select.value;
+  if(String(original??'')===nuevo)cambiosPendientesCalificacionesTallerDocente.delete(clave);
+  else cambiosPendientesCalificacionesTallerDocente.set(clave,nuevo===''?'':Number(nuevo));
+  select.classList.toggle('nota-modificada',cambiosPendientesCalificacionesTallerDocente.has(clave));
   actualizarBotonGuardar();
 }
 
 function registrarCambioTrim(evento) {
-  const select = evento.currentTarget;
-  const alumnoId = String(select.dataset.alumnoId || "");
-  const trimestre = Number(select.dataset.trimestre || 0);
-
-  if (
-    !alumnoId ||
-    !registroCalificacionesTallerDocente ||
-    trimestre !== trimestreEditableCalificacionesTallerDocente ||
-    faseRec(configuracionPeriodosCalificacionesTallerDocente, fechaArgentinaISO()) === "RECUPERATORIOS"
-  ) {
-    return;
-  }
-
-  const entradaOriginal = entradaResultadoExistente(
-    registroCalificacionesTallerDocente,
-    trimestre,
-    alumnoId,
-  );
-
-  const modoOriginal =
-    entradaOriginal &&
-    typeof entradaOriginal === "object" &&
-    entradaOriginal.modo === "MANUAL"
-      ? "MANUAL"
-      : "AUTO";
-
-  const valorOriginal = Number(
-    obtenerValorMapa(
-      registroCalificacionesTallerDocente[campoResultadoTrimestre(trimestre)],
-      alumnoId,
-    ),
-  );
-
-  const nuevo = String(select.value || "AUTO");
-  const vuelveAuto = nuevo === "AUTO";
-
-  const sinCambio = vuelveAuto
-    ? modoOriginal === "AUTO"
-    : modoOriginal === "MANUAL" &&
-      Number.isInteger(valorOriginal) &&
-      Number(nuevo) === valorOriginal;
-
-  if (sinCambio) {
-    cambiosPendientesTrimCalificacionesTallerDocente.delete(alumnoId);
-  } else {
-    cambiosPendientesTrimCalificacionesTallerDocente.set(
-      alumnoId,
-      vuelveAuto ? "AUTO" : Number(nuevo),
-    );
-  }
-
-  select.classList.toggle(
-    "nota-modificada",
-    cambiosPendientesTrimCalificacionesTallerDocente.has(alumnoId),
-  );
-
-  actualizarBotonGuardar();
+  const select=evento.currentTarget,id=select.dataset.alumnoId,t=Number(select.dataset.trimestre),r=registroCalificacionesTallerDocente;
+  if(!trimestreAbiertoUI(r,t)||resultadoAutomaticoGuardado(r,t,id)===null)return;
+  const clave=claveNotaTaller(t,id), entrada=entradaResultadoExistente(r,t,id), nuevo=select.value==='AUTO'?'AUTO':Number(select.value);
+  const anterior=entrada?.modo==='MANUAL'?Number(entrada.valor):'AUTO';
+  if(nuevo===anterior)cambiosPendientesTrimCalificacionesTallerDocente.delete(clave);
+  else cambiosPendientesTrimCalificacionesTallerDocente.set(clave,nuevo);
+  select.classList.toggle('nota-modificada',cambiosPendientesTrimCalificacionesTallerDocente.has(clave));
 }
 
 function conectarSelectTrim(select) {
-  if (!select) return;
-
-  select.addEventListener("change", registrarCambioTrim);
-
-  const alumnoId = String(select.dataset.alumnoId || "");
-  select.classList.toggle(
-    "nota-modificada",
-    cambiosPendientesTrimCalificacionesTallerDocente.has(alumnoId),
-  );
+  if(!select)return;
+  select.addEventListener('change',registrarCambioTrim);
+  select.classList.toggle('nota-modificada',cambiosPendientesTrimCalificacionesTallerDocente.has(claveNotaTaller(select.dataset.trimestre,select.dataset.alumnoId)));
 }
 
 function conectarControlesEdicion() {
-  document.querySelectorAll("[data-confirmar-nota-rec]").forEach(button => {
-    button.addEventListener("click", () => {
-      const id = button.dataset.confirmarNotaRec;
-      const registro = registroCalificacionesTallerDocente;
-      const area = espacioEditableNumeroCalificacionesTallerDocente;
-      if (!permiteEditarNota(registro, 3, area, id)) return;
-      const valor = nota(registro, 3, area, id);
-      if (valor === null) return;
-      cambiosPendientesCalificacionesTallerDocente.set(id, valor);
-      button.disabled = true;
-      actualizarBotonGuardar();
-    });
+  vistaCalificacionesTallerDocente.querySelectorAll('select[data-alumno-id][data-trimestre]:not(.select-trim-taller-docente)').forEach(select=>{
+    select.addEventListener('change',registrarCambioNota);
+    select.classList.toggle('nota-modificada',cambiosPendientesCalificacionesTallerDocente.has(claveNotaTaller(select.dataset.trimestre,select.dataset.alumnoId)));
   });
-  document.getElementById("btnFinalTaller")?.addEventListener("click", gestionarFinalTaller);
-
-  document
-    .querySelectorAll(
-      ".select-nota-taller-docente:not(.select-trim-taller-docente)",
-    )
-    .forEach((select) => {
-      select.addEventListener("change", registrarCambioNota);
-
-      const alumnoId = String(select.dataset.alumnoId || "");
-      select.classList.toggle(
-        "nota-modificada",
-        cambiosPendientesCalificacionesTallerDocente.has(alumnoId),
-      );
-    });
-
-  document
-    .querySelectorAll(".select-trim-taller-docente")
-    .forEach(conectarSelectTrim);
-
-  const boton = document.getElementById(
-    "btnGuardarCalificacionesTallerDocente",
-  );
-
-  if (boton) {
-    boton.addEventListener("click", guardarCambiosPendientes);
-  }
-
+  vistaCalificacionesTallerDocente.querySelectorAll('.select-trim-taller-docente').forEach(conectarSelectTrim);
+  vistaCalificacionesTallerDocente.querySelectorAll('[data-final-alumno-id]').forEach(select=>{
+    select.addEventListener('change',()=>{cambiosFinalTaller.set(select.dataset.finalAlumnoId,select.value===''?'':Number(select.value));select.classList.add('nota-modificada');});
+    select.classList.toggle('nota-modificada',cambiosFinalTaller.has(select.dataset.finalAlumnoId));
+  });
+  document.getElementById('btnGuardarCalificacionesTallerDocente')?.addEventListener('click',guardarCambiosPendientes);
+  document.getElementById('btnFinalTaller')?.addEventListener('click',gestionarFinalTaller);
+  vistaCalificacionesTallerDocente.querySelectorAll('[data-cerrar-trimestre]').forEach(b=>b.addEventListener('click',()=>solicitarCierreTrimestre(Number(b.dataset.cerrarTrimestre))));
   document.getElementById('btnGestionarRecuperatorios')?.addEventListener('click',async()=>{
-    if(cambiosPendientesCalificacionesTallerDocente.size||cambiosPendientesTrimCalificacionesTallerDocente.size){await Swal.fire({icon:'warning',title:'Guardá primero los cambios pendientes'});return;}
+    if(cantidadCambiosPendientes()||cambiosFinalTaller.size){await Swal.fire({icon:'warning',title:'Guardá primero los cambios pendientes'});return;}
     const cambio=await gestionarRecuperatorios({db,registroId:registroCalificacionesTallerDocente.id,correo:normalizarCorreo(usuarioCalificacionesTallerDocente.email),area:espacioEditableNumeroCalificacionesTallerDocente,reemplazoId:accesoEditableCalificacionesTallerDocente.origen==='REEMPLAZO'?accesoEditableCalificacionesTallerDocente.reemplazoId||'':''});
     if(cambio)await cargarRegistroSeleccionado();
   });
-  const botonCerrarTrimestre = document.getElementById(
-    "btnCerrarTrimestreCalificacionesTallerDocente",
-  );
-
-  if (botonCerrarTrimestre) {
-    botonCerrarTrimestre.addEventListener("click", solicitarCierreTrimestre);
-  }
-
-  document
-    .querySelectorAll("[data-pdf-trimestre]")
-    .forEach((botonPdf) => {
-      botonPdf.addEventListener("click", () => {
-        generarPdfTrimestreCalificacionesTaller(
-          Number(botonPdf.dataset.pdfTrimestre || 0),
-        );
-      });
-    });
-
-  const botonPdfAnual = document.getElementById(
-    "btnPdfAnualCalificacionesTallerDocente",
-  );
-
-  if (botonPdfAnual) {
-    botonPdfAnual.addEventListener(
-      "click",
-      generarPdfAnualCalificacionesTaller,
-    );
-  }
-
+  document.querySelectorAll('[data-pdf-trimestre]').forEach(b=>b.addEventListener('click',()=>generarPdfTrimestreCalificacionesTaller(Number(b.dataset.pdfTrimestre||0))));
+  document.getElementById('btnPdfAnualCalificacionesTallerDocente')?.addEventListener('click',generarPdfAnualCalificacionesTaller);
   actualizarBotonGuardar();
-  actualizarBotonCerrarTrimestre();
 }
 
 function notaNumericaDesdeRegistro(
@@ -1950,9 +1788,9 @@ function resultadoAutomaticoGuardado(registro, trimestre, alumnoId) {
 }
 
 function opcionTrimSeleccionada(registro, trimestre, alumnoId) {
-  if (cambiosPendientesTrimCalificacionesTallerDocente.has(alumnoId)) {
+  if (cambiosPendientesTrimCalificacionesTallerDocente.has(claveNotaTaller(trimestre,alumnoId))) {
     return String(
-      cambiosPendientesTrimCalificacionesTallerDocente.get(alumnoId),
+      cambiosPendientesTrimCalificacionesTallerDocente.get(claveNotaTaller(trimestre,alumnoId)),
     );
   }
 
@@ -2007,10 +1845,7 @@ function contenidoCeldaTrim(registro, trimestre, alumnoId) {
     alumnoId,
   );
 
-  const editable =
-    trimestre === trimestreEditableCalificacionesTallerDocente &&
-    accesoEditableCalificacionesTallerDocente &&
-    faseRec(configuracionPeriodosCalificacionesTallerDocente, fechaArgentinaISO()) !== "RECUPERATORIOS";
+  const editable = trimestreAbiertoUI(registro,trimestre);
 
   if (!editable) {
     return formatearNota(valorGuardado);
@@ -2023,7 +1858,7 @@ function contenidoCeldaTrim(registro, trimestre, alumnoId) {
   );
 
   if (resultadoAutomatico === null) {
-    cambiosPendientesTrimCalificacionesTallerDocente.delete(alumnoId);
+    cambiosPendientesTrimCalificacionesTallerDocente.delete(claveNotaTaller(trimestre,alumnoId));
     return '<span class="nota-sin-cargar">—</span>';
   }
 
@@ -2061,351 +1896,53 @@ function celdaTrim(registro, trimestre, alumnoId) {
   `;
 }
 
-function actualizarCeldaTrimAlumno(alumnoId) {
-  if (
-    !registroCalificacionesTallerDocente ||
-    !trimestreEditableCalificacionesTallerDocente
-  ) {
-    return;
-  }
-
-  const celda = Array.from(
-    document.querySelectorAll("[data-trim-alumno-id]"),
-  ).find(
-    (elemento) =>
-      String(elemento.dataset.trimAlumnoId || "") === alumnoId &&
-      Number(elemento.dataset.trimestre || 0) ===
-        trimestreEditableCalificacionesTallerDocente,
-  );
-
-  if (!celda) return;
-
-  celda.innerHTML = contenidoCeldaTrim(
-    registroCalificacionesTallerDocente,
-    trimestreEditableCalificacionesTallerDocente,
-    alumnoId,
-  );
-
-  conectarSelectTrim(celda.querySelector(".select-trim-taller-docente"));
-}
-
-function entradaResultadoExistente(registro, trimestre, alumnoId) {
-  const campo = campoResultadoTrimestre(trimestre);
-  const mapa = registro[campo] || {};
-  return mapa[alumnoId] ?? null;
-}
-
-function actualizarRegistroLocalNotaDespuesDeGuardar(
-  registro,
-  alumnoId,
-  valor,
-  correo,
-) {
-  const trimestre = trimestreEditableCalificacionesTallerDocente;
-  const campoNota = campoNotaTrimestre(
-    trimestre,
-    espacioEditableNumeroCalificacionesTallerDocente,
-  );
-
-  registro[campoNota] ||= {};
-  registro[campoNota][alumnoId] =
-    valor === ""
-      ? null
-      : {
-          valor: Number(valor),
-          por: correo,
-          en: new Date(),
-        };
-}
-
-function actualizarRegistroLocalTrimDespuesDeGuardar(
-  registro,
-  alumnoId,
-  valor,
-  modo,
-  correo,
-) {
-  const campoResultado = campoResultadoTrimestre(
-    trimestreEditableCalificacionesTallerDocente,
-  );
-
-  registro[campoResultado] ||= {};
-  registro[campoResultado][alumnoId] =
-    valor === null
-      ? null
-      : {
-          valor,
-          modo,
-          por: correo,
-          en: new Date(),
-        };
+function entradaResultadoExistente(registro,trimestre,alumnoId) {
+  return registro[campoResultadoTrimestre(trimestre)]?.[alumnoId]??null;
 }
 
 async function guardarCambiosPendientes() {
-  if (
-    guardandoCalificacionesTallerDocente ||
-    !registroCalificacionesTallerDocente ||
-    !usuarioCalificacionesTallerDocente ||
-    !accesoEditableCalificacionesTallerDocente ||
-    !trimestreEditableCalificacionesTallerDocente ||
-    !espacioEditableNumeroCalificacionesTallerDocente ||
-    cantidadCambiosPendientes() === 0
-  ) {
-    return;
+  const registro=registroCalificacionesTallerDocente,area=espacioEditableNumeroCalificacionesTallerDocente;
+  if(guardandoCalificacionesTallerDocente||!registro||!registroCicloVigenteCalificaciones||!area||!accesoEditableCalificacionesTallerDocente)return;
+  const pendientes=new Map(cambiosPendientesCalificacionesTallerDocente);
+  for(const el of notasRatificablesVisibles()) {
+    const clave=claveNotaTaller(el.dataset.trimestre,el.dataset.alumnoId);
+    if(!pendientes.has(clave))pendientes.set(clave,Number(el.value));
   }
-
-  guardandoCalificacionesTallerDocente = true;
-  actualizarBotonGuardar();
-  mostrarMensaje("Guardando calificaciones...");
-
-  const correo = normalizarCorreo(usuarioCalificacionesTallerDocente.email);
-  const referencia = doc(
-    db,
-    "calificaciones_taller",
-    registroCalificacionesTallerDocente.id,
-  );
-
-  let notasGuardadas = 0;
-  let trimGuardados = 0;
-
+  if(!pendientes.size)return;
+  guardandoCalificacionesTallerDocente=true;actualizarBotonGuardar();mostrarMensaje('Guardando calificaciones...');
+  const referencia=doc(db,'calificaciones_taller',registro.id),correo=normalizarCorreo(usuarioCalificacionesTallerDocente.email);
+  let guardadas=0;
   try {
-    const documentoActual = await getDoc(referencia);
-
-    if (!documentoActual.exists()) {
-      throw new Error("El registro ya no existe.");
+    for(const [clave,valor] of pendientes) {
+      const [t,id]=JSON.parse(clave),campo=campoNotaTrimestre(t,area);
+      await runTransaction(db,async tx=>{
+        const actual=(await tx.get(referencia)).data();
+        if(!actual||!permiteEditarNota(actual,t,area,id))throw Error('La calificación ya no está habilitada.');
+        const previo=obtenerValorMapa(actual[campo],id), original=obtenerValorMapa(registro[campo],id);
+        if(String(previo)!==String(original))throw Error('Otro docente modificó una calificación. Volvé a consultar el registro.');
+        const recuperacion=modoRecuperacion(actual,t,area,id);
+        if(valor!==''&&!notaRecuperacionValida(valor,nota(actual,t,area,id)))throw Error('Ingresá una nota de 1 a 10.');
+        if(recuperacion&&valor==='')throw Error('La nota de recuperatorio no puede quedar vacía.');
+        if(!recuperacion&&String(previo)===String(valor))return;
+        const en=serverTimestamp(), reemplazoId=accesoEditableCalificacionesTallerDocente.origen==='REEMPLAZO'?String(accesoEditableCalificacionesTallerDocente.reemplazoId||''):'';
+        tx.update(referencia,new FieldPath(campo,id),valor===''?null:{valor,por:correo,en},'ultimaOperacion',{tipo:recuperacion?'NOTA_RECUPERATORIO':'NOTA_ESPACIO',alumnoId:id,trimestre:t,espacioId:String(actual[`espacio${area}Id`]||''),reemplazoId,por:correo,en},'actualizadoEn',en,'actualizadoPor',correo);
+      });
+      cambiosPendientesCalificacionesTallerDocente.delete(clave);
+      guardadas++;
     }
-
-    registroCalificacionesTallerDocente = {
-      id: documentoActual.id,
-      ...documentoActual.data(),
-    };
-
-    /*
-     * Primero se guarda cada nota del Taller propio, sin tocar TRIM en esa
-     * misma escritura. Si la nota completa las tres áreas, inmediatamente
-     * después se sincroniza TRIM en una segunda escritura independiente.
-     * Esto evita mezclar NOTA_ESPACIO + TRIM en una única evaluación de
-     * Firestore Rules y mantiene el resultado editable hasta el cierre.
-     */
-    const notasPendientes = Array.from(
-      cambiosPendientesCalificacionesTallerDocente.entries(),
-    );
-
-    for (const [alumnoId, valorPendiente] of notasPendientes) {
-      const trimestre = trimestreEditableCalificacionesTallerDocente;
-      const espacioNumero = espacioEditableNumeroCalificacionesTallerDocente;
-      const campoNota = campoNotaTrimestre(trimestre, espacioNumero);
-      const espacioId = String(
-        registroCalificacionesTallerDocente[`espacio${espacioNumero}Id`] || "",
-      ).trim();
-
-      const valor = valorPendiente === "" ? "" : Number(valorPendiente);
-
-      if (
-        valor !== "" &&
-        (!Number.isInteger(valor) || valor < 1 || valor > 10)
-      ) {
-        throw new Error("Se encontró una calificación fuera del rango 1 a 10.");
-      }
-
-      if (!permiteEditarNota(registroCalificacionesTallerDocente, trimestre, espacioNumero, alumnoId) ||
-          (modoRecuperacion(registroCalificacionesTallerDocente, trimestre) &&
-            !notaRecuperacionValida(valor, nota(registroCalificacionesTallerDocente, trimestre, espacioNumero, alumnoId)))) {
-        throw Error("La calificación ya no está habilitada para esta convocatoria.");
-      }
-
-      const marcaTiempo = serverTimestamp();
-      const reemplazoId =
-        accesoEditableCalificacionesTallerDocente.origen === "REEMPLAZO"
-          ? String(accesoEditableCalificacionesTallerDocente.reemplazoId || "")
-          : "";
-
-      const entradaNota =
-        valor === ""
-          ? null
-          : {
-              valor,
-              por: correo,
-              en: marcaTiempo,
-            };
-
-      await updateDoc(
-        referencia,
-        new FieldPath(campoNota, alumnoId),
-        entradaNota,
-        "ultimaOperacion",
-        {
-          tipo: modoRecuperacion(registroCalificacionesTallerDocente, trimestre) ? "NOTA_RECUPERATORIO" : "NOTA_ESPACIO",
-          alumnoId,
-          trimestre,
-          espacioId,
-          reemplazoId,
-          por: correo,
-          en: marcaTiempo,
-        },
-        "actualizadoEn",
-        marcaTiempo,
-        "actualizadoPor",
-        correo,
-      );
-
-      actualizarRegistroLocalNotaDespuesDeGuardar(
-        registroCalificacionesTallerDocente,
-        alumnoId,
-        valor,
-        correo,
-      );
-
-      notasGuardadas += 1;
-
-      /*
-       * TRIM ya no se persiste automáticamente al guardar la tercera nota.
-       * Sólo se recalcula la celda en pantalla con las notas ya guardadas.
-       * El valor definitivo se consolida cuando se cierra el trimestre.
-       */
-      const resultadoAutomatico = resultadoAutomaticoGuardado(
-        registroCalificacionesTallerDocente,
-        trimestre,
-        alumnoId,
-      );
-
-      if (resultadoAutomatico === null) {
-        cambiosPendientesTrimCalificacionesTallerDocente.delete(alumnoId);
-      }
-
-      cambiosPendientesCalificacionesTallerDocente.delete(alumnoId);
-      actualizarCeldaTrimAlumno(alumnoId);
-    }
-
-    /*
-     * Los cambios explícitos de TRIM pueden seguir guardándose manualmente
-     * durante el trimestre. Lo que se elimina es sólo el guardado automático
-     * disparado por la tercera nota. Al cerrar, el sistema vuelve a consolidar
-     * el valor definitivo visible para cada alumno.
-     */
-    const trimPendientes = faseRec(configuracionPeriodosCalificacionesTallerDocente, fechaArgentinaISO()) === "RECUPERATORIOS"
-      ? [] : Array.from(cambiosPendientesTrimCalificacionesTallerDocente.entries());
-
-    for (const [alumnoId, valorPendiente] of trimPendientes) {
-      const trimestre = trimestreEditableCalificacionesTallerDocente;
-      const campoResultado = campoResultadoTrimestre(trimestre);
-      const resultadoAutomatico = resultadoAutomaticoGuardado(
-        registroCalificacionesTallerDocente,
-        trimestre,
-        alumnoId,
-      );
-
-      if (resultadoAutomatico === null) {
-        cambiosPendientesTrimCalificacionesTallerDocente.delete(alumnoId);
-        continue;
-      }
-
-      const vuelveAuto = valorPendiente === "AUTO";
-      const valor = vuelveAuto ? resultadoAutomatico : Number(valorPendiente);
-
-      if (!Number.isInteger(valor) || valor < 1 || valor > 10) {
-        throw new Error(
-          "Se encontró un resultado TRIM fuera del rango 1 a 10.",
-        );
-      }
-
-      const modo = vuelveAuto ? "AUTO" : "MANUAL";
-      const marcaTiempo = serverTimestamp();
-
-      const operacion = {
-        tipo: "TRIM",
-        alumnoId,
-        trimestre,
-        espacioId: "",
-        reemplazoId:
-          accesoEditableCalificacionesTallerDocente.origen === "REEMPLAZO"
-            ? String(
-                accesoEditableCalificacionesTallerDocente.reemplazoId || "",
-              )
-            : "",
-        por: correo,
-        en: marcaTiempo,
-      };
-
-      await updateDoc(
-        referencia,
-        new FieldPath(campoResultado, alumnoId),
-        {
-          valor,
-          modo,
-          por: correo,
-          en: marcaTiempo,
-        },
-        "ultimaOperacion",
-        operacion,
-        "actualizadoEn",
-        marcaTiempo,
-        "actualizadoPor",
-        correo,
-      );
-
-      actualizarRegistroLocalTrimDespuesDeGuardar(
-        registroCalificacionesTallerDocente,
-        alumnoId,
-        valor,
-        modo,
-        correo,
-      );
-
-      cambiosPendientesTrimCalificacionesTallerDocente.delete(alumnoId);
-      trimGuardados += 1;
-    }
-
+    const actual=await getDoc(referencia);
+    if(actual.exists())registroCalificacionesTallerDocente={id:actual.id,...actual.data()};
+    trimestreEditableCalificacionesTallerDocente=determinarTrimestreEditable(registroCalificacionesTallerDocente);
+    actualizarEstadoVisualEdicion();
     renderizarTabla(registroCalificacionesTallerDocente);
-
-    const totalGuardados = notasGuardadas + trimGuardados;
-
-    if (notasGuardadas > 0 && trimGuardados === 0) {
-      mostrarMensaje(
-        `${notasGuardadas} calificación${
-          notasGuardadas === 1 ? "" : "es"
-        } guardada${notasGuardadas === 1 ? "" : "s"} correctamente.`,
-        "ok",
-      );
-    } else if (trimGuardados > 0 && notasGuardadas === 0) {
-      mostrarMensaje(
-        `${trimGuardados} resultado${
-          trimGuardados === 1 ? "" : "s"
-        } TRIM guardado${trimGuardados === 1 ? "" : "s"} correctamente.`,
-        "ok",
-      );
-    } else {
-      mostrarMensaje(
-        `${totalGuardados} cambios guardados correctamente.`,
-        "ok",
-      );
-    }
-  } catch (error) {
-    console.error("Error al guardar calificaciones de Taller:", error);
-
+    mostrarMensaje('Calificaciones guardadas correctamente.','ok');
+  }catch(error){
+    console.error('Error al guardar calificaciones de Taller:',error);
+    const actual=await getDoc(referencia).catch(()=>null);
+    if(actual?.exists())registroCalificacionesTallerDocente={id:actual.id,...actual.data()};
     renderizarTabla(registroCalificacionesTallerDocente);
-
-    const totalGuardados = notasGuardadas + trimGuardados;
-
-    if (error?.code === "permission-denied") {
-      mostrarMensaje(
-        totalGuardados
-          ? `Se guardaron ${totalGuardados} cambios antes de que Firebase rechazara la siguiente operación. Revisá el período o la autorización del docente.`
-          : "Firebase rechazó la escritura. Revisá que el período esté vigente y que el docente tenga autorización sobre el registro.",
-        "error",
-      );
-    } else {
-      mostrarMensaje(
-        totalGuardados
-          ? `Se guardaron ${totalGuardados} cambios antes de producirse un error. Los restantes quedaron pendientes.`
-          : error?.message || "No se pudieron guardar las calificaciones.",
-        "error",
-      );
-    }
-  } finally {
-    guardandoCalificacionesTallerDocente = false;
-    actualizarBotonGuardar();
-  }
+    mostrarMensaje((guardadas?`Se guardaron ${guardadas} calificaciones. `:'')+(error.message||'No se pudieron guardar las calificaciones.'),'error');
+  }finally{guardandoCalificacionesTallerDocente=false;actualizarBotonGuardar();}
 }
 
 function renderizarTabla(registro) {
@@ -2462,9 +1999,7 @@ function renderizarTabla(registro) {
           ${celdaNota(registro, 3, 3, id)}
           ${celdaTrim(registro, 3, id)}
 
-          <td class="nota-anual">${formatearNota(
-            obtenerValorMapa(registro.calificacionFinal, id),
-          )}</td>
+          ${celdaFinalTaller(registro,id)}
         </tr>
       `;
     })
@@ -2475,8 +2010,7 @@ function renderizarTabla(registro) {
     accesoEditableCalificacionesTallerDocente &&
     espacioEditableNumeroCalificacionesTallerDocente > 0;
 
-  const puedeCerrarTrimestre =
-    !!accesoEditableCalificacionesTallerDocente && accesoEditableCalificacionesTallerDocente.origen !== "REEMPLAZO" && trimestreCierre(configuracionPeriodosCalificacionesTallerDocente,registro,fechaArgentinaISO())>0;
+  const trimestresParaConfirmar = registroCicloVigenteCalificaciones && accesoEditableCalificacionesTallerDocente?.origen==='TITULAR' ? trimestresAbiertos(registro) : [];
 
   vistaCalificacionesTallerDocente.innerHTML = `
     <div class="tabla-calificaciones-taller-contenedor">
@@ -2518,53 +2052,14 @@ function renderizarTabla(registro) {
 
     ${controlesPdfCalificacionesTaller(registro)}
     ${registro.cierreFinal?.estado === "CERRADO" ? '<p class="mensaje-formulario">Calificación final cerrada.</p>' : ""}
-    ${accesoEditableCalificacionesTallerDocente?.origen === "TITULAR" &&
-      finalEditable(registro, configuracionPeriodosCalificacionesTallerDocente, fechaArgentinaISO())
-      ? '<button type="button" id="btnFinalTaller" class="btn-guardar-calificaciones-taller-docente">Gestionar calificación final</button>' : ""}
-
-    ${!puedeEditar && puedeCerrarTrimestre ? `<div class="acciones-calificaciones-taller-docente"><button id="btnCerrarTrimestreCalificacionesTallerDocente" class="btn-cerrar-trimestre-calificaciones-taller-docente" type="button">Cerrar trimestre</button></div>` : ''}
-    ${accesoEditableCalificacionesTallerDocente && espacioEditableNumeroCalificacionesTallerDocente>0 && configuracionPeriodosCalificacionesTallerDocente?.recuperatoriosInicio ? `<div class="acciones-calificaciones-taller-docente"><button type="button" id="btnGestionarRecuperatorios" class="btn-guardar-calificaciones-taller-docente">Gestionar recuperatorios</button></div>` : ''}
-
-    ${
-      puedeEditar
-        ? `
-          <div class="acciones-calificaciones-taller-docente">
-            <div class="ayuda-edicion-calificaciones-taller">
-              <i class="fa-solid fa-circle-info"></i>
-              Podés cargar tu Taller. TRIM se calcula al completar las tres notas, puede ajustarse manualmente y se consolida al cerrar el trimestre.
-            </div>
-
-            <div class="botones-acciones-calificaciones-taller-docente">
-  <button
-    id="btnGuardarCalificacionesTallerDocente"
-    class="btn-guardar-calificaciones-taller-docente"
-    type="button"
-    disabled
-  >
-    <i class="fa-solid fa-floppy-disk"></i>
-    Guardar cambios
-  </button>
-
-  ${
-    puedeCerrarTrimestre
-      ? `
-        <button
-          id="btnCerrarTrimestreCalificacionesTallerDocente"
-          class="btn-cerrar-trimestre-calificaciones-taller-docente"
-          type="button"
-          disabled
-        >
-          <i class="fa-solid fa-lock"></i>
-          Cerrar trimestre
-        </button>
-      `
-      : ""
-  }
-</div>
-          </div>
-        `
-        : ""
-    }
+    ${accesoEditableCalificacionesTallerDocente && espacioEditableNumeroCalificacionesTallerDocente>0 && registroCicloVigenteCalificaciones && configuracionPeriodosCalificacionesTallerDocente?.recuperatoriosInicio && registro.cierreFinal?.estado!=="CERRADO" ? `<div class="acciones-calificaciones-taller-docente"><button type="button" id="btnGestionarRecuperatorios" class="btn-guardar-calificaciones-taller-docente">Gestionar recuperatorios</button></div>` : ''}
+    <div class="acciones-calificaciones-taller-docente">
+      <div class="botones-acciones-calificaciones-taller-docente">
+        ${puedeEditar?'<button id="btnGuardarCalificacionesTallerDocente" type="button" class="btn-guardar-calificaciones-taller-docente" disabled><i class="fa-solid fa-floppy-disk"></i> Guardar</button>':''}
+        ${trimestresParaConfirmar.map(t=>`<button type="button" class="btn-guardar-calificaciones-taller-docente" data-cerrar-trimestre="${t}" disabled>Confirmar ${t}°TRIM</button>`).join('')}
+        ${finalEditableUI(registro)?'<button type="button" id="btnFinalTaller" class="btn-guardar-calificaciones-taller-docente">Confirmar CALIF. FINAL</button>':''}
+      </div>
+    </div>
   `;
 
   conectarControlesEdicion();
@@ -2588,10 +2083,12 @@ async function cargarRegistroSeleccionado() {
   registroCalificacionesTallerDocente = null;
   configuracionPeriodosCalificacionesTallerDocente = null;
   trimestreEditableCalificacionesTallerDocente = 0;
+  registroCicloVigenteCalificaciones=false;
   accesoEditableCalificacionesTallerDocente = null;
   espacioEditableNumeroCalificacionesTallerDocente = 0;
   cambiosPendientesCalificacionesTallerDocente.clear();
   cambiosPendientesTrimCalificacionesTallerDocente.clear();
+  cambiosFinalTaller.clear();
   resumenCalificacionesTallerDocente.hidden = true;
   resumenCalificacionesTallerDocente.innerHTML = "";
   actualizarEstadoVisualEdicion();
@@ -2655,11 +2152,7 @@ async function cargarRegistroSeleccionado() {
         ] || "tu Taller";
 
       mostrarMensaje(
-        `Registro cargado correctamente. Podés cargar ${abreviarNombreTaller(
-          nombreEspacio,
-        )} durante el ${nombreTrimestre(
-          trimestreEditableCalificacionesTallerDocente,
-        )}.`,
+        `Registro cargado correctamente. Podés cargar ${abreviarNombreTaller(nombreEspacio)} en los trimestres abiertos.`,
         "ok",
       );
     } else {

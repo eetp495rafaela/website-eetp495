@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {initializeTestEnvironment, assertSucceeds} from '@firebase/rules-unit-testing';
-import {doc,getDoc,setDoc,updateDoc,serverTimestamp,FieldPath} from 'firebase/firestore';
+import {doc,getDoc,setDoc,updateDoc,deleteDoc,serverTimestamp,FieldPath} from 'firebase/firestore';
 assert.equal(process.env.FIRESTORE_EMULATOR_HOST,'127.0.0.1:8085','Ejecutar exclusivamente contra el emulador local en 8085.');
 const assertFails=async promise=>{
   try{await promise;}catch(e){assert.equal(e.code,'permission-denied');assert.doesNotMatch(e.message,/maximum of 1000 expressions/i,'La regla agotó el presupuesto de evaluación');return;}
@@ -35,6 +35,38 @@ try{
     for(const e of [1,2,3])await setDoc(doc(db,'asignaciones_docentes',`asig${e}`),{estado:'ACTIVA',cursoId:curso,espacioId:`esp${e}`,espacioTipo:'TALLER',cicloLectivo:ciclo,docenteCorreo:correos[e-1]});
     await setDoc(ref(db),r);await setDoc(doc(db,'horarios','horario-rec'),h);
   });
+  // Inicialización realista: nuevo registro de 32 estudiantes sin notas, usando el ID canónico.
+  const idsNuevo=Array.from({length:32},(_,i)=>`nuevo${i}`);
+  const nuevo={...r,alumnos:Object.fromEntries(idsNuevo.map((id,i)=>[id,{grupoTaller:i<16?'G1':'G2'}])),alumnosObligatorios:idsNuevo,alumnosExceptuados:[],creadoPor:soporte,creadoEn:serverTimestamp(),...aud(soporte)};
+  delete nuevo.diciembre;delete nuevo.febrero;
+  for(const t of [1,2,3]){for(const a of [1,2,3])nuevo[`trim${t}Espacio${a}`]={};nuevo[`trim${t}Resultado`]={};}
+  await env.withSecurityRulesDisabled(async ctx=>{await deleteDoc(ref(ctx.firestore()));});
+  await ok('inicialización: Soporte puede crear sin notas con 32 alumnos',assertSucceeds(setDoc(ref(admin),nuevo)));
+  await env.withSecurityRulesDisabled(async ctx=>{await deleteDoc(ref(ctx.firestore()));});
+  await ok('inicialización: docente no puede crear un registro',assertFails(setDoc(ref(docente),nuevo)));
+  await ok('inicialización: docente tampoco crea con su propio correo',assertFails(setDoc(ref(docente),{...nuevo,creadoPor:correos[0],...aud(correos[0])})));
+  await ok('inicialización: rechaza certificación incompleta',assertFails(setDoc(ref(admin),{...nuevo,alumnosObligatorios:idsNuevo.slice(1)})));
+  await ok('inicialización: rechaza notas precargadas',assertFails(setDoc(ref(admin),{...nuevo,trim1Espacio1:{[idsNuevo[0]]:{valor:7}}})));
+  await ok('inicialización: rechaza ciclo no vigente',assertFails(setDoc(ref(admin),{...nuevo,cicloLectivo:ciclo+1,cicloLectivoDocId:String(ciclo+1)})));
+  await env.withSecurityRulesDisabled(async ctx=>{await setDoc(ref(ctx.firestore()),r);});
+  const ordinaria=(db,correo,t,area,id,valor)=>{
+    const en=serverTimestamp();
+    return updateDoc(ref(db),new FieldPath(`trim${t}Espacio${area}`,id),valor===null?null:{valor,por:correo,en},'ultimaOperacion',{tipo:'NOTA_ESPACIO',alumnoId:id,trimestre:t,espacioId:`esp${area}`,reemplazoId:'',por:correo,en},'actualizadoPor',correo,'actualizadoEn',en);
+  };
+  const cerrarT=(db,correo,t)=>updateDoc(ref(db),new FieldPath('cierresTrimestres',String(t)),{estado:'CERRADO',cerradoPor:correo,cerradoEn:serverTimestamp(),pendientesAlCerrar:0,reabiertoPor:'',reabiertoEn:null},'ultimaOperacion',{tipo:'CERRAR_TRIMESTRE',trimestre:t,reemplazoId:'',pendientes:0,por:correo,en:serverTimestamp()},'actualizadoPor',correo,'actualizadoEn',serverTimestamp());
+  await ok('1° trimestre abierto admite carga aunque venció el período',assertSucceeds(ordinaria(docente,correos[0],1,1,'a',8)));
+  await ok('2° trimestre abierto admite carga aunque venció el período',assertSucceeds(ordinaria(docente,correos[0],2,1,'a',9)));
+  await ok('no carga notas de un área ajena',assertFails(ordinaria(docente,correos[0],1,2,'a',8)));
+  await ok('no carga notas de exceptuados',assertFails(ordinaria(docente,correos[0],1,1,'x',8)));
+  await ok('guardado parcial con nota pendiente',assertSucceeds(ordinaria(docente,correos[0],1,1,'a',null)));
+  await ok('impide cerrar 1° trimestre con nota pendiente',assertFails(cerrarT(getdb(correos[1]),correos[1],1)));
+  await ok('completa la nota pendiente',assertSucceeds(ordinaria(docente,correos[0],1,1,'a',7)));
+  await ok('cualquiera de los titulares puede cerrar 1° trimestre fuera de plazo',assertSucceeds(cerrarT(getdb(correos[1]),correos[1],1)));
+  await ok('1° trimestre cerrado queda bloqueado para todos',assertFails(ordinaria(docente,correos[0],1,1,'a',9)));
+  await env.withSecurityRulesDisabled(async ctx=>{await setDoc(ref(ctx.firestore()),r);await updateDoc(ref(ctx.firestore()),new FieldPath('trim3Espacio1','b'),null);});
+  await ok('una nota faltante de 3° trimestre se puede completar sin convocatoria',assertSucceeds(ordinaria(docente,correos[0],3,1,'b',8)));
+  await ok('no altera una nota ya cargada de 3° trimestre fuera de convocatoria',assertFails(ordinaria(docente,correos[0],3,1,'b',9)));
+  await env.withSecurityRulesDisabled(async ctx=>{await setDoc(ref(ctx.firestore()),r);});
   await ok('docente no puede preparar base',assertFails(updateDoc(ref(docente),{recuperatoriosBase:{...baseRec,por:correos[0]},...aud(correos[0])})));
   await ok('Soporte prepara base sin tocar notas',assertSucceeds(updateDoc(ref(admin),{recuperatoriosBase:baseRec,alumnosObligatorios:['a','b'],alumnosExceptuados:['x'],...aud(soporte)})));
   await ok('no omite convocación obligatoria',assertFails(confirm(docente,correos[0],1,[],[],[])));
@@ -64,7 +96,7 @@ try{
       },'actualizadoPor',correo,'actualizadoEn',en);
   };
   await ok('titular confirma nota desaprobada sin cambiar su valor',assertSucceeds(recuperar(docente,correos[0],'a',4)));
-  await ok('no cambia una desaprobada por otra inferior a seis',assertFails(recuperar(docente,correos[0],'a',5)));
+  await ok('permite rectificar una nota de recuperatorio inferior a seis',assertSucceeds(recuperar(docente,correos[0],'a',5)));
   await ok('no borra la nota de recuperación',assertFails(recuperar(docente,correos[0],'a',null)));
   await ok('no modifica el primer trimestre',assertFails(recuperar(docente,correos[0],'a',8,{t:1})));
   await ok('no modifica el segundo trimestre',assertFails(recuperar(docente,correos[0],'a',8,{t:2})));
@@ -202,11 +234,13 @@ try{
   });});
   await ok('Final excluye exceptuados',assertFails(final(docente,correos[0],'x',7)));
   await ok('Final excluye actores ajenos',assertFails(final(otro,ajeno,'a',7)));
+  await env.withSecurityRulesDisabled(async ctx=>{await updateDoc(doc(ctx.firestore(),'configuracion_periodos',String(ciclo)),{trimestre3CargaFin:d(-1)});});
   await ok('Final admite nota digitada por el titular',assertSucceeds(final(docente,correos[0],'a',7)));
   await ok('Final no cierra con una nota pendiente',assertFails(cerrarFinal(docente,correos[0])));
   await ok('Final admite una nota inferior a seis',assertSucceeds(final(docente,correos[0],'b',5)));
   await ok('Final completo puede cerrarse',assertSucceeds(cerrarFinal(docente,correos[0])));
   await ok('Final cerrado no se cambia',assertFails(final(docente,correos[0],'a',8)));
+  await ok('Final cerrado bloquea las notas de Taller',assertFails(ordinaria(docente,correos[0],1,1,'a',9)));
   for (const [campo, valor] of [['diciembre',4],['febrero',8]]) {
     await ok(campo+' legado no admite actualización',assertFails(updateDoc(ref(admin),{[campo]:{}})));
     assert.equal((await getDoc(ref(docente))).data()[campo][campo==='diciembre'?'a':'b'].valor,valor);

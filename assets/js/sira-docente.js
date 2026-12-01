@@ -1,5 +1,5 @@
 import { obtenerCicloVigente as obtenerCicloVigenteRec } from "./ciclo-lectivo.js";
-import { fase as faseRec, hoyArgentina as hoyRec, filtrarNomina, cursantes, validarCantidadRec } from "./recuperatorios-core.mjs?v=rec-08";
+import { fase as faseRec, hoyArgentina as hoyRec, filtrarNomina, cursantes, validarCantidadRec, ordenarNominaRecVisible, ordenarRegistrosRecPersistencia } from "./recuperatorios-core.mjs?v=rec-09";
 import {
   initializeApp,
   getApp,
@@ -797,6 +797,7 @@ async function cargarEstudiantesParaClaseSira() {
     if(faseSiraRec==='FINALIZADO'||(!asistenciaSiraActual&&faseRec(p,hoyRec())==='FINALIZADO')) throw Error('El ciclo lectivo finalizó. No se pueden registrar nuevas clases.');
     if(asistenciaSiraActual && Array.isArray(asistenciaSiraActual.registros)){
       estudiantesSiraActuales=asistenciaSiraActual.registros.map(a=>({id:a.alumnoId,correo:a.alumnoCorreo,nombreCompleto:a.alumnoNombre,dni:a.alumnoDni,grupoTaller:a.grupoTaller}));
+      if(faseSiraRec==='RECUPERATORIOS'&&tipo==='TALLER'&&[1,2].includes(Number(clase.cursoAnio))) estudiantesSiraActuales=ordenarNominaRecVisible(estudiantesSiraActuales);
       renderizarListaEstudiantesSira(clase,estudiantesSiraActuales);mostrarMensajeSira('Asistencia existente: se conserva la nómina original.');return;
     }
     if(faseSiraRec==='RECUPERATORIOS'&&tipo==='TALLER'&&[1,2].includes(Number(clase.cursoAnio))){
@@ -805,7 +806,7 @@ async function cargarEstudiantesParaClaseSira() {
       if(!rs.exists())throw Error('Registro de calificaciones no inicializado.');
       const r=rs.data();const grupo=String(clase.grupoTaller||'').toUpperCase();
       const candidatos=cursantes(r).filter(a=>String(a.grupoTaller).toUpperCase()===grupo).map(a=>({...a,nombreCompleto:a.nombre||a.nombreCompleto||a.id}));
-      const nominaRec=filtrarNomina(r,clase,p,candidatos).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
+      const nominaRec=ordenarNominaRecVisible(filtrarNomina(r,clase,p,candidatos));
       validarCantidadRec(nominaRec);
       estudiantesSiraActuales=nominaRec;
       renderizarListaEstudiantesSira(clase,estudiantesSiraActuales);mostrarMensajeSira(estudiantesSiraActuales.length?'Nómina de recuperatorios cargada.':'No hay estudiantes convocados a recuperatorio.');return;
@@ -1050,6 +1051,9 @@ async function guardarAsistenciaSira() {
     };
   });
 
+  if(faseSiraRec==='RECUPERATORIOS'&&tipo==='TALLER'&&[1,2].includes(Number(claseSiraSeleccionada.cursoAnio))) {
+    registros.splice(0,registros.length,...ordenarRegistrosRecPersistencia(registros,asistenciaSiraActual?.registros));
+  }
   const idAsistencia =
     asistenciaSiraActual?.id || obtenerIdAsistenciaSira(claseSiraSeleccionada);
   const referencia = doc(db, "asistencias_clases", idAsistencia);
