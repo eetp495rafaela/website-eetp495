@@ -1,5 +1,32 @@
 # REC — Recuperatorios de Taller y cierre trimestral
 
+## REC-09 — validación funcional parcial
+
+- Commit funcional publicado: 9dbbb6f.
+- 127/127 pruebas automatizadas aprobadas:
+  25 del núcleo y 102 de Firestore.
+- Validación funcional: 25 comprobaciones marcadas
+  Sí, ninguna No y 6 pendientes, con observaciones
+  sobre la edición y el cierre del tercer trimestre.
+- Inicialización de registros aprobada.
+- Guardado general y cierre compartido aprobados.
+- Convocatorias de las tres áreas confirmadas.
+- Si.R.A. y orden alfabético aprobados.
+- Se conserva el calendario institucional original.
+- Fin del tercer trimestre y recuperatorios:
+  11/12/2026 inclusive.
+- Continuidad de la validación desde el 12/12/2026:
+  nota de ausentes, confirmación del 3°TRIM,
+  propuesta automática de CALIF. FINAL,
+  corrección manual, confirmación general
+  y bloqueo definitivo.
+- Se mantiene la protección de notas del tercer
+  trimestre durante recuperatorios.
+- No se implementan cambios funcionales adicionales.
+- Ciclo 2027 preparado, no activado e intacto.
+- REC-09 parcialmente cerrado y en producción.
+- AUD-01 continúa abierta.
+
 ## REC-09 — procedimiento vigente
 
 - Soporte inicializa el registro del ciclo vigente con los tres trimestres abiertos, sin notas. Las fechas de asistencia no vencen la carga ordinaria de un trimestre abierto.
