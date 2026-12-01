@@ -1044,7 +1044,7 @@ async function guardarAsistenciaSira() {
       alumnoCorreo: estudiante.correo || "",
       alumnoNombre: estudiante.nombreCompleto || "",
       alumnoId: estudiante.id || "",
-      alumnoDni: estudiante.dni || "",
+      ...(asistenciaSiraActual ? { alumnoDni: estudiante.dni || "" } : {}),
       grupoTaller: estudiante.grupoTaller || "",
       estado,
       observacion,

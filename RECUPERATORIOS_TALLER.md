@@ -1,5 +1,18 @@
 # REC — Recuperatorios de Taller y cierre trimestral
 
+## REC-08 — candidato en validación
+
+1. Soporte prepara la base por curso del ciclo vigente. El cálculo usa las notas por área de los tres trimestres e incluye las desaprobadas y las notas pendientes del tercer trimestre. Un resultado TRIM desaprobado sin un área desaprobada identificable exige resolución institucional antes de preparar la base.
+2. Docentes confirman su área para ambos grupos. Si.R.A. toma la convocatoria confirmada por curso, área y grupo. Una aprobación durante el período conserva al estudiante en esa nómina. Las asistencias nuevas omiten DNI y las ediciones conservan los datos históricos.
+3. Durante el recuperatorio y su plazo administrativo, la edición de área se limita a notas del 3° trimestre incluidas en la convocatoria obligatoria. El titular o reemplazante vigente puede confirmar la nota previa o registrar una aprobatoria. El 1° y el 2° trimestre permanecen bloqueados durante el recuperatorio.
+4. Después del período se consolida el TRIM y se cierra el trimestre con el procedimiento habitual. Con los tres trimestres cerrados y dentro del plazo, un titular puede cargar las notas finales y cerrar Final una vez completada la nómina. La nota final se carga explícitamente.
+5. Diciembre y Febrero quedan fuera de las tablas y los PDF. Las escrituras de ambos campos dejan de estar habilitadas y se conservan sus valores históricos.
+
+Una base anterior sin confirmaciones puede adaptarse al nuevo criterio sin cambiar fechas ni grupos y conservando sus obligaciones. Las convocatorias ya confirmadas mantienen su nómina. El alcance vigente de Si.R.A. es de 15 convocados por grupo y área. Una nómina superior se rechaza completa para revisión. La publicación de REC-08 requiere resolver esos casos y validar el tratamiento de convocatorias ya activas.
+
+## Referencia histórica hasta REC-07
+
+
 Base de integración: `4004a7a8e3bf6218ac218617b916e2857e52193b` (`main`). Fecha: 30/11/2026.
 
 **Estado: implementación local consolidada; validaciones automatizadas y ajustes visuales de Soporte aprobados el 30/11/2026. Publicación y verificación operativa real pendientes.** No activar 2027 ni alterar la preparación aprobada.

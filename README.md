@@ -4,6 +4,8 @@ Sitio institucional de la E.E.T.P. N° 495 “Malvinas Argentinas”, Rafaela, S
 
 ## Estado actual
 
+- **REC-08:** candidato local para convocatorias, edición acotada y cierre de Taller. El estado de validación y las instrucciones están en [Recuperatorios de Taller](RECUPERATORIOS_TALLER.md).
+
 - **Versión vigente en el repositorio:** Website 2027, rama `main`, raíz.
 - **Dominio:** `https://eetp495rafaela.edu.ar/`.
 - **Integraciones 1 a 39:** finalizadas.

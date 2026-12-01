@@ -1,5 +1,5 @@
 import { gestionarRecuperatorios } from "./recuperatorios-ui.mjs";
-import { trimestreEditable as trimestreEditableRec, cierrePermitido, trimestreCierre, fase as faseRec, hoyArgentina as hoyRec, cursantes } from "./recuperatorios-core.mjs";
+import { trimestreEditable as trimestreEditableRec, cierrePermitido, trimestreCierre, fase as faseRec, hoyArgentina as hoyRec, cursantes, nota, notaRecuperable, notaRecuperacionValida, finalEditable } from "./recuperatorios-core.mjs";
 import { obtenerCicloVigente } from "./ciclo-lectivo.js";
 
 import {
@@ -889,8 +889,6 @@ async function generarPdfAnualCalificacionesTaller() {
         "2° TRIM",
         "3° TRIM",
         "Final",
-        "Diciembre",
-        "Febrero",
       ]],
       body: alumnos.map((alumno, indice) => [
         indice + 1,
@@ -901,8 +899,6 @@ async function generarPdfAnualCalificacionesTaller() {
         valorPdfCalificacionesTaller(registro, "trim2Resultado", alumno.id),
         valorPdfCalificacionesTaller(registro, "trim3Resultado", alumno.id),
         valorPdfCalificacionesTaller(registro, "calificacionFinal", alumno.id),
-        valorPdfCalificacionesTaller(registro, "diciembre", alumno.id),
-        valorPdfCalificacionesTaller(registro, "febrero", alumno.id),
       ]),
       theme: "grid",
       styles: {
@@ -928,8 +924,6 @@ async function generarPdfAnualCalificacionesTaller() {
         5: { cellWidth: 23, halign: "center" },
         6: { cellWidth: 23, halign: "center" },
         7: { cellWidth: 22, halign: "center", fontStyle: "bold" },
-        8: { cellWidth: 22, halign: "center" },
-        9: { cellWidth: 22, halign: "center" },
       },
     });
 
@@ -1027,6 +1021,67 @@ function actualizarBotonCerrarTrimestre() {
   boton.title = puedeCerrar
     ? `Cerrar ${nombreTrimestre(trimestre)}`
     : "No hay un trimestre habilitado para cerrar.";
+}
+
+async function gestionarFinalTaller() {
+  const registro = registroCalificacionesTallerDocente;
+  const periodos = configuracionPeriodosCalificacionesTallerDocente;
+  if (accesoEditableCalificacionesTallerDocente?.origen !== "TITULAR" ||
+      !finalEditable(registro, periodos, fechaArgentinaISO())) return;
+  const alumnos = cursantes(registro);
+  const opciones = Object.fromEntries(alumnos.map((alumno, indice) =>
+    [indice, alumno.nombre || alumno.nombreCompleto || "Estudiante"]));
+  const referencia = doc(db, "calificaciones_taller", registro.id);
+  const correo = normalizarCorreo(usuarioCalificacionesTallerDocente.email);
+  try {
+    const accion = await Swal.fire({
+      title: "Calificación final", showCancelButton: true, showDenyButton: true,
+      confirmButtonText: "Cargar nota", denyButtonText: "Cerrar Final", cancelButtonText: "Cancelar",
+    });
+    if (accion.isDenied) {
+      const confirmar = await Swal.fire({
+        title: "¿Cerrar la calificación Final?", text: "Deben estar cargadas todas las notas finales.",
+        icon: "warning", showCancelButton: true, confirmButtonText: "Cerrar Final",
+      });
+      if (!confirmar.isConfirmed) return;
+      await runTransaction(db, async tx => {
+        const actual = (await tx.get(referencia)).data();
+        if (!finalEditable(actual, periodos, fechaArgentinaISO()) ||
+            cursantes(actual).some(({id}) => !obtenerValorMapa(actual.calificacionFinal, id))) {
+          throw Error("Completá las calificaciones finales antes de cerrar.");
+        }
+        const en = serverTimestamp();
+        tx.update(referencia, {
+          cierreFinal: {estado: "CERRADO", por: correo, en},
+          ultimaOperacion: {tipo: "CERRAR_FINAL", por: correo, en},
+          actualizadoEn: en, actualizadoPor: correo,
+        });
+      });
+    } else if (accion.isConfirmed) {
+      const seleccion = await Swal.fire({title: "Estudiante", input: "select",
+        inputOptions: opciones, inputPlaceholder: "Elegí un estudiante", showCancelButton: true,
+        inputValidator: value => value === "" ? "Elegí un estudiante." : undefined,
+      });
+      if (!seleccion.isConfirmed) return;
+      const alumno = alumnos[Number(seleccion.value)];
+      if (!alumno) return;
+      const resultado = await Swal.fire({title: "Nota final", input: "number", showCancelButton: true,
+        inputAttributes: {min: "1", max: "10", step: "1"},
+        inputValue: obtenerValorMapa(registro.calificacionFinal, alumno.id) ?? "",
+        inputValidator: value => !Number.isInteger(Number(value)) || Number(value)<1 || Number(value)>10
+          ? "Ingresá una nota entera de 1 a 10." : undefined,
+      });
+      if (!resultado.isConfirmed) return;
+      const en = serverTimestamp();
+      await updateDoc(referencia, new FieldPath("calificacionFinal", alumno.id),
+        {valor: Number(resultado.value), por: correo, en}, "ultimaOperacion",
+        {tipo: "FINAL", alumnoId: alumno.id, trimestre: 0, espacioId: "", reemplazoId: "", por: correo, en},
+        "actualizadoEn", en, "actualizadoPor", correo);
+    } else return;
+    await cargarRegistroSeleccionado();
+  } catch (error) {
+    await Swal.fire({icon: "error", title: "No se pudo guardar la calificación final", text: error.message});
+  }
 }
 
 async function solicitarCierreTrimestre() {
@@ -1455,9 +1510,10 @@ async function prepararEdicionRegistro(registro) {
       configuracionPeriodosCalificacionesTallerDocente =
         documentoPeriodos.data();
 
-      const trimestreVigente = determinarTrimestreEditable(
-        configuracionPeriodosCalificacionesTallerDocente,
-      );
+      const periodos = configuracionPeriodosCalificacionesTallerDocente;
+      const trimestreVigente = registro.recuperatoriosBase?.version === 8 &&
+        faseRec(periodos, fechaArgentinaISO()) === "RECUPERATORIOS"
+        ? 3 : determinarTrimestreEditable(periodos);
 
       trimestreEditableCalificacionesTallerDocente =
         trimestreCerradoCalificacionesTaller(registro, trimestreVigente)
@@ -1564,10 +1620,11 @@ function valorPendienteAlumno(alumnoId, valorOriginal) {
   return cambiosPendientesCalificacionesTallerDocente.get(alumnoId);
 }
 
-function opcionesNota(valorSeleccionado) {
+function opcionesNota(valorSeleccionado, admitida = () => true) {
   const valor = String(valorSeleccionado ?? "");
 
   return ["", ...Array.from({ length: 10 }, (_, indice) => String(indice + 1))]
+    .filter(admitida)
     .map(
       (opcion) => `
         <option value="${opcion}" ${opcion === valor ? "selected" : ""}>
@@ -1578,6 +1635,22 @@ function opcionesNota(valorSeleccionado) {
     .join("");
 }
 
+function modoRecuperacion(registro, trimestre) {
+  return trimestre === 3 && registro?.recuperatoriosBase?.version === 8;
+}
+
+function permiteEditarNota(registro, trimestre, espacio, id) {
+  if (trimestre !== trimestreEditableCalificacionesTallerDocente ||
+      espacio !== espacioEditableNumeroCalificacionesTallerDocente ||
+      !accesoEditableCalificacionesTallerDocente) return false;
+  if (modoRecuperacion(registro, trimestre)) {
+    return notaRecuperable(registro, espacio, id,
+      configuracionPeriodosCalificacionesTallerDocente, fechaArgentinaISO());
+  }
+  return !(trimestre === 3 && registro.recuperatoriosBase?.fin &&
+    fechaArgentinaISO() <= registro.recuperatoriosBase.fin);
+}
+
 function celdaNota(registro, trimestre, espacioNumero, alumnoId) {
   const campo = campoNotaTrimestre(trimestre, espacioNumero);
   const valorOriginal = obtenerValorMapa(registro[campo], alumnoId);
@@ -1586,11 +1659,9 @@ function celdaNota(registro, trimestre, espacioNumero, alumnoId) {
     return '<td><span class="nota-sin-cargar">—</span></td>';
   }
 
-  const editable =
-    trimestre === trimestreEditableCalificacionesTallerDocente &&
-    !(trimestre===3 && registro.recuperatoriosBase?.fin && fechaArgentinaISO()<=registro.recuperatoriosBase.fin) &&
-    espacioNumero === espacioEditableNumeroCalificacionesTallerDocente &&
-    accesoEditableCalificacionesTallerDocente;
+  const editable = permiteEditarNota(registro, trimestre, espacioNumero, alumnoId);
+  const recuperacion = modoRecuperacion(registro, trimestre);
+  const anterior = nota(registro, trimestre, espacioNumero, alumnoId);
 
   if (!editable) {
     return `<td>${formatearNota(valorOriginal)}</td>`;
@@ -1605,8 +1676,10 @@ function celdaNota(registro, trimestre, espacioNumero, alumnoId) {
         data-alumno-id="${escaparHtml(alumnoId)}"
         aria-label="Calificación de Taller"
       >
-        ${opcionesNota(valorVisible)}
+        ${opcionesNota(valorVisible, op => !recuperacion ||
+          (op === "" ? anterior === null : notaRecuperacionValida(Number(op), anterior)))}
       </select>
+      ${recuperacion && anterior !== null ? `<button type="button" data-confirmar-nota-rec="${escaparHtml(alumnoId)}">Confirmar nota</button>` : ""}
     </td>
   `;
 }
@@ -1696,7 +1769,8 @@ function registrarCambioTrim(evento) {
   if (
     !alumnoId ||
     !registroCalificacionesTallerDocente ||
-    trimestre !== trimestreEditableCalificacionesTallerDocente
+    trimestre !== trimestreEditableCalificacionesTallerDocente ||
+    faseRec(configuracionPeriodosCalificacionesTallerDocente, fechaArgentinaISO()) === "RECUPERATORIOS"
   ) {
     return;
   }
@@ -1760,6 +1834,21 @@ function conectarSelectTrim(select) {
 }
 
 function conectarControlesEdicion() {
+  document.querySelectorAll("[data-confirmar-nota-rec]").forEach(button => {
+    button.addEventListener("click", () => {
+      const id = button.dataset.confirmarNotaRec;
+      const registro = registroCalificacionesTallerDocente;
+      const area = espacioEditableNumeroCalificacionesTallerDocente;
+      if (!permiteEditarNota(registro, 3, area, id)) return;
+      const valor = nota(registro, 3, area, id);
+      if (valor === null) return;
+      cambiosPendientesCalificacionesTallerDocente.set(id, valor);
+      button.disabled = true;
+      actualizarBotonGuardar();
+    });
+  });
+  document.getElementById("btnFinalTaller")?.addEventListener("click", gestionarFinalTaller);
+
   document
     .querySelectorAll(
       ".select-nota-taller-docente:not(.select-trim-taller-docente)",
@@ -1920,7 +2009,8 @@ function contenidoCeldaTrim(registro, trimestre, alumnoId) {
 
   const editable =
     trimestre === trimestreEditableCalificacionesTallerDocente &&
-    accesoEditableCalificacionesTallerDocente;
+    accesoEditableCalificacionesTallerDocente &&
+    faseRec(configuracionPeriodosCalificacionesTallerDocente, fechaArgentinaISO()) !== "RECUPERATORIOS";
 
   if (!editable) {
     return formatearNota(valorGuardado);
@@ -2118,6 +2208,12 @@ async function guardarCambiosPendientes() {
         throw new Error("Se encontró una calificación fuera del rango 1 a 10.");
       }
 
+      if (!permiteEditarNota(registroCalificacionesTallerDocente, trimestre, espacioNumero, alumnoId) ||
+          (modoRecuperacion(registroCalificacionesTallerDocente, trimestre) &&
+            !notaRecuperacionValida(valor, nota(registroCalificacionesTallerDocente, trimestre, espacioNumero, alumnoId)))) {
+        throw Error("La calificación ya no está habilitada para esta convocatoria.");
+      }
+
       const marcaTiempo = serverTimestamp();
       const reemplazoId =
         accesoEditableCalificacionesTallerDocente.origen === "REEMPLAZO"
@@ -2139,7 +2235,7 @@ async function guardarCambiosPendientes() {
         entradaNota,
         "ultimaOperacion",
         {
-          tipo: "NOTA_ESPACIO",
+          tipo: modoRecuperacion(registroCalificacionesTallerDocente, trimestre) ? "NOTA_RECUPERATORIO" : "NOTA_ESPACIO",
           alumnoId,
           trimestre,
           espacioId,
@@ -2187,9 +2283,8 @@ async function guardarCambiosPendientes() {
      * disparado por la tercera nota. Al cerrar, el sistema vuelve a consolidar
      * el valor definitivo visible para cada alumno.
      */
-    const trimPendientes = Array.from(
-      cambiosPendientesTrimCalificacionesTallerDocente.entries(),
-    );
+    const trimPendientes = faseRec(configuracionPeriodosCalificacionesTallerDocente, fechaArgentinaISO()) === "RECUPERATORIOS"
+      ? [] : Array.from(cambiosPendientesTrimCalificacionesTallerDocente.entries());
 
     for (const [alumnoId, valorPendiente] of trimPendientes) {
       const trimestre = trimestreEditableCalificacionesTallerDocente;
@@ -2370,12 +2465,6 @@ function renderizarTabla(registro) {
           <td class="nota-anual">${formatearNota(
             obtenerValorMapa(registro.calificacionFinal, id),
           )}</td>
-          <td class="nota-anual">${formatearNota(
-            obtenerValorMapa(registro.diciembre, id),
-          )}</td>
-          <td class="nota-anual">${formatearNota(
-            obtenerValorMapa(registro.febrero, id),
-          )}</td>
         </tr>
       `;
     })
@@ -2402,8 +2491,6 @@ function renderizarTabla(registro) {
             <th colspan="4">2DO TRIMESTRE</th>
             <th colspan="4">3ER TRIMESTRE</th>
             <th rowspan="2">Calif. Final</th>
-            <th rowspan="2">Diciembre</th>
-            <th rowspan="2">Febrero</th>
           </tr>
           <tr>
             <th class="${claseEncabezadoTaller(1, 1)}" title="${e1Titulo}">${e1}</th>
@@ -2430,6 +2517,11 @@ function renderizarTabla(registro) {
     </div>
 
     ${controlesPdfCalificacionesTaller(registro)}
+    ${registro.cierreFinal?.estado === "CERRADO" ? '<p class="mensaje-formulario">Calificación final cerrada.</p>' : ""}
+    ${accesoEditableCalificacionesTallerDocente?.origen === "TITULAR" &&
+      finalEditable(registro, configuracionPeriodosCalificacionesTallerDocente, fechaArgentinaISO())
+      ? '<button type="button" id="btnFinalTaller" class="btn-guardar-calificaciones-taller-docente">Gestionar calificación final</button>' : ""}
+
     ${!puedeEditar && puedeCerrarTrimestre ? `<div class="acciones-calificaciones-taller-docente"><button id="btnCerrarTrimestreCalificacionesTallerDocente" class="btn-cerrar-trimestre-calificaciones-taller-docente" type="button">Cerrar trimestre</button></div>` : ''}
     ${accesoEditableCalificacionesTallerDocente && espacioEditableNumeroCalificacionesTallerDocente>0 && configuracionPeriodosCalificacionesTallerDocente?.recuperatoriosInicio ? `<div class="acciones-calificaciones-taller-docente"><button type="button" id="btnGestionarRecuperatorios" class="btn-guardar-calificaciones-taller-docente">Gestionar recuperatorios</button></div>` : ''}
 

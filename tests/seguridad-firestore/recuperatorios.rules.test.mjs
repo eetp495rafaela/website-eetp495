@@ -19,7 +19,7 @@ const alumno={a:{grupoTaller:'G1',nombre:'Uno'},b:{grupoTaller:'G2',nombre:'Dos'
 const r={cicloLectivo:ciclo,cicloLectivoDocId:String(ciclo),cursoId:curso,cursoNombre:'2° D',cursoAnio:2,cursoDivision:'D',alumnos:alumno,alumnosObligatorios:['a','b'],alumnosExceptuados:['x'],cierresTrimestres:{},ultimaOperacion:{},calificacionFinal:{},diciembre:{},febrero:{}};
 for(const e of [1,2,3]){r[`espacio${e}Id`]=`esp${e}`;r[`espacio${e}Nombre`]=`Área ${e}`;r[`espacio${e}AsignacionId`]=`asig${e}`;r[`espacio${e}DocenteCorreo`]=correos[e-1];r[`reemplazosEspacio${e}`]={};}
 for(const t of [1,2,3]){for(const e of [1,2,3])r[`trim${t}Espacio${e}`]={a:{valor:t===3&&e===1?4:7},b:{valor:8}};r[`trim${t}Resultado`]={a:{valor:t===3?4:7,modo:'AUTO'},b:{valor:8,modo:'AUTO'}};}
-const baseRec={inicio:p.recuperatoriosInicio,fin:p.recuperatoriosFin,por:soporte,en:serverTimestamp(),grupo1:['a'],grupo2:['b'],obligatorios1:['a'],obligatorios2:[],obligatorios3:[]};
+const baseRec={version:8,inicio:p.recuperatoriosInicio,fin:p.recuperatoriosFin,por:soporte,en:serverTimestamp(),grupo1:['a'],grupo2:['b'],obligatorios1:['a'],obligatorios2:[],obligatorios3:[]};
 const aud=correo=>({actualizadoPor:correo,actualizadoEn:serverTimestamp()});
 const conv=(correo,ids,g1,g2)=>({inicio:p.recuperatoriosInicio,fin:p.recuperatoriosFin,alumnos:ids,grupo1:g1,grupo2:g2,por:correo,en:serverTimestamp(),reemplazoId:''});
 const confirm=(db,correo,area,ids,g1,g2)=>updateDoc(ref(db),{[`recuperatorios.${area}`]:conv(correo,ids,g1,g2),...aud(correo)});
@@ -52,7 +52,23 @@ try{
   await ok('segunda área registra al mismo alumno una sola vez',assertSucceeds(setDoc(doc(docente3,'asistencias_clases','rec-esp3'),asistencia3(['a']))));
   await ok('segunda área rechaza duplicar al mismo alumno en una clase',assertFails(setDoc(doc(docente3,'asistencias_clases','rec-esp3-duplicado'),asistencia3(['a','a']))));
 
-  await ok('docente titular no carga notas durante recuperación',assertFails(updateDoc(ref(docente),new FieldPath('trim3Espacio1','a'),{valor:7,por:correos[0],en:serverTimestamp()},'ultimaOperacion',{tipo:'NOTA_ESPACIO',alumnoId:'a',trimestre:3,espacioId:'esp1',reemplazoId:'',por:correos[0],en:serverTimestamp()},'actualizadoPor',correos[0],'actualizadoEn',serverTimestamp())));
+  const recuperar=(db,correo,id,valor,{t=3,area=1,rep=''}={})=>{
+    const en=serverTimestamp();
+    return updateDoc(ref(db),new FieldPath(`trim${t}Espacio${area}`,id),
+      valor===null?null:{valor,por:correo,en},'ultimaOperacion',{
+        tipo:'NOTA_RECUPERATORIO',alumnoId:id,trimestre:t,espacioId:`esp${area}`,reemplazoId:rep,por:correo,en
+      },'actualizadoPor',correo,'actualizadoEn',en);
+  };
+  await ok('titular confirma nota desaprobada sin cambiar su valor',assertSucceeds(recuperar(docente,correos[0],'a',4)));
+  await ok('no cambia una desaprobada por otra inferior a seis',assertFails(recuperar(docente,correos[0],'a',5)));
+  await ok('no borra la nota de recuperación',assertFails(recuperar(docente,correos[0],'a',null)));
+  await ok('no modifica el primer trimestre',assertFails(recuperar(docente,correos[0],'a',8,{t:1})));
+  await ok('no modifica el segundo trimestre',assertFails(recuperar(docente,correos[0],'a',8,{t:2})));
+  await ok('no edita un alumno que no figura en la convocatoria',assertFails(recuperar(docente,correos[0],'b',8)));
+  await ok('no edita un alumno convocado de modo adicional en área aprobada',assertFails(recuperar(docente3,correos[2],'a',8,{area:3})));
+  await ok('no edita el área ajena ni suplanta su titular',assertFails(recuperar(otro,ajeno,'a',8)));
+  await ok('titular aprueba una nota convocada durante recuperación',assertSucceeds(recuperar(docente,correos[0],'a',7)));
+
   await ok('no cierra mientras hay recuperandos',assertFails(cierre(docente)));
   await ok('rechaza asistencia de estudiante no convocado',assertFails(setDoc(doc(docente,'asistencias_clases','rec-mala'),asistencia(['b']))));
   await ok('rechaza asistencia vacía',assertFails(setDoc(doc(docente,'asistencias_clases','rec-vacia'),asistencia([]))));
@@ -71,6 +87,16 @@ try{
   const reemplazo={...asistencia(['a']),docenteCorreo:ajeno,docenteTitularCorreo:correos[0],reemplazoId:'rec-reemplazo'};
   await ok('reemplazante vigente registra su clase convocada',assertSucceeds(setDoc(doc(otro,'asistencias_clases','rec-reemplazo-valido'),reemplazo)));
   await ok('reemplazante no puede agregar estudiantes ajenos',assertFails(setDoc(doc(otro,'asistencias_clases','rec-reemplazo-malo'),{...reemplazo,registros:asistencia(['b']).registros})));
+  await env.withSecurityRulesDisabled(async ctx=>{
+    const db=ctx.firestore();
+    await updateDoc(doc(db,'reemplazos_docentes','rec-reemplazo'),{asignacionTitularId:'asig1'});
+    await updateDoc(ref(db),{reemplazosEspacio1:{[ajeno]:'rec-reemplazo'}});
+  });
+  await ok('reemplazante vigente edita solo una nota convocada de su área',assertSucceeds(recuperar(otro,ajeno,'a',8,{rep:'rec-reemplazo'})));
+  await ok('reemplazante no puede modificar un convocado ajeno al área',assertFails(recuperar(otro,ajeno,'a',8,{area:3,rep:'rec-reemplazo'})));
+  await env.withSecurityRulesDisabled(async ctx=>{await updateDoc(doc(ctx.firestore(),'reemplazos_docentes','rec-reemplazo'),{fechaHasta:d(-1)});});
+  await ok('reemplazo vencido no edita recuperatorios',assertFails(recuperar(otro,ajeno,'a',9,{rep:'rec-reemplazo'})));
+  await env.withSecurityRulesDisabled(async ctx=>{await updateDoc(doc(ctx.firestore(),'reemplazos_docentes','rec-reemplazo'),{fechaHasta:d(2)});});
   await env.withSecurityRulesDisabled(async ctx=>{await updateDoc(doc(ctx.firestore(),'usuarios',correos[0]),{estado:'INACTIVO'});});
   await ok('docente inactivo no registra asistencia',assertFails(setDoc(doc(docente,'asistencias_clases','rec-inactivo'),asistencia(['a']))));
   await env.withSecurityRulesDisabled(async ctx=>{await updateDoc(doc(ctx.firestore(),'usuarios',correos[0]),{estado:'ACTIVO'});});
@@ -118,7 +144,8 @@ try{
   await env.withSecurityRulesDisabled(async ctx=>{await setDoc(ref(ctx.firestore()),respaldo);});
   await env.withSecurityRulesDisabled(async ctx=>{await updateDoc(ref(ctx.firestore()),new FieldPath('recuperatorios','1'),conv(correos[0],['a'],['a'],[]));});
   await ok('no admite asistencia posterior al fin',assertFails(setDoc(doc(docente,'asistencias_clases','rec-futura'),asistencia(['a'],d(6)))));
-  await env.withSecurityRulesDisabled(async ctx=>{const db=ctx.firestore();await updateDoc(doc(db,'configuracion_periodos',String(ciclo)),{trimestre3Fin:d(-1),recuperatoriosInicio:d(-10),recuperatoriosFin:d(-1),trimestre3CargaFin:d(5)});await updateDoc(ref(db),new FieldPath('trim3Espacio2','a'),null);});
+  await env.withSecurityRulesDisabled(async ctx=>{const db=ctx.firestore();await updateDoc(doc(db,'configuracion_periodos',String(ciclo)),{trimestre3Fin:d(-1),recuperatoriosInicio:d(-10),recuperatoriosFin:d(-1),trimestre3CargaFin:d(5)});await updateDoc(ref(db),new FieldPath('trim3Espacio2','a'),null);
+    await updateDoc(ref(db),{recuperatorios:Object.fromEntries([1,2,3].map(area=>[area,{...conv(correos[0],area===1?['a']:[],area===1?['a']:[],[]),inicio:d(-10),fin:d(-1)}]))});});
   await ok('no cierra después del fin con nota faltante',assertFails(cierre(docente)));
   await env.withSecurityRulesDisabled(async ctx=>{await updateDoc(ref(ctx.firestore()),new FieldPath('trim3Espacio2','a'),{valor:7});});
 
@@ -138,5 +165,32 @@ try{
   await env.withSecurityRulesDisabled(async ctx=>{await setDoc(ref(ctx.firestore()),registroCierre);});
   await ok('cierra después del fin con todas las notas incluso desaprobadas',assertSucceeds(cierre(docente)));
   await ok('no registra una clase nueva tras el fin aunque se seleccione fecha anterior',assertFails(setDoc(doc(docente,'asistencias_clases','rec-retro'),asistencia(['a'],d(-2)))));
+  const final=(db,correo,alumnoId,valor)=>{
+    const en=serverTimestamp();
+    return updateDoc(ref(db),new FieldPath('calificacionFinal',alumnoId),{valor,por:correo,en},
+      'ultimaOperacion',{tipo:'FINAL',alumnoId,trimestre:0,espacioId:'',reemplazoId:'',por:correo,en},
+      'actualizadoPor',correo,'actualizadoEn',en);
+  };
+  const cerrarFinal=(db,correo)=>{
+    const en=serverTimestamp();
+    return updateDoc(ref(db),{cierreFinal:{estado:'CERRADO',por:correo,en},
+      ultimaOperacion:{tipo:'CERRAR_FINAL',por:correo,en},actualizadoPor:correo,actualizadoEn:en});
+  };
+  await ok('Final exige los tres cierres trimestrales',assertFails(final(docente,correos[0],'a',7)));
+  await env.withSecurityRulesDisabled(async ctx=>{await updateDoc(ref(ctx.firestore()),{
+    'cierresTrimestres.1':{estado:'CERRADO'},'cierresTrimestres.2':{estado:'CERRADO'},
+    diciembre:{a:{valor:4}},febrero:{b:{valor:8}},
+  });});
+  await ok('Final excluye exceptuados',assertFails(final(docente,correos[0],'x',7)));
+  await ok('Final excluye actores ajenos',assertFails(final(otro,ajeno,'a',7)));
+  await ok('Final admite nota digitada por el titular',assertSucceeds(final(docente,correos[0],'a',7)));
+  await ok('Final no cierra con una nota pendiente',assertFails(cerrarFinal(docente,correos[0])));
+  await ok('Final admite una nota inferior a seis',assertSucceeds(final(docente,correos[0],'b',5)));
+  await ok('Final completo puede cerrarse',assertSucceeds(cerrarFinal(docente,correos[0])));
+  await ok('Final cerrado no se cambia',assertFails(final(docente,correos[0],'a',8)));
+  for (const [campo, valor] of [['diciembre',4],['febrero',8]]) {
+    await ok(campo+' legado no admite actualización',assertFails(updateDoc(ref(admin),{[campo]:{}})));
+    assert.equal((await getDoc(ref(docente))).data()[campo][campo==='diciembre'?'a':'b'].valor,valor);
+  }
   console.log(`${n} comprobaciones de seguridad REC superadas.`);
 }finally{await env.cleanup();}

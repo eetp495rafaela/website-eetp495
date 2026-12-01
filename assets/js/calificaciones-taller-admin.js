@@ -541,8 +541,6 @@ function crearDatosRegistro({
     trim3Resultado: {},
 
     calificacionFinal: {},
-    diciembre: {},
-    febrero: {},
 
     ultimaOperacion: {},
 
