@@ -1,14 +1,14 @@
 # REC — Recuperatorios de Taller y cierre trimestral
 
-## REC-08 — candidato en validación
+## REC-08 — operación
 
-1. Soporte prepara la base por curso del ciclo vigente. El cálculo usa las notas por área de los tres trimestres e incluye las desaprobadas y las notas pendientes del tercer trimestre. Un resultado TRIM desaprobado sin un área desaprobada identificable exige resolución institucional antes de preparar la base.
-2. Docentes confirman su área para ambos grupos. Si.R.A. toma la convocatoria confirmada por curso, área y grupo. Una aprobación durante el período conserva al estudiante en esa nómina. Las asistencias nuevas omiten DNI y las ediciones conservan los datos históricos.
+1. Soporte prepara la base por curso del ciclo vigente. El cálculo usa las notas por área de los tres trimestres e incluye las desaprobadas y las notas pendientes del tercer trimestre. Cuando un TRIM desaprobado carece de un área desaprobada identificable, el docente del área o Soporte puede asignarla al confirmar o ampliar la convocatoria.
+2. Docentes confirman o amplían su área para ambos grupos. Si.R.A. usa la convocatoria vigente para nuevas asistencias por curso, área y grupo. Una ampliación conserva la nómina de cada asistencia ya registrada. Una aprobación durante el período conserva al estudiante en esa nómina. Las asistencias nuevas omiten DNI y las ediciones conservan los datos históricos.
 3. Durante el recuperatorio y su plazo administrativo, la edición de área se limita a notas del 3° trimestre incluidas en la convocatoria obligatoria. El titular o reemplazante vigente puede confirmar la nota previa o registrar una aprobatoria. El 1° y el 2° trimestre permanecen bloqueados durante el recuperatorio.
 4. Después del período se consolida el TRIM y se cierra el trimestre con el procedimiento habitual. Con los tres trimestres cerrados y dentro del plazo, un titular puede cargar las notas finales y cerrar Final una vez completada la nómina. La nota final se carga explícitamente.
 5. Diciembre y Febrero quedan fuera de las tablas y los PDF. Las escrituras de ambos campos dejan de estar habilitadas y se conservan sus valores históricos.
 
-Una base anterior sin confirmaciones puede adaptarse al nuevo criterio sin cambiar fechas ni grupos y conservando sus obligaciones. Las convocatorias ya confirmadas mantienen su nómina. El alcance vigente de Si.R.A. es de 15 convocados por grupo y área. Una nómina superior se rechaza completa para revisión. La publicación de REC-08 requiere resolver esos casos y validar el tratamiento de convocatorias ya activas.
+Una base anterior puede adaptarse al nuevo criterio sin cambiar fechas, grupos ni obligaciones previas. Las convocatorias ya confirmadas pueden ampliarse durante el plazo, manteniendo a los estudiantes incluidos. Soporte puede validar la matrícula para cierre si coincide con los grupos de la base. El alcance aprobado es de 15 convocados por grupo y área. Una nómina superior se rechaza completa para revisión.
 
 ## Referencia histórica hasta REC-07
 

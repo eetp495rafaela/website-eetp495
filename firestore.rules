@@ -1624,7 +1624,13 @@ function auditoriaRec(nuevo) {
 
 function certificacionRecValida(nuevo, anterior) {
   return esSoporte() && esCicloRecVigente(anterior) && nuevo.diff(anterior).affectedKeys().hasOnly(["alumnosObligatorios","alumnosExceptuados","actualizadoEn","actualizadoPor"])
-    && !baseRecActiva(anterior) && matriculaRecValida(nuevo) && auditoriaRec(nuevo);
+    && matriculaRecValida(nuevo) && auditoriaRec(nuevo)
+    && matriculaCompatibleConConvocatoria(nuevo,anterior);
+}
+
+function matriculaCompatibleConConvocatoria(n,a) {
+  let b = a.get("recuperatoriosBase",{});
+  return b.size() == 0 || n.alumnosObligatorios.toSet() == b.grupo1.toSet().union(b.grupo2.toSet());
 }
 
 function listaRecValida(lista, ids) {
@@ -1637,8 +1643,7 @@ function preparacionRecValida(nuevo, anterior) {
   let ids = nuevo.get("alumnosObligatorios", []);
   let previa = anterior.get("recuperatoriosBase",{});
   return esSoporte() && esCicloRecVigente(anterior) && nuevo.diff(anterior).affectedKeys().hasOnly(["recuperatoriosBase","alumnosObligatorios","alumnosExceptuados","actualizadoEn","actualizadoPor"])
-    && anterior.get("recuperatorios", {}).size() == 0
-    && (previa.size() == 0 || (previa.get("version",0) != 8
+    && ((previa.size() == 0 && anterior.get("recuperatorios", {}).size() == 0) || (previa.get("version",0) != 8
       && previa.inicio == b.inicio && previa.fin == b.fin
       && previa.grupo1 == b.grupo1 && previa.grupo2 == b.grupo2
       && b.obligatorios1.hasAll(previa.obligatorios1)
@@ -1654,6 +1659,13 @@ function preparacionRecValida(nuevo, anterior) {
     && listaRecValida(b.obligatorios1, ids) && listaRecValida(b.obligatorios2, ids) && listaRecValida(b.obligatorios3, ids);
 }
 
+function ampliacionRecValida(n,a) {
+  return a.size() == 0 || (n.alumnos.hasAll(a.alumnos) && n.grupo1.hasAll(a.grupo1)
+    && n.grupo2.hasAll(a.grupo2) && n.inicio == a.inicio && n.fin == a.fin
+    && n.get("resoluciones",{}).diff(a.get("resoluciones",{})).removedKeys().size() == 0
+    && n.get("resoluciones",{}).diff(a.get("resoluciones",{})).changedKeys().size() == 0);
+}
+
 function confirmacionRecArea(nuevo, anterior, a) {
   let old = anterior.get("recuperatorios", {});
   let now = nuevo.get("recuperatorios", {});
@@ -1662,10 +1674,14 @@ function confirmacionRecArea(nuevo, anterior, a) {
   let p = periodosRec(anterior);
   let rep = c.get("reemplazoId", "");
   return esCicloRecVigente(anterior) && nuevo.diff(anterior).affectedKeys().hasOnly(["recuperatorios","actualizadoEn","actualizadoPor"])
-    && now.diff(old).affectedKeys().hasOnly([a]) && !old.keys().hasAny([a])
-    && periodoRecConfigurado(p) && b.get("version",0) == 8 && b.get("inicio", "") == p.recuperatoriosInicio && b.get("fin", "") == p.recuperatoriosFin
+    && now.diff(old).affectedKeys().hasOnly([a]) && ampliacionRecValida(c, old.get(a, {}))
+    && periodoRecConfigurado(p)
+    && (b.get("version",0) == 8 || (!old.keys().hasAny([a]) && !c.keys().hasAny(["resoluciones"])))
+    && b.get("inicio", "") == p.recuperatoriosInicio && b.get("fin", "") == p.recuperatoriosFin
     && request.time < finDiaArgentinaExclusivo(b.fin) && auditoriaRec(nuevo)
-    && c.keys().hasOnly(["inicio","fin","alumnos","grupo1","grupo2","por","en","reemplazoId"])
+    && c.keys().hasOnly(["inicio","fin","alumnos","grupo1","grupo2","por","en","reemplazoId","resoluciones"])
+    && c.get("resoluciones", {}).keys().hasOnly(c.alumnos)
+    && c.get("resoluciones", {}).values().hasOnly([1,2,3])
     && c.inicio == b.inicio && c.fin == b.fin && c.por == request.auth.token.email && c.en == request.time
     && (!trimestre3Cerrado(anterior) || c.alumnos.size() == 0)
     && listaRecValida(c.alumnos, anterior.alumnosObligatorios) && c.alumnos.hasAll(b["obligatorios"+a])
@@ -2330,6 +2346,23 @@ function trimestreEditableRec(datos, t, notaArea) {
       && datos.get(["cierresTrimestres", string(t), "estado"], "ABIERTO") != "CERRADO";
 }
 
+function valorRec(m,id) {
+  let v = m.get(id,0);
+  return v is map ? v.get("valor",0) : v;
+}
+
+function valorDesaprobadoRec(v) {
+  return v is int && v >= 1 && v < 6;
+}
+
+function resolucionNotaRecValida(r,id,t) {
+  let pref = "trim"+string(t);
+  return t in [1,2,3] && valorDesaprobadoRec(valorRec(r.get(pref+"Resultado",{}),id))
+    && !valorDesaprobadoRec(valorRec(r.get(pref+"Espacio1",{}),id))
+    && !valorDesaprobadoRec(valorRec(r.get(pref+"Espacio2",{}),id))
+    && !valorDesaprobadoRec(valorRec(r.get(pref+"Espacio3",{}),id));
+}
+
 function notaRecuperacionValida(r,e,id,entrada) {
   let base = r.get("recuperatoriosBase", {});
   let c = r.get("recuperatorios", {}).get(string(e), {});
@@ -2341,7 +2374,9 @@ function notaRecuperacionValida(r,e,id,entrada) {
     && !trimestre3Cerrado(r)
     && base.inicio == p.recuperatoriosInicio && base.fin == p.recuperatoriosFin
     && c.get("inicio","") == base.inicio && c.get("fin","") == base.fin
-    && base.get("obligatorios"+string(e), []).hasAny([id]) && c.alumnos.hasAny([id])
+    && c.alumnos.hasAny([id])
+    && (base.get("obligatorios"+string(e), []).hasAny([id]) ||
+      resolucionNotaRecValida(r,id,c.get("resoluciones",{}).get(id,0)))
     && request.time >= inicioDiaArgentina(p.recuperatoriosInicio)
     && request.time < finDiaArgentinaExclusivo(finCarga)
     && entrada != null

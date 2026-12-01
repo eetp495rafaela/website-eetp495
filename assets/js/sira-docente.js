@@ -1,5 +1,5 @@
 import { obtenerCicloVigente as obtenerCicloVigenteRec } from "./ciclo-lectivo.js";
-import { fase as faseRec, hoyArgentina as hoyRec, filtrarNomina, cursantes, validarCantidadRec } from "./recuperatorios-core.mjs";
+import { fase as faseRec, hoyArgentina as hoyRec, filtrarNomina, cursantes, validarCantidadRec } from "./recuperatorios-core.mjs?v=rec-08";
 import {
   initializeApp,
   getApp,
@@ -782,7 +782,6 @@ async function cargarEstudiantesParaClaseSira() {
   try {
     console.log("Si.R.A. - Antes de buscar asistencia existente", clase);
     asistenciaSiraActual = await obtenerAsistenciaExistenteSira(clase);
-    console.log("Si.R.A. - Asistencia existente cargada", asistenciaSiraActual);
 
     const fechaRec=String(fechaSiraDocente?.value||'');
     fechaCargaSiraRec=fechaRec;

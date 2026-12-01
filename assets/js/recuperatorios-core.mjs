@@ -51,13 +51,17 @@ export function candidatos(reg,area) {
     return {...a,notas,obligatorio:notas.some(n=>n!==null&&n<6)||notas[2]===null};
   }).sort((a,b)=>String(a.grupoTaller).localeCompare(String(b.grupoTaller))||String(a.nombre||a.nombreCompleto||a.id).localeCompare(String(b.nombre||b.nombreCompleto||b.id),'es'));
 }
+function trimestreSinArea(reg,id,t) {
+  if (!AREA.includes(t)) return false;
+  const entry = reg[`trim${t}Resultado`]?.[id];
+  const value = typeof entry === 'object' ? entry?.valor : entry;
+  return Number.isInteger(value) && value >= 1 && value < 6
+    && !AREA.some(area => { const n=nota(reg,t,area,id); return n!==null && n<6; });
+}
+
 export function trimestresSinArea(reg) {
-  return cursantes(reg).flatMap(({id}) => AREA.filter(t => {
-    const entry = reg[`trim${t}Resultado`]?.[id];
-    const value = typeof entry === 'object' ? entry?.valor : entry;
-    return Number.isInteger(value) && value >= 1 && value < 6
-      && !AREA.some(area => { const n=nota(reg,t,area,id); return n!==null && n<6; });
-  }).map(trimestre => ({id, trimestre})));
+  return cursantes(reg).flatMap(({id}) => AREA.filter(t=>trimestreSinArea(reg,id,t))
+    .map(trimestre=>({id,trimestre})));
 }
 
 export function notaRecuperable(reg, area, id, periodos, hoy) {
@@ -66,7 +70,8 @@ export function notaRecuperable(reg, area, id, periodos, hoy) {
   return !!(base?.version === 8 && confirmada && base.inicio === confirmada.inicio
     && base.fin === confirmada.fin && periodoDeEdicionRec(periodos,hoy)
     && reg.cierresTrimestres?.['3']?.estado !== 'CERRADO'
-    && confirmada.alumnos.includes(id) && base[`obligatorios${area}`]?.includes(id));
+    && confirmada.alumnos.includes(id) && (base[`obligatorios${area}`]?.includes(id)
+      || trimestreSinArea(reg,id,confirmada.resoluciones?.[id])));
 }
 
 function periodoDeEdicionRec(p,hoy) {

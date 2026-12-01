@@ -42,7 +42,11 @@ try{
   await ok('no confirma un área ajena',assertFails(confirm(docente,correos[0],2,[],[],[])));
   await ok('no confirma un usuario ajeno',assertFails(confirm(otro,ajeno,1,['a'],['a'],[])));
   await ok('confirma la nómina propia',assertSucceeds(confirm(docente,correos[0],1,['a'],['a'],[])));
-  await ok('nómina confirmada no puede cambiar',assertFails(confirm(docente,correos[0],1,['a','b'],['a'],['b'])));
+  await ok('nómina confirmada no puede quitar convocados',assertFails(confirm(docente,correos[0],1,[],[],[])));
+  const certificar=(db,correo,ids,ex)=>updateDoc(ref(db),{alumnosObligatorios:ids,alumnosExceptuados:ex,...aud(correo)});
+  await ok('Soporte valida matrícula con base activa si coincide con la nómina',assertSucceeds(certificar(admin,soporte,['a','b'],['x'])));
+  await ok('Soporte no cambia la matrícula certificada de una convocatoria',assertFails(certificar(admin,soporte,['b'],['a','x'])));
+  await ok('docente no certifica matrícula',assertFails(certificar(docente,correos[0],['a','b'],['x'])));
   await ok('Soporte confirma nómina vacía',assertSucceeds(confirm(admin,soporte,2,[],[],[])));
   // Mismo estudiante, dos áreas: las convocatorias y las clases son independientes.
   const docente3=getdb(correos[2]);
@@ -143,6 +147,21 @@ try{
   await ok('el límite no restringe una clase habitual de 30 estudiantes',assertSucceeds(setDoc(doc(docente,'asistencias_clases','normal-30'),asistencia([...quince,...idsG2],d(-2)))));
   await env.withSecurityRulesDisabled(async ctx=>{await setDoc(ref(ctx.firestore()),respaldo);});
   await env.withSecurityRulesDisabled(async ctx=>{await updateDoc(ref(ctx.firestore()),new FieldPath('recuperatorios','1'),conv(correos[0],['a'],['a'],[]));});
+  await env.withSecurityRulesDisabled(async ctx=>{
+    const legado={...baseRec};delete legado.version;
+    await updateDoc(ref(ctx.firestore()),{recuperatoriosBase:legado});
+  });
+  await ok('Soporte adapta una base anterior aun con convocatoria confirmada',assertSucceeds(updateDoc(ref(admin),{
+    recuperatoriosBase:baseRec,alumnosObligatorios:['a','b'],alumnosExceptuados:['x'],...aud(soporte),
+  })));
+  await ok('autor permite ampliar la convocatoria de un área',assertSucceeds(confirm(docente,correos[0],1,['a','b'],['a'],['b'])));
+  await ok('la ampliación preserva una asistencia registrada',assertSucceeds(updateDoc(doc(docente,'asistencias_clases','rec-valida'),{registros:asistencia(['a']).registros})));
+  await ok('la ampliación no permite reescribir la matrícula histórica',assertFails(updateDoc(doc(docente,'asistencias_clases','rec-valida'),{registros:asistencia(['a','b']).registros})));
+  await env.withSecurityRulesDisabled(async ctx=>{await updateDoc(ref(ctx.firestore()),new FieldPath('trim1Resultado','b'),{valor:4});});
+  await ok('docente asigna área para un TRIM sin nota individual desaprobada',assertSucceeds(updateDoc(ref(docente),{
+    'recuperatorios.1':{...conv(correos[0],['a','b'],['a'],['b']),resoluciones:{b:1}},...aud(correos[0]),
+  })));
+  await ok('la resolución validada habilita la nota del tercer trimestre',assertSucceeds(recuperar(docente,correos[0],'b',8)));
   await ok('no admite asistencia posterior al fin',assertFails(setDoc(doc(docente,'asistencias_clases','rec-futura'),asistencia(['a'],d(6)))));
   await env.withSecurityRulesDisabled(async ctx=>{const db=ctx.firestore();await updateDoc(doc(db,'configuracion_periodos',String(ciclo)),{trimestre3Fin:d(-1),recuperatoriosInicio:d(-10),recuperatoriosFin:d(-1),trimestre3CargaFin:d(5)});await updateDoc(ref(db),new FieldPath('trim3Espacio2','a'),null);
     await updateDoc(ref(db),{recuperatorios:Object.fromEntries([1,2,3].map(area=>[area,{...conv(correos[0],area===1?['a']:[],area===1?['a']:[],[]),inicio:d(-10),fin:d(-1)}]))});});

@@ -55,3 +55,14 @@ test('Final requiere los tres cierres y respeta el plazo y su propio cierre',()=
   r.cierreFinal={estado:'CERRADO'};
   assert.equal(finalEditable(r,p,'2026-12-12'),false);
 });
+
+test('resolución de área exige TRIM desaprobado sin área y una convocatoria del período',()=>{
+  const r=make();
+  r.trim1Resultado={c:{valor:5,modo:'MANUAL'}};
+  r.recuperatoriosBase={version:8,inicio:p.recuperatoriosInicio,fin:p.recuperatoriosFin,obligatorios2:[]};
+  fixed(r,2,['c']);
+  assert.equal(notaRecuperable(r,2,'c',p,'2026-12-01'),false);
+  r.recuperatorios[2].resoluciones={c:1};
+  assert.equal(notaRecuperable(r,2,'c',p,'2026-12-01'),true);
+  assert.equal(notaRecuperable(r,2,'c',p,'2026-12-19'),false);
+});

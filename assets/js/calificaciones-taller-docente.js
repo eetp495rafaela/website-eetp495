@@ -1,5 +1,5 @@
-import { gestionarRecuperatorios } from "./recuperatorios-ui.mjs";
-import { trimestreEditable as trimestreEditableRec, cierrePermitido, trimestreCierre, fase as faseRec, hoyArgentina as hoyRec, cursantes, nota, notaRecuperable, notaRecuperacionValida, finalEditable } from "./recuperatorios-core.mjs";
+import { gestionarRecuperatorios } from "./recuperatorios-ui.mjs?v=rec-08";
+import { trimestreEditable as trimestreEditableRec, cierrePermitido, trimestreCierre, fase as faseRec, hoyArgentina as hoyRec, cursantes, nota, notaRecuperable, notaRecuperacionValida, finalEditable } from "./recuperatorios-core.mjs?v=rec-08";
 import { obtenerCicloVigente } from "./ciclo-lectivo.js";
 
 import {

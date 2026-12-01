@@ -1,5 +1,5 @@
-import { prepararBaseRecuperatorios, gestionarRecuperatorios } from "./recuperatorios-ui.mjs";
-import { cursantes } from "./recuperatorios-core.mjs";
+import { prepararBaseRecuperatorios, gestionarRecuperatorios, certificarMatriculaRecuperatorios } from "./recuperatorios-ui.mjs?v=rec-08";
+import { cursantes } from "./recuperatorios-core.mjs?v=rec-08";
 import { obtenerCicloVigente } from "./ciclo-lectivo.js";
 
 import {
@@ -1021,7 +1021,7 @@ function renderizarRegistrosCalificacionesTaller() {
     b.disabled=true;
     try {
       if (b.classList.contains('btn-rec-base')) {
-        const x=await Swal.fire({title:'Preparar recuperatorios',text:'Se fijarán los estudiantes obligatorios según las notas actuales. Desde esta preparación no podrán modificarse las notas de las áreas del 3° trimestre hasta finalizar el recuperatorio. No modifica notas ni asistencias.',showCancelButton:true,confirmButtonText:'Preparar',cancelButtonText:'Cancelar'});
+        const x=await Swal.fire({title:'Preparar recuperatorios',text:'Se fijarán los estudiantes obligatorios según las notas actuales. Una vez confirmada la convocatoria, sólo podrán editarse las notas habilitadas del 3° trimestre. No modifica notas ni asistencias.',showCancelButton:true,confirmButtonText:'Preparar',cancelButtonText:'Cancelar'});
         if(x.isConfirmed){const cambio=await prepararBaseRecuperatorios(db,registroId,correo);await Swal.fire({icon:'success',title:cambio?'Nómina base preparada':'Ya estaba preparada'});}
       } else if(b.classList.contains('btn-rec-matricula')) {
         const ref=doc(db,'calificaciones_taller',registroId),s=await getDoc(ref);
@@ -1029,7 +1029,7 @@ function renderizarRegistrosCalificacionesTaller() {
         const r=s.data(), ids=cursantes(r).map(a=>a.id).sort();
         if(Number(r.cicloLectivo)!==await obtenerCicloVigente(db))throw Error('La validación nueva sólo se habilita para el ciclo vigente.');
         const x=await Swal.fire({title:'Validar matrícula',text:`Se certificarán ${ids.length} estudiantes de G1/G2 para el control de cierre. Verificá previamente la matrícula del curso.`,showCancelButton:true,confirmButtonText:'Validar',cancelButtonText:'Cancelar'});
-        if(x.isConfirmed){await updateDoc(ref,{alumnosObligatorios:ids,alumnosExceptuados:Object.keys(r.alumnos||{}).filter(id=>!ids.includes(id)).sort(),actualizadoPor:correo,actualizadoEn:serverTimestamp()});await Swal.fire({icon:'success',title:'Matrícula validada'});}
+        if(x.isConfirmed){await certificarMatriculaRecuperatorios(db,registroId,correo,ids);await Swal.fire({icon:'success',title:'Matrícula validada'});}
       } else await gestionarRecuperatorios({db,registroId,correo,soporte:true});
     } catch(e) { await Swal.fire({icon:'error',title:'Operación rechazada',text:e.message}); } finally {b.disabled=false;}
   });
