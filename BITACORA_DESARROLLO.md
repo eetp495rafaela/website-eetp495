@@ -552,3 +552,15 @@ El titular aprobó 15 convocados por grupo y área de Taller en una toma de asis
 - Ciclo 2027 preparado, no activado e intacto.
 - REC-09 parcialmente cerrado y en producción.
 - AUD-01 continúa abierta.
+
+## EST-01 — Movilidad intraanual simplificada (03/12/2026)
+
+- Se descarta la implementación previa que excedía el límite de expresiones de Firestore y se reconstruye desde `bae0b7e`, por aprobación del responsable. Movimientos individuales sólo durante T1 y dentro del mismo año; 1° y 2° con transferencia de las cuatro notas/mapas de T1, otros años con actualización de ficha. Asistencias históricas intactas.
+- Regla específica de Soporte para T1 del ciclo vigente y campos autorizados. Comprobaciones de integridad en la aplicación, transacción de Firestore. No se habilita la ruta para otros roles ni se cambian validadores docentes, cierres o Recuperatorios. Limitación de confianza en Soporte documentada en MOVILIDAD_ESTUDIANTES.md.
+- Validación aislada del núcleo de EST-01 (44 pruebas), movilidad en emulador (17 comprobaciones) y regresión vigente de REC-09 (25 del núcleo y 102 de Firestore), aprobadas antes de instalar localmente. La suite histórica calificaciones-final.rules.test.mjs de REC-07 conserva expectativas de plazos y edición reemplazadas por REC-09; no se modifica ni se utiliza como criterio de aceptación actual. Publicación pendiente. Sin deploy, commit ni push. Ciclo 2027, promoción, repitencia, limpieza anual, AUD-01 y REC-09 sin cambios.
+
+### EST-01 — Cierre técnico y despliegue (03/12/2026)
+
+- 188/188 comprobaciones aprobadas: núcleo de movilidad 44, emulador de movilidad 17, núcleo REC-09 25 y reglas REC-09 102. Sin regresiones detectadas en las suites ejecutadas.
+- Reglas Firestore desplegadas correctamente; publicación del sitio mediante commit y push a main. Verificación de GitHub Pages y validación operativa con movimientos reales en T1 pendientes.
+- No se escribieron datos de estudiantes, no se alteraron períodos ni se activó 2027. Se mantiene pendiente la continuidad funcional de REC-09 desde el 12/12/2026 y AUD-01.

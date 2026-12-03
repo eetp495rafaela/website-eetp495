@@ -4,6 +4,8 @@ Sitio institucional de la E.E.T.P. N° 495 “Malvinas Argentinas”, Rafaela, S
 
 ## Estado actual
 
+- **EST-01:** movilidad individual durante el primer trimestre del ciclo vigente, 188/188 comprobaciones aprobadas; reglas desplegadas, publicación del sitio mediante GitHub Pages. Ver [MOVILIDAD_ESTUDIANTES.md](MOVILIDAD_ESTUDIANTES.md).
+
 - **REC-09 parcialmente cerrado:** publicado y validado parcialmente el 01/12/2026. Continuidad funcional desde el 12/12/2026.
 
 - **REC-09:** trimestres abiertos hasta confirmación, guardado general, confirmación compartida, Final editable y nómina alfabética de recuperatorios. Las instrucciones están en [Recuperatorios de Taller](RECUPERATORIOS_TALLER.md).

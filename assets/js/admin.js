@@ -1,5 +1,6 @@
 import { validarPeriodos as validarPeriodosRecuperatorios } from "./recuperatorios-core.mjs";
 import { obtenerCicloVigente } from "./ciclo-lectivo.js";
+import { trasladarEstudianteEnCiclo } from "./movilidad-estudiantes-admin.mjs";
 
 import {
   getApps,
@@ -26,6 +27,7 @@ import {
   updateDoc,
   addDoc,
   writeBatch,
+  runTransaction,
   serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
 
@@ -1633,38 +1635,52 @@ formAsignarCursoEstudiante.addEventListener("submit", async (event) => {
       return;
     }
 
-    await updateDoc(doc(db, "usuarios", estudianteEnAsignacion.correo), {
-      cursoId: curso.id,
-      cursoAnio: anio,
-      cursoDivision: division,
-      cursoNombre: curso.nombre || `${anio}º ${division}`,
-      grupoTaller: grupoTaller || null,
-      actualizadoEn: serverTimestamp(),
-    });
-
     let avisoSincronizacionCalificaciones = "";
-
-    try {
-      const sincronizacion =
-        await sincronizarAlumnosRegistroCalificacionesCursoActual(curso.id);
-
-      if (sincronizacion.actualizado) {
-        avisoSincronizacionCalificaciones =
-          "<p>El Registro de Calificaciones de Taller también quedó actualizado.</p>";
+    if (estudianteEnAsignacion.cursoId) {
+      const resultado = await trasladarEstudianteEnCiclo({
+        db, estudiante: estudianteEnAsignacion, curso, anio, division, grupoTaller,
+        actor: normalizarCorreo(usuarioSoporte.email),
+        sdk: { doc, runTransaction, serverTimestamp },
+      });
+      if (resultado.trasladado) {
+        avisoSincronizacionCalificaciones = "<p>Calificaciones trasladadas y nóminas actualizadas. Las asistencias históricas permanecen en sus clases originales.</p>";
+      } else if (resultado.actualizado) {
+        avisoSincronizacionCalificaciones = "<p>Grupo actualizado. Se conservan las calificaciones y asistencias anteriores.</p>";
       }
-    } catch (errorSincronizacion) {
-      console.warn(
-        "El curso/grupo se guardó, pero no se pudo sincronizar el Registro de Calificaciones:",
-        errorSincronizacion,
-      );
+    } else {
+      await updateDoc(doc(db, "usuarios", estudianteEnAsignacion.correo), {
+        cursoId: curso.id,
+        cursoAnio: anio,
+        cursoDivision: division,
+        cursoNombre: curso.nombre || `${anio}º ${division}`,
+        grupoTaller: grupoTaller || null,
+        actualizadoEn: serverTimestamp(),
+      });
 
-      avisoSincronizacionCalificaciones = `
-        <p style="color:#9b2c2c">
-          El curso/grupo se guardó, pero no se pudo actualizar automáticamente
-          el Registro de Calificaciones. Podés sincronizarlo desde
-          Calificaciones de Taller → Inicializar / actualizar.
-        </p>
-      `;
+
+      try {
+        const sincronizacion =
+          await sincronizarAlumnosRegistroCalificacionesCursoActual(curso.id);
+
+        if (sincronizacion.actualizado) {
+          avisoSincronizacionCalificaciones =
+            "<p>El Registro de Calificaciones de Taller también quedó actualizado.</p>";
+        }
+      } catch (errorSincronizacion) {
+        console.warn(
+          "El curso/grupo se guardó, pero no se pudo sincronizar el Registro de Calificaciones:",
+          errorSincronizacion,
+        );
+
+        avisoSincronizacionCalificaciones = `
+          <p style="color:#9b2c2c">
+            El curso/grupo se guardó, pero no se pudo actualizar automáticamente
+            el Registro de Calificaciones. Podés sincronizarlo desde
+            Calificaciones de Taller → Inicializar / actualizar.
+          </p>
+        `;
+      }
+
     }
 
     const nombreEstudiante = estudianteEnAsignacion.nombreCompleto;
@@ -1687,7 +1703,9 @@ formAsignarCursoEstudiante.addEventListener("submit", async (event) => {
     console.error("Error al asignar curso al estudiante:", error);
 
     mensajeAsignarCursoEstudiante.textContent =
-      "No se pudo guardar la asignación. Revisá conexión o permisos.";
+      error instanceof Error && !error.code && error.message
+        ? error.message
+        : "No se pudo guardar la asignación. Revisá conexión o permisos.";
     mensajeAsignarCursoEstudiante.className = "mensaje-formulario error";
   }
 });

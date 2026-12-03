@@ -2179,11 +2179,32 @@ function docentePuedeActualizarCalificaciones(nuevo, anterior) {
     : false;
 }
 
+// EST-01: operación administrativa específica de Soporte, limitada a T1.
+// La aplicación comprueba correspondencia de áreas, matrícula e integridad de notas
+// y realiza la actualización de ficha y registros en una única transacción.
+// No se duplican las comparaciones de mapas en las reglas (límite de expresiones).
+function soportePuedeTrasladarT1(n,a,claves) {
+  let m = n.get("ultimoTraslado", {});
+  let p = periodosRec(a);
+  return actorInicializacionRec() && esCicloRecVigente(a)
+    && a.cursoAnio in [1,2]
+    && claves.hasOnly(["alumnos","alumnosObligatorios","ultimoTraslado","actualizadoEn","actualizadoPor","trim1Espacio1","trim1Espacio2","trim1Espacio3","trim1Resultado"])
+    && m.por == request.auth.token.email && m.en == request.time
+    && m.alumnoId is string && m.alumnoId.size() > 0
+    && (m.origen == a.cursoId || m.destino == a.cursoId)
+    && n.actualizadoPor == request.auth.token.email && n.actualizadoEn == request.time
+    && fechaISOCalificacionesValida(p.trimestre1Inicio) && fechaISOCalificacionesValida(p.trimestre1Fin)
+    && request.time >= inicioDiaArgentina(p.trimestre1Inicio)
+    && request.time < finDiaArgentinaExclusivo(p.trimestre1Fin);
+}
+
 function actualizacionRegistroRec(n,a) {
   let claves = n.diff(a).affectedKeys();
   let tipo = n.get(["ultimaOperacion","tipo"], "");
   let t = n.get(["ultimaOperacion","trimestre"], -1);
-  return tipo == "CERRAR_TRIMESTRE" && claves.hasAny(["ultimaOperacion"])
+  return claves.hasAny(["ultimoTraslado"])
+    ? soportePuedeTrasladarT1(n,a,claves)
+    : tipo == "CERRAR_TRIMESTRE" && claves.hasAny(["ultimaOperacion"])
     ? (t in [1,2,3] && cierreRecCompacto(n,a,t,claves))
     : tipo == "NOTA_RECUPERATORIO" && claves.hasAny(["ultimaOperacion"])
     ? cambioNotaRecuperatorio(n,a,claves)
@@ -2423,12 +2444,9 @@ function cambioTrimRec(nuevo, anterior, t, claves) {
     : false;
 
   /*
-   * SOPORTE puede sincronizar solamente estructura, alumnos,
-   * docentes y reemplazos. No puede tocar mapas de notas.
-   *
-   * Si la escritura toca algún mapa de calificaciones, se evalúa
-   * únicamente la rama DOCENTE. Así se evita consumir expresiones
-   * evaluando primero la rama de SOPORTE.
+   * SOPORTE sincroniza estructura y, exclusivamente por EST-01,
+   * puede trasladar notas del primer trimestre. El resto de las
+   * operaciones de notas conserva sus validadores originales.
    */
   allow update: if request.auth != null && resource != null
     ? actualizacionRegistroRec(request.resource.data,resource.data) : false;
