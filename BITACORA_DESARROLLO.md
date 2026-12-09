@@ -564,3 +564,12 @@ El titular aprobó 15 convocados por grupo y área de Taller en una toma de asis
 - 188/188 comprobaciones aprobadas: núcleo de movilidad 44, emulador de movilidad 17, núcleo REC-09 25 y reglas REC-09 102. Sin regresiones detectadas en las suites ejecutadas.
 - Reglas Firestore desplegadas correctamente; publicación del sitio mediante commit y push a main. Verificación de GitHub Pages y validación operativa con movimientos reales en T1 pendientes.
 - No se escribieron datos de estudiantes, no se alteraron períodos ni se activó 2027. Se mantiene pendiente la continuidad funcional de REC-09 desde el 12/12/2026 y AUD-01.
+
+## AUD-01 — Cierre de revisión técnica (09/12/2026)
+
+- Revisión del repositorio y producción: `main` en 721c0af, sitio HTTPS contrastado con archivos de EST-01; 188 comprobaciones previas aprobadas. La auditoría del 05/12 registró coincidencia íntegra de las reglas desplegadas con el repositorio; el 09/12 se constató que la última publicación sigue siendo la del 03/12. Sin nuevo despliegue.
+- Se conserva la protección de la rama predeterminada. El informe interno y el candidato Apps Script de respaldos PDF se resguardan fuera del repositorio público, junto con sus pruebas. No se afirma que el candidato local coincida con la implementación remota.
+- Restaurador para emulador local y dependencias de prueba incorporados. La auditoría del 05/12 registró pruebas con datos ficticios; el respaldo semanal conserva sus limitaciones de cobertura y tipos. No se realizó restauración real.
+- Activador semanal de respaldo confirmado, sábados de 02 a 03 h; última ejecución automática del 05/12 completada. Carpeta principal restringida a su propietario; PDFs de horarios y listados del 06/12 visibles. SiRA diario sin archivos y sin activador diario visible; comprobar generación con asistencias y automatización. La existencia de archivos no acredita su contenido ni restaurabilidad.
+- Observaciones pendientes: verificación de permisos efectivos y revocación en Drive, cuota HTTP 429, implementaciones Apps Script no contrastadas íntegramente, cobertura de respaldos y restauración real, cabeceras HTTP y recomendaciones de configuración de seguridad. No se certifica auditoría integral ni ausencia de vulnerabilidades. Se prioriza corrección de incidencias funcionales sin alterar controles de producción.
+- REC-09 continúa pendiente de validación desde el 12/12; ciclo 2027 preparado, no activado. Sin cambios de datos, reglas, DNS, permisos ni Apps Script en esta consolidación.
