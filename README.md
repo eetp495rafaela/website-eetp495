@@ -4,6 +4,8 @@ Sitio institucional de la E.E.T.P. N° 495 “Malvinas Argentinas”, Rafaela, S
 
 ## Estado actual
 
+- **SIME-01 (09/12/2026):** revisión funcional aprobada sin cambios de código. Turno Febrero 2027 configurado en Soporte, del 12 al 15/02/2027, con apertura/cierre sujetos a fechas y bloqueo fuera del período confirmado por el responsable. S.I.M.E. conserva configuración independiente del ciclo institucional. Observación sobre tipos de fecha de Sheets registrada en la bitácora.
+
 - **RESP-01 (09/12/2026):** activadores de respaldos PDF diarios de Si.R.A. y mensuales de horarios/listados instalados; respaldo JSON semanal conservado. Primeras ejecuciones PDF automáticas pendientes de comprobar.
 - **DOC-01 a DOC-04 (09/12/2026):** correcciones de contraste, cursos destinatarios únicos y agrupación en backend aprobadas; ciclo institucional dinámico comprobado en 2026. Criterio DOC-04 aprobado: planes y materiales del ciclo vigente, programas de examen de todos los ciclos, historial completo para Soporte. Implementación y validación operativa de DOC-04 pendientes de confirmación. Ver [bitácora](BITACORA_DESARROLLO.md).
 
