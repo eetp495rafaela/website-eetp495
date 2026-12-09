@@ -204,4 +204,5 @@ Pendiente verificar cobertura del backup de Apps Script y ciclo de Documentació
 - RESP-01: activadores PDF instalados; validar primeras ejecuciones y verificar respaldo antes de activar el nuevo ciclo.
 - DOC-03: ciclo vigente dinámico en Documentación Académica, comprobado en 2026; verificar tras la activación real.
 - DOC-04: planes y materiales del ciclo vigente; programas de examen de todos los ciclos, historial completo para Soporte. Criterio aprobado; confirmación de implementación y validación operativa pendientes.
-- REC-09 y comprobación de S.I.M.E. pendientes. No repetir la migración aprobada ni activar 2027 anticipadamente.
+- SIME-01: revisión funcional aprobada el 09/12/2026. Turno Febrero 2027 configurado del 12 al 15/02/2027, independiente del ciclo institucional; bloqueo fuera de fechas confirmado por el responsable. Sin cambios de código ni configuración. Mantener comprobación operativa en el llamado real.
+- REC-09 pendiente desde el 12/12. No repetir la migración aprobada ni activar 2027 anticipadamente.
