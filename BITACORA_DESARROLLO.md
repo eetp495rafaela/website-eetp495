@@ -573,3 +573,9 @@ El titular aprobó 15 convocados por grupo y área de Taller en una toma de asis
 - Activador semanal de respaldo confirmado, sábados de 02 a 03 h; última ejecución automática del 05/12 completada. Carpeta principal restringida a su propietario; PDFs de horarios y listados del 06/12 visibles. SiRA diario sin archivos y sin activador diario visible; comprobar generación con asistencias y automatización. La existencia de archivos no acredita su contenido ni restaurabilidad.
 - Observaciones pendientes: verificación de permisos efectivos y revocación en Drive, cuota HTTP 429, implementaciones Apps Script no contrastadas íntegramente, cobertura de respaldos y restauración real, cabeceras HTTP y recomendaciones de configuración de seguridad. No se certifica auditoría integral ni ausencia de vulnerabilidades. Se prioriza corrección de incidencias funcionales sin alterar controles de producción.
 - REC-09 continúa pendiente de validación desde el 12/12; ciclo 2027 preparado, no activado. Sin cambios de datos, reglas, DNS, permisos ni Apps Script en esta consolidación.
+
+## 2026-12-09 — DOC-01 · Documentación Académica (Docentes)
+
+- Material de Estudio: una opción por cursoId dentro del espacio curricular seleccionado; conserva los IDs de todas sus asignaciones autorizadas (G1/G2), elimina IDs repetidos y cuenta los cursos seleccionados en el mensaje de éxito. Las asignaciones sin cursoId conservan una opción individual para evitar mezclar divisiones.
+- Se corrige el contraste de Cursos destinatarios, estados de selección y selector de archivo PDF en modo claro y oscuro, sin alterar el diseño de otros paneles. Versiones de CSS y JS actualizadas en el HTML del Portal Docentes.
+- 10 comprobaciones automatizadas locales de agrupación, selección y contrato de envío aprobadas; validación visual en navegador y funcionamiento con backend vigente pendientes antes del cierre. Sin cambios en Apps Script, reglas Firestore, datos institucionales ni ciclo 2027.
