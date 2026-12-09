@@ -4,6 +4,9 @@ Sitio institucional de la E.E.T.P. N° 495 “Malvinas Argentinas”, Rafaela, S
 
 ## Estado actual
 
+- **RESP-01 (09/12/2026):** activadores de respaldos PDF diarios de Si.R.A. y mensuales de horarios/listados instalados; respaldo JSON semanal conservado. Primeras ejecuciones PDF automáticas pendientes de comprobar.
+- **DOC-01 a DOC-04 (09/12/2026):** correcciones de contraste, cursos destinatarios únicos y agrupación en backend aprobadas; ciclo institucional dinámico comprobado en 2026. Criterio DOC-04 aprobado: planes y materiales del ciclo vigente, programas de examen de todos los ciclos, historial completo para Soporte. Implementación y validación operativa de DOC-04 pendientes de confirmación. Ver [bitácora](BITACORA_DESARROLLO.md).
+
 - **EST-01:** movilidad individual durante el primer trimestre del ciclo vigente, 188/188 comprobaciones aprobadas; reglas desplegadas, publicación del sitio mediante GitHub Pages. Ver [MOVILIDAD_ESTUDIANTES.md](MOVILIDAD_ESTUDIANTES.md).
 
 - **REC-09 parcialmente cerrado:** publicado y validado parcialmente el 01/12/2026. Continuidad funcional desde el 12/12/2026.
