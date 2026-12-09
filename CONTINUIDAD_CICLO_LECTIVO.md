@@ -198,3 +198,10 @@ son operaciones independientes.
 9. Conservar informes históricos, verificar su accesibilidad y realizar respaldo antes de decidir si limpiar los registros operativos de 2026.
 
 Pendiente verificar cobertura del backup de Apps Script y ciclo de Documentación Académica; revisar vínculos horarios al editar asignaciones y consultas históricas antes de limpiar. No ejecutar limpieza de asistencias como parte del cambio anual. No hay reversión de activación desde la interfaz.
+
+### Actualización 09/12/2026
+
+- RESP-01: activadores PDF instalados; validar primeras ejecuciones y verificar respaldo antes de activar el nuevo ciclo.
+- DOC-03: ciclo vigente dinámico en Documentación Académica, comprobado en 2026; verificar tras la activación real.
+- DOC-04: planes y materiales del ciclo vigente; programas de examen de todos los ciclos, historial completo para Soporte. Criterio aprobado; confirmación de implementación y validación operativa pendientes.
+- REC-09 y comprobación de S.I.M.E. pendientes. No repetir la migración aprobada ni activar 2027 anticipadamente.
