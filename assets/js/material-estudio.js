@@ -265,19 +265,30 @@ function cargarCursosMaterialEstudio() {
     return;
   }
 
-  const asignaciones = asignacionesExactasDocumentacion
-    .filter(
-      (asignacion) => String(asignacion.espacioId || "").trim() === espacioId,
-    )
-    .sort((a, b) =>
-      obtenerNombreCursoExacto(a).localeCompare(
-        obtenerNombreCursoExacto(b),
-        "es",
-        { numeric: true, sensitivity: "base" },
-      ),
-    );
+  const cursosPorId = new Map();
+  for (const asignacion of asignacionesExactasDocumentacion) {
+    if (String(asignacion.espacioId || "").trim() !== espacioId) continue;
+    const asignacionId = String(asignacion.asignacionId || "").trim();
+    const cursoId = String(asignacion.cursoId || "").trim();
+    const cursoNombre = obtenerNombreCursoExacto(asignacion);
+    if (!asignacionId || !cursoNombre) continue;
 
-  if (!asignaciones.length) {
+    // Conservar todas las asignaciones autorizadas del curso (p. ej. G1 y G2).
+    // Si falta el ID del curso, conservar la opción anterior sin agruparla
+    // con una división posiblemente distinta.
+    const clave = cursoId ? `curso:${cursoId}` : `asignacion:${asignacionId}`;
+    if (!cursosPorId.has(clave)) {
+      cursosPorId.set(clave, { ...asignacion, cursoId, cursoNombre, ids: new Set() });
+    }
+    cursosPorId.get(clave).ids.add(asignacionId);
+  }
+  const cursos = [...cursosPorId.values()].sort((a, b) =>
+    a.cursoNombre.localeCompare(b.cursoNombre, "es", {
+      numeric: true, sensitivity: "base",
+    }),
+  );
+
+  if (!cursos.length) {
     limpiarCursosMaterialEstudio(
       "No se encontraron cursos asignados para este espacio curricular.",
     );
@@ -286,11 +297,9 @@ function cargarCursosMaterialEstudio() {
 
   listaCursosMaterialEstudio.innerHTML = "";
 
-  asignaciones.forEach((asignacion) => {
-    const asignacionId = String(asignacion.asignacionId || "").trim();
-    const cursoNombre = obtenerNombreCursoExacto(asignacion);
-
-    if (!asignacionId || !cursoNombre) return;
+  cursos.forEach((asignacion) => {
+    const asignacionIds = [...asignacion.ids];
+    const cursoNombre = asignacion.cursoNombre;
 
     const etiqueta = document.createElement("label");
     etiqueta.className = "opcion-curso-material-estudio";
@@ -298,7 +307,8 @@ function cargarCursosMaterialEstudio() {
     const checkbox = document.createElement("input");
     checkbox.type = "checkbox";
     checkbox.name = "asignacionesMaterialEstudio";
-    checkbox.value = asignacionId;
+    checkbox.value = asignacionIds[0];
+    checkbox.dataset.asignacionIds = JSON.stringify(asignacionIds);
     checkbox.dataset.cursoAnio = String(asignacion.cursoAnio || "").trim();
     checkbox.dataset.cursoId = String(asignacion.cursoId || "").trim();
     checkbox.dataset.cursoDivision = String(
@@ -323,6 +333,12 @@ function obtenerAsignacionesMaterialEstudioSeleccionadas() {
       'input[name="asignacionesMaterialEstudio"]:checked',
     ),
   );
+}
+
+function obtenerIdsAsignacionesMaterialEstudio(seleccion) {
+  return [...new Set(seleccion.flatMap((checkbox) =>
+    JSON.parse(checkbox.dataset.asignacionIds),
+  ))];
 }
 
 function cargarCursosDisponibles() {
@@ -1161,9 +1177,7 @@ if (formDocumentacionAcademica) {
       ? obtenerAsignacionesMaterialEstudioSeleccionadas()
       : [];
 
-    const asignacionIds = asignacionesSeleccionadas.map((checkbox) =>
-      String(checkbox.value || "").trim(),
-    );
+    const asignacionIds = obtenerIdsAsignacionesMaterialEstudio(asignacionesSeleccionadas);
 
     const asignacionId = asignacionIds[0] || "";
 
@@ -1279,8 +1293,8 @@ if (formDocumentacionAcademica) {
             </p>
             ${
               esMaterialEstudio
-                ? `<p>Destinado a <strong>${asignacionIds.length}</strong> curso${
-                    asignacionIds.length === 1 ? "" : "s"
+                ? `<p>Destinado a <strong>${asignacionesSeleccionadas.length}</strong> curso${
+                    asignacionesSeleccionadas.length === 1 ? "" : "s"
                   }.</p>`
                 : ""
             }

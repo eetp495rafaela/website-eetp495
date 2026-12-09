@@ -5255,3 +5255,62 @@ body {
 #parte-sira-docente #vistaParteSiraDocente {
   margin-top: 20px;
 }
+
+/* DOC-01: cursos destinatarios y selector PDF, paleta institucional clara/oscura. */
+html body.portal-docentes-2027 #panelDocumentacionAcademica {
+  --doc01-lista: #f3f7fb;
+  --doc01-opcion: #ffffff;
+  --doc01-borde: #c5d3e0;
+  --doc01-texto: #173d60;
+  --doc01-ayuda: #49657e;
+  --doc01-activo: #16579c;
+  --doc01-seleccion: #e4effb;
+  --doc01-archivo: #e4effb;
+  --doc01-archivo-texto: #153e70;
+}
+html[data-public-theme="dark"] body.portal-docentes-2027 #panelDocumentacionAcademica {
+  --doc01-lista: #13283e;
+  --doc01-opcion: #192e49;
+  --doc01-borde: #4b6481;
+  --doc01-texto: #e9f3ff;
+  --doc01-ayuda: #b5c9df;
+  --doc01-activo: #96c8ff;
+  --doc01-seleccion: #274363;
+  --doc01-archivo: #294b71;
+  --doc01-archivo-texto: #e8f3ff;
+}
+html body.portal-docentes-2027 #panelDocumentacionAcademica .lista-cursos-material-estudio {
+  background: var(--doc01-lista) !important;
+  border-color: var(--doc01-borde) !important;
+}
+html body.portal-docentes-2027 #panelDocumentacionAcademica .opcion-curso-material-estudio {
+  background: var(--doc01-opcion) !important;
+  color: var(--doc01-texto) !important;
+  border-color: var(--doc01-borde) !important;
+}
+html body.portal-docentes-2027 #panelDocumentacionAcademica .opcion-curso-material-estudio span {
+  color: var(--doc01-texto) !important;
+}
+html body.portal-docentes-2027 #panelDocumentacionAcademica .opcion-curso-material-estudio:is(:hover,:has(input:checked)) {
+  background: var(--doc01-seleccion) !important;
+  border-color: var(--doc01-activo) !important;
+}
+html body.portal-docentes-2027 #panelDocumentacionAcademica .opcion-curso-material-estudio:focus-within {
+  outline: 2px solid var(--doc01-activo);
+  outline-offset: 2px;
+}
+html body.portal-docentes-2027 #panelDocumentacionAcademica .opcion-curso-material-estudio input[type="checkbox"] {
+  flex: 0 0 18px;
+  accent-color: var(--doc01-activo);
+  color-scheme: light;
+}
+html[data-public-theme="dark"] body.portal-docentes-2027 #panelDocumentacionAcademica .opcion-curso-material-estudio input[type="checkbox"] {
+  color-scheme: dark;
+}
+html body.portal-docentes-2027 #panelDocumentacionAcademica .ayuda-cursos-material-estudio {
+  color: var(--doc01-ayuda) !important;
+}
+html body.portal-docentes-2027 #panelDocumentacionAcademica #archivoDocumentoAcademico::file-selector-button {
+  background: var(--doc01-archivo) !important;
+  color: var(--doc01-archivo-texto) !important;
+}
