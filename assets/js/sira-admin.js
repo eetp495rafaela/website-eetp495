@@ -940,8 +940,8 @@ async function consultarSituacionAsistenciaAdmin() {
       if (fecha < rangoPeriodo.desde || fecha > rangoPeriodo.hasta) return;
 
       asistencias.push({
-        id: documento.id,
         ...datos,
+        id: documento.id,
       });
     });
 
