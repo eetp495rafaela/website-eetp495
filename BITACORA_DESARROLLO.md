@@ -609,3 +609,8 @@ El titular aprobó 15 convocados por grupo y área de Taller en una toma de asis
 - Selector de Departamentos/Cursos y secciones del PDF: primero los cursos en orden institucional de PrimeroA a SextoC, con las divisiones definidas por el responsable; después las restantes etiquetas en orden alfabético. Solo se muestran etiquetas disponibles; no se crean ni renombran etiquetas.
 - Se conserva el formato de impresión, la separación entre planillas y el módulo compartido de Soporte y Gestión. No se modifican otros selectores, datos, permisos, backend ni ciclo lectivo.
 - Ocho casos de la suite de lógica/HTML aprobados mediante ejecución JavaScript con dependencias simuladas, incluyendo tres nuevos casos de orden. Pendiente comprobación visual del nuevo orden en producción.
+
+### CONT-01 y CONT-02 — Cierre funcional (09/12/2026)
+
+- El responsable confirmó el funcionamiento de la selección múltiple y la generación de planillas independientes en producción, y posteriormente aprobó el orden institucional de cursos y categorías. Ambas mejoras quedan cerradas funcionalmente según su validación. El módulo compartido se aplica a Soporte y Gestión; no se afirma una prueba independiente en cada rol de Gestión.
+- Sin cambios adicionales de código ni datos. Se conserva el diseño de impresión y el ciclo institucional 2026 vigente; 2027 no activado. Continúan los pendientes previamente registrados de DOC-04, RESP-01, REC-09 y AUD-01.
