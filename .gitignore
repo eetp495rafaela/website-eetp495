@@ -186,3 +186,8 @@ secrets/
 
 # Documento local de continuidad de la migración
 /CONTINUIDAD_CHAT_WEBSITE_2027.md
+
+# Cloudflare Wrangler: configuración local, perfiles y caché
+.wrangler/
+.wrangler.local.json
+.dev.vars*
