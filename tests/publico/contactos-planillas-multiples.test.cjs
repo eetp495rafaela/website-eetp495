@@ -6,9 +6,9 @@ const fuente = fs.readFileSync(path.join(__dirname, "../../assets/js/contactos-i
 const inicio = fuente.indexOf("function escaparHtmlAgenda_(");
 const fin = fuente.indexOf("async function generarAgendaContactosImprimible_", inicio);
 assert.ok(inicio >= 0 && fin > inicio);
-const { agruparContactosAgenda_, construirHtmlAgenda_ } = new Function("window", "URL",
+const { agruparContactosAgenda_, construirHtmlAgenda_, etiquetasImprimiblesAgenda_ } = new Function("window", "URL",
   'function normalizarCorreo(v){return String(v||"").trim().toLowerCase()}\n' +
-  fuente.slice(inicio, fin) + "\nreturn {agruparContactosAgenda_,construirHtmlAgenda_};"
+  fuente.slice(inicio, fin) + "\nreturn {agruparContactosAgenda_,construirHtmlAgenda_,etiquetasImprimiblesAgenda_};"
 )({ location: { href: "https://example.org/admin/index.html" } }, URL);
 const contacto = (nombre, etiquetas, correo) => ({
   nombreCompleto: nombre, correo: correo || nombre + "@example.org", dni: "12345678", etiquetasContacto: etiquetas
@@ -54,4 +54,27 @@ test("Selección múltiple sin reunión y controles de selección", () => {
   assert.ok(!html.includes("Fecha de reunión:"));
   assert.ok(fuente.includes('casilla.type = "checkbox"') && fuente.includes("setCustomValidity") && fuente.includes("etiquetasMarcadas"));
   assert.ok(!fuente.includes("selectorEtiqueta"));
+});
+
+test("Cursos en orden escolar exacto y demás etiquetas alfabéticas al final", () => {
+  const esperado = [
+    "PrimeroA","PrimeroB","PrimeroC","PrimeroD","PrimeroE",
+    "SegundoA","SegundoB","SegundoC","SegundoD",
+    "TerceroA","TerceroB","TerceroC",
+    "CuartoA","CuartoB","CuartoC",
+    "QuintoA","QuintoB","QuintoC",
+    "SextoA","SextoB","SextoC",
+    "Administracion","Artistica","Concejo","Docentes","Tutores"
+  ];
+  const mezcladas = [...esperado].reverse();
+  assert.deepEqual(etiquetasImprimiblesAgenda_([contacto("Prueba", mezcladas)]), esperado);
+});
+test("Solo etiquetas presentes; orden escolar sin distinguir mayúsculas", () => {
+  const datos = [contacto("Prueba", ["Tutores","cuartoB","PrimeroE","Administracion","PRIMEROE"])];
+  assert.deepEqual(etiquetasImprimiblesAgenda_(datos), ["PrimeroE","cuartoB","Administracion","Tutores"]);
+});
+test("El PDF respeta orden escolar y categorías, sin importar orden de selección", () => {
+  const datos = [contacto("Prueba", ["CuartoA","PrimeroB","Tutores","Administracion"])];
+  const html = construirHtmlAgenda_(datos, { esReunion:false, etiquetas:["Tutores","CuartoA","Administracion","PrimeroB"] });
+  assert.deepEqual(secciones(html).map(x=>x.match(/Departamento\/Curso: ([^<]+)/)[1]), ["PrimeroB","CuartoA","Administracion","Tutores"]);
 });

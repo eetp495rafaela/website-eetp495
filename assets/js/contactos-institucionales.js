@@ -468,6 +468,23 @@ function contactosImprimiblesAgenda_(contactos) {
   );
 }
 
+// Orden institucional de los cursos; las demás etiquetas van al final, alfabéticamente.
+const ORDEN_CURSOS_AGENDA_ = new Map([
+  "PrimeroA", "PrimeroB", "PrimeroC", "PrimeroD", "PrimeroE",
+  "SegundoA", "SegundoB", "SegundoC", "SegundoD",
+  "TerceroA", "TerceroB", "TerceroC",
+  "CuartoA", "CuartoB", "CuartoC",
+  "QuintoA", "QuintoB", "QuintoC",
+  "SextoA", "SextoB", "SextoC",
+].map((nombre, indice) => [nombre.toLocaleLowerCase("es"), indice]));
+
+function compararEtiquetasAgenda_(a, b) {
+  const ordenA = ORDEN_CURSOS_AGENDA_.get(String(a).trim().toLocaleLowerCase("es")) ?? Infinity;
+  const ordenB = ORDEN_CURSOS_AGENDA_.get(String(b).trim().toLocaleLowerCase("es")) ?? Infinity;
+  if (ordenA !== ordenB) return ordenA < ordenB ? -1 : 1;
+  return a.localeCompare(b, "es", { sensitivity: "base" });
+}
+
 function etiquetasImprimiblesAgenda_(contactos) {
   const etiquetas = new Map();
   contactosImprimiblesAgenda_(contactos).forEach((contacto) => {
@@ -477,9 +494,7 @@ function etiquetasImprimiblesAgenda_(contactos) {
       if (nombre && !etiquetas.has(clave)) etiquetas.set(clave, nombre);
     });
   });
-  return [...etiquetas.values()].sort((a, b) =>
-    a.localeCompare(b, "es", { sensitivity: "base" })
-  );
+  return [...etiquetas.values()].sort(compararEtiquetasAgenda_);
 }
 
 // Cada etiqueta conserva su propio conjunto de contactos, incluso si se superponen.
@@ -492,8 +507,10 @@ function agruparContactosAgenda_(contactos, etiquetas = []) {
   const claves = [...new Set(etiquetas.map(etiqueta =>
     String(etiqueta).trim().toLocaleLowerCase("es")
   ))];
-  return claves.map(clave => {
-    if (!disponibles.has(clave)) throw new Error("Departamento/Curso no disponible.");
+  if (claves.some(clave => !disponibles.has(clave))) {
+    throw new Error("Departamento/Curso no disponible.");
+  }
+  return claves.sort((a, b) => compararEtiquetasAgenda_(disponibles.get(a), disponibles.get(b))).map(clave => {
     return {
       etiqueta: disponibles.get(clave),
       contactos: imprimibles.filter(contacto => contacto.etiquetasContacto.some(
