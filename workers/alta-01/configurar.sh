@@ -60,10 +60,40 @@ PY
     w deploy --config "$CFG"
     echo "Prueba temporal: un solo correo técnico. Revisá Gmail y ejecutá activar al recibirlo."
     ;;
+
+  actualizar)
+    [ -f "$CFG" ] || { echo "Falta configuración local." >&2; exit 1; }
+    KEY="${2:-}"
+    [ -f "$KEY" ] || { echo 'Indicá la ruta del JSON privado de ALTA-01.' >&2; exit 1; }
+    python3 - "$KEY" <<'PY'
+import json, sys
+from pathlib import Path
+p=Path(sys.argv[1]).resolve()
+assert Path.cwd().parent.parent not in p.parents, "La clave debe estar fuera del repositorio"
+c=json.load(open(".wrangler.local.json"))
+assert c["name"]=="eetp495-alta-01" and c["vars"]["ALTA_MODE"]=="produccion"
+assert c["triggers"]["crons"]==["0 11 * * *"] and not c["workers_dev"] and not c["preview_urls"]
+assert c["d1_databases"][0]["database_name"]=="eetp495-alta-01"
+print("Configuración actual de producción validada.")
+PY
+    node --test alta-01.test.mjs store.test.mjs
+    w whoami
+    node --input-type=module - "$KEY" <<'JS'
+import {readFileSync} from "node:fs";
+import {obtenerToken,contarPendientes} from "./core.mjs";
+const token=await obtenerToken(readFileSync(process.argv[2],"utf8"));
+console.log("Firestore: solicitudes PENDIENTES =",await contarPendientes(token));
+JS
+    ACCOUNT=$(python3 -c 'import json;print(json.load(open(".wrangler.local.json"))["account_id"])')
+    DATABASE=$(python3 -c 'import json;print(json.load(open(".wrangler.local.json"))["d1_databases"][0]["database_id"])')
+    generar_config produccion "$ACCOUNT" "$DATABASE"
+    w deploy --config "$CFG"
+    echo "ALTA-02: recordatorio diario consolidado desplegado. No se reenviaron secretos."
+    ;;
   activar|pausa|estado)
     [ -f "$CFG" ] || { echo "Falta configuración local." >&2; exit 1; }
     if [ "$1" = estado ]; then
-      w d1 execute eetp495-alta-01 --remote --config "$CFG" --command "SELECT estado,error,count(*) cantidad FROM alta_avisos GROUP BY estado,error; SELECT estado,error,actualizado FROM alta_avisos WHERE clave='test-alta-01-v1'; SELECT fecha FROM alta_marca WHERE id=1; SELECT clave,estado,error,actualizado FROM alta_avisos WHERE estado IN ('ENVIANDO','INCIERTO');"
+      w d1 execute eetp495-alta-01 --remote --config "$CFG" --json --command "SELECT clave,estado,error,actualizado FROM alta_avisos WHERE clave='test-alta-01-v1' OR clave LIKE 'diario:%' ORDER BY fecha DESC LIMIT 15;"
       exit
     fi
     ACCOUNT=$(python3 -c 'import json;print(json.load(open(".wrangler.local.json"))["account_id"])')
@@ -79,5 +109,5 @@ PY
     fi
     w deploy --config "$CFG"
     ;;
-  *) echo 'Uso: bash configurar.sh prueba /ruta/privada/clave.json | activar | estado | pausa'; exit 1;;
+  *) echo 'Uso: bash configurar.sh prueba /ruta/privada/clave.json | actualizar /ruta/privada/clave.json | activar | estado | pausa'; exit 1;;
 esac
