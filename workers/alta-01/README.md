@@ -16,6 +16,10 @@ Valida configuración de producción, ejecuta pruebas Node.js 22.13+, muestra cu
 
 Referencias: https://firebase.google.com/docs/firestore/query-data/aggregation-queries y https://firebase.google.com/docs/firestore/reference/rest/v1/projects.databases.documents/runAggregationQuery
 
+## Estado operativo ALTA-02 — 10/12/2026
+
+20/20 pruebas confirmadas en la laptop institucional. COUNT real: 1 pendiente. Actualización remota exitosa, versión `94831722-1564-46de-b10f-5c25fe2d482e`, modo produccion, cron `0 11 * * *`. Sin recrear D1 ni reenviar secretos. Primera revisión diaria prevista 11/12/2026 a las 08:00 Argentina; pendiente verificar recepción del correo consolidado y retirar la solicitud personal de prueba. El conteo se realiza de nuevo al ejecutar el cron.
+
 ## Historial ALTA-01 — instalación original
 
 Lo siguiente es histórico. Intervalo, cola individual y máximo de 15 correos por revisión fueron sustituidos por ALTA-02.
