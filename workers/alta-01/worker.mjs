@@ -1,6 +1,6 @@
 import { CRON,TEST_ID,obtenerToken,consultarSolicitudes,ejecutarRevision } from "./core.mjs";
 export function crearStore(db) {
-  const sql = (q,...args)=>db.prepare(q).bind(...args);
+  const sql = (q,...args)=>{const stmt=db.prepare(q);return args.length?stmt.bind(...args):stmt;};
   const now = "strftime('%Y-%m-%dT%H:%M:%fZ','now')";
   return {
     async marca(){return (await sql("SELECT fecha FROM alta_marca WHERE id=1").first())?.fecha;},
@@ -8,10 +8,11 @@ export function crearStore(db) {
     async encolarPrueba(evento){await sql("INSERT OR IGNORE INTO alta_avisos(clave,fecha,estado) VALUES(?,?,'PENDIENTE')",evento.clave,evento.fecha).run();},
     async encolarYAvanzar(eventos,hasta){
       // JSON1 evita un statement o un parámetro SQL por estudiante.
-      await db.batch([
+      const resultados = await db.batch([
         sql("INSERT OR IGNORE INTO alta_avisos(clave,fecha,estado) SELECT json_extract(value,'$.clave'),json_extract(value,'$.fecha'),'PENDIENTE' FROM json_each(?)",JSON.stringify(eventos)),
         sql("INSERT INTO alta_marca(id,fecha) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET fecha=excluded.fecha WHERE excluded.fecha>alta_marca.fecha",hasta)
       ]);
+      if (!resultados.every(r=>r.success)) throw Error("No se confirmó la cola D1");
     },
     async pendientes(limite){return (await sql("SELECT clave,fecha FROM alta_avisos WHERE estado='PENDIENTE' AND clave<>? ORDER BY fecha,clave LIMIT ?",TEST_ID,limite).all()).results;},
     async reservar(clave){return (await sql("UPDATE alta_avisos SET estado='ENVIANDO',intentos=intentos+1,error=NULL,actualizado="+now+" WHERE clave=? AND estado='PENDIENTE'",clave).run()).meta.changes===1;},
