@@ -9,7 +9,7 @@ export function crearStore(db) {
     async encolarYAvanzar(eventos,hasta){
       // JSON1 evita un statement o un parámetro SQL por estudiante.
       const resultados = await db.batch([
-        sql("INSERT OR IGNORE INTO alta_avisos(clave,fecha,estado) SELECT json_extract(value,'$.clave'),json_extract(value,'$.fecha'),'PENDIENTE' FROM json_each(?)",JSON.stringify(eventos)),
+        sql("INSERT INTO alta_avisos(clave,fecha,estado) SELECT json_extract(value,'$.clave'),json_extract(value,'$.fecha'),'PENDIENTE' FROM json_each(?) WHERE 1 ON CONFLICT(clave) DO NOTHING",JSON.stringify(eventos)),
         sql("INSERT INTO alta_marca(id,fecha) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET fecha=excluded.fecha WHERE excluded.fecha>alta_marca.fecha",hasta)
       ]);
       if (!resultados.every(r=>r.success)) throw Error("No se confirmó la cola D1");
