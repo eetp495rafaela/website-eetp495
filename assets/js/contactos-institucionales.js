@@ -482,11 +482,33 @@ function etiquetasImprimiblesAgenda_(contactos) {
   );
 }
 
+// Cada etiqueta conserva su propio conjunto de contactos, incluso si se superponen.
+function agruparContactosAgenda_(contactos, etiquetas = []) {
+  const imprimibles = contactosImprimiblesAgenda_(contactos);
+  const disponibles = new Map(etiquetasImprimiblesAgenda_(imprimibles).map(
+    etiqueta => [etiqueta.toLocaleLowerCase("es"), etiqueta]
+  ));
+  if (!etiquetas.length) return [{ etiqueta: "", contactos: imprimibles }];
+  const claves = [...new Set(etiquetas.map(etiqueta =>
+    String(etiqueta).trim().toLocaleLowerCase("es")
+  ))];
+  return claves.map(clave => {
+    if (!disponibles.has(clave)) throw new Error("Departamento/Curso no disponible.");
+    return {
+      etiqueta: disponibles.get(clave),
+      contactos: imprimibles.filter(contacto => contacto.etiquetasContacto.some(
+        valor => String(valor).trim().toLocaleLowerCase("es") === clave
+      )),
+    };
+  });
+}
+
 function solicitarDatosReunionAgenda_(etiquetasDisponibles) {
   return new Promise((resolver) => {
     const dialogo = document.createElement("dialog");
     const estilo = document.createElement("style");
     estilo.textContent = ".agenda-modal{position:fixed!important;top:50%!important;left:50%!important;right:auto!important;bottom:auto!important;inset-block-start:50%!important;inset-inline-start:50%!important;transform:translate(-50%,-50%)!important;margin:0!important;box-sizing:border-box;border:0!important;border-radius:14px;max-width:min(95vw,520px);width:100%;max-height:calc(100dvh - 32px);overflow-y:auto;padding:24px;color:#193954!important;background:#fff!important;box-shadow:0 12px 40px #0004}.agenda-modal::backdrop{background:rgba(10,28,48,.65)}.agenda-modal label{display:block;margin:12px 0 5px;font-weight:650}.agenda-modal input:not([type=radio]){box-sizing:border-box;width:100%;padding:10px;border:1px solid #9aaebe;border-radius:7px;font:inherit;color:#193954;background:white}.agenda-modal .agenda-opciones{display:flex;gap:20px;align-items:center;margin:14px 0}.agenda-modal .agenda-opciones label{margin:0;display:flex;gap:7px;align-items:center}.agenda-modal .agenda-opciones input[type=radio]{appearance:auto!important;width:21px!important;height:21px!important;min-width:21px!important;min-height:21px!important;margin:0!important;accent-color:#347fcb;cursor:pointer;flex-shrink:0}.agenda-modal .agenda-botones{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}.agenda-modal button{padding:10px 15px;border-radius:7px;border:1px solid #a8b8c9;cursor:pointer;font-weight:700}.agenda-modal button[type=submit]{color:white;background:#073683;border-color:#073683}.agenda-modal select{box-sizing:border-box;width:100%;padding:10px;border:1px solid #9aaebe;border-radius:7px;font:inherit;color:#193954;background:white}.agenda-modal [hidden]{display:none!important}html[data-public-theme='dark'] .agenda-modal{color-scheme:dark;color:#e4efff!important;background:#172b43!important;box-shadow:0 16px 48px #0009}html[data-public-theme='dark'] .agenda-modal h2,html[data-public-theme='dark'] .agenda-modal p,html[data-public-theme='dark'] .agenda-modal label{color:#e4efff!important}html[data-public-theme='dark'] .agenda-modal input:not([type=radio]),html[data-public-theme='dark'] .agenda-modal select{background:#10233a!important;color:#e4efff!important;border-color:#65809e!important}html[data-public-theme='dark'] .agenda-modal input::placeholder{color:#b5c9df!important}html[data-public-theme='dark'] .agenda-modal button[type=submit]{background:#347fcb!important;border-color:#347fcb!important;color:#fff!important}html[data-public-theme='dark'] .agenda-modal button.agenda-cancelar{background:#273d56!important;border-color:#65809e!important;color:#e4efff!important}";
+    estilo.textContent += ".agenda-modal .agenda-lista-etiquetas{max-height:180px;overflow:auto;padding:6px 10px;border:1px solid #9aaebe;border-radius:7px}.agenda-modal .agenda-lista-etiquetas label{display:flex;gap:9px;align-items:center;margin:0;padding:6px 0;cursor:pointer}.agenda-modal .agenda-lista-etiquetas input[type=checkbox]{appearance:auto!important;width:19px!important;height:19px!important;min-width:19px!important;padding:0!important;margin:0!important;accent-color:#347fcb;flex-shrink:0;cursor:pointer}.agenda-modal .agenda-ayuda-etiquetas{font-size:12px;margin:5px 0 8px}html[data-public-theme='dark'] .agenda-modal .agenda-lista-etiquetas{border-color:#65809e;background:#10233a}";
     dialogo.className = "agenda-modal";
     dialogo.setAttribute("aria-label", "Opciones de la planilla de asistencia");
     dialogo.innerHTML = '<form><h2 style="margin:0;font-size:21px">Generar planilla de asistencia</h2>' +
@@ -501,8 +523,9 @@ function solicitarDatosReunionAgenda_(etiquetasDisponibles) {
       '</div><div class="agenda-alcance"><label for="agenda-alcance">Contactos que se incluirán</label>' +
       '<select id="agenda-alcance" name="alcance"><option value="">Todos los contactos activos</option>' +
       '<option value="etiqueta">Elegir Departamento/Curso</option></select>' +
-      '<div class="agenda-elegir-etiqueta" hidden><label for="agenda-etiqueta">Departamento/Curso</label>' +
-      '<select id="agenda-etiqueta" name="etiqueta"><option value="">Seleccionar Departamento/Curso</option></select></div></div>' +
+      '<div class="agenda-elegir-etiqueta" hidden><label id="agenda-etiquetas-titulo">Departamentos/Cursos</label>' +
+      '<p class="agenda-ayuda-etiquetas">Marcá uno o varios. Cada opción comienza en una hoja nueva.</p>' +
+      '<div class="agenda-lista-etiquetas" role="group" aria-labelledby="agenda-etiquetas-titulo"></div></div></div>' +
       '<div class="agenda-botones"><button type="button" class="agenda-cancelar">Cancelar</button>' +
       '<button type="submit">Generar planilla</button></div></form>';
     document.head.appendChild(estilo);
@@ -511,19 +534,35 @@ function solicitarDatosReunionAgenda_(etiquetasDisponibles) {
     const campos = dialogo.querySelector(".agenda-campos");
     const entradas = [...campos.querySelectorAll("input")];
     const alcance = formulario.elements.alcance;
-    const selectorEtiqueta = formulario.elements.etiqueta;
     const cajaEtiqueta = dialogo.querySelector(".agenda-elegir-etiqueta");
-    etiquetasDisponibles.forEach((etiqueta) => {
-      const opcion = document.createElement("option");
-      opcion.value = etiqueta;
-      opcion.textContent = etiqueta;
-      selectorEtiqueta.appendChild(opcion);
+    const listaEtiquetas = cajaEtiqueta.querySelector(".agenda-lista-etiquetas");
+    const casillas = etiquetasDisponibles.map((etiqueta) => {
+      const rotulo = document.createElement("label");
+      const casilla = document.createElement("input");
+      casilla.type = "checkbox";
+      casilla.name = "etiquetas";
+      casilla.value = etiqueta;
+      casilla.disabled = true;
+      rotulo.append(casilla, document.createTextNode(etiqueta));
+      listaEtiquetas.appendChild(rotulo);
+      return casilla;
     });
-    alcance.addEventListener("change", () => {
+    alcance.querySelector('option[value="etiqueta"]').disabled = !casillas.length;
+    const etiquetasMarcadas = () => alcance.value === "etiqueta"
+      ? casillas.filter(casilla => casilla.checked).map(casilla => casilla.value)
+      : [];
+    const validarEtiquetas = () => {
       const elegir = alcance.value === "etiqueta";
       cajaEtiqueta.hidden = !elegir;
-      selectorEtiqueta.required = elegir;
-      if (elegir) selectorEtiqueta.focus();
+      casillas.forEach(casilla => { casilla.disabled = !elegir; });
+      if (casillas.length) casillas[0].setCustomValidity(
+        elegir && !etiquetasMarcadas().length ? "Seleccioná al menos un Departamento/Curso." : ""
+      );
+    };
+    casillas.forEach(casilla => casilla.addEventListener("change", validarEtiquetas));
+    alcance.addEventListener("change", () => {
+      validarEtiquetas();
+      if (alcance.value === "etiqueta") casillas[0]?.focus();
     });
     let terminado = false;
     const finalizar = (resultado) => {
@@ -546,13 +585,14 @@ function solicitarDatosReunionAgenda_(etiquetasDisponibles) {
     dialogo.addEventListener("cancel", (evento) => { evento.preventDefault(); finalizar(null); });
     formulario.addEventListener("submit", (evento) => {
       evento.preventDefault();
-      const etiquetaSeleccionada = alcance.value === "etiqueta" ? selectorEtiqueta.value : "";
-      if (alcance.value === "etiqueta" && !etiquetaSeleccionada) {
-        selectorEtiqueta.reportValidity();
+      const etiquetasSeleccionadas = etiquetasMarcadas();
+      if (alcance.value === "etiqueta" && !etiquetasSeleccionadas.length) {
+        validarEtiquetas();
+        casillas[0]?.reportValidity();
         return;
       }
       if (formulario.elements.reunion.value === "no") {
-        finalizar({ esReunion: false, etiqueta: etiquetaSeleccionada });
+        finalizar({ esReunion: false, etiquetas: etiquetasSeleccionadas });
         return;
       }
       const hora = formulario.elements.hora.value.trim();
@@ -563,7 +603,7 @@ function solicitarDatosReunionAgenda_(etiquetasDisponibles) {
       }
       finalizar({
         esReunion: true,
-        etiqueta: etiquetaSeleccionada,
+        etiquetas: etiquetasSeleccionadas,
         fecha: formulario.elements.fecha.value,
         horario: hora,
         lugar: formulario.elements.lugar.value.trim(),
@@ -575,7 +615,7 @@ function solicitarDatosReunionAgenda_(etiquetasDisponibles) {
   });
 }
 
-function construirHtmlAgenda_(contactos, datosReunion = { esReunion: false }) {
+function construirPlanillaAgenda_(contactos, datosReunion, logo, fechaGeneracion) {
   const comparar = new Intl.Collator("es", { sensitivity: "base", numeric: true });
   // Excluir exclusivamente las dos cuentas técnicas de esta planilla.
   // Los docentes con rol Soporte deben seguir apareciendo.
@@ -609,6 +649,39 @@ function construirHtmlAgenda_(contactos, datosReunion = { esReunion: false }) {
     ).join("");
 
   const faltantesDni = ordenados.filter((contacto) => !obtenerDniAgenda_(contacto)).length;
+  return [
+    '<main><header><img src="' + escaparHtmlAgenda_(logo) + '" alt="Escudo E.E.T.P. N.º 495">',
+    '<div><h1>E.E.T.P. N.º 495 “Malvinas Argentinas”</h1>',
+    '<p class="subtitulo">Planilla de asistencia · ' +
+      (datosReunion.esReunion ? 'Reunión' : 'Listado institucional') + ' · ' +
+      ordenados.length + ' usuarios activos (sin alumnado)' +
+      (datosReunion.etiqueta ? ' · Departamento/Curso: ' + escaparHtmlAgenda_(datosReunion.etiqueta) : '') +
+      '<br>Generada el ' + escaparHtmlAgenda_(fechaGeneracion) + '</p></div></header>',
+    datosReunion.esReunion
+      ? '<div class="datos-reunion"><span><strong>Fecha de reunión:</strong> ' +
+        escaparHtmlAgenda_(datosReunion.fecha.split("-").reverse().join("/")) + '</span>' +
+        '<span><strong>Horario:</strong> ' + escaparHtmlAgenda_(datosReunion.horario) + '</span>' +
+        '<span><strong>Lugar:</strong> ' + escaparHtmlAgenda_(datosReunion.lugar) + '</span>' +
+        '<span><strong>Motivo:</strong> ' + escaparHtmlAgenda_(datosReunion.motivo) + '</span></div>'
+      : '',
+    '<div class="tabla-scroll"><table class="planilla">',
+    '<colgroup><col class="nombre"><col class="dni"><col class="correo"><col class="firma"><col class="constancia"><col class="escuela"></colgroup>',
+    '<thead><tr><th scope="col">APELLIDO Y NOMBRE</th><th scope="col">DNI</th>',
+    '<th scope="col">CORREO</th><th scope="col">FIRMA</th>',
+    '<th scope="col">CONSTANCIA</th><th scope="col">ESCUELA</th></tr></thead>',
+    filas, '</table></div>',
+    faltantesDni
+      ? '<p class="observacion">DNI pendientes de completar: ' + faltantesDni +
+        '. Las celdas vacías pueden completarse a mano.</p>'
+      : '',
+    '<footer>Uso institucional · Fuente: Portal Institucional · No incluye alumnado ni usuarios inactivos. ' +
+      'Documento con datos personales: conservar y distribuir únicamente entre personal autorizado.</footer>',
+    '</main>',
+  ].join("\n");
+}
+
+function construirHtmlAgenda_(contactos, datosReunion = { esReunion: false }) {
+  const grupos = agruparContactosAgenda_(contactos, datosReunion.etiquetas || (datosReunion.etiqueta ? [datosReunion.etiqueta] : []));
   const logo = new URL("../assets/img/logo.png", window.location.href).href;
   const fechaGeneracion = new Intl.DateTimeFormat("es-AR", {
     day: "2-digit", month: "2-digit", year: "numeric",
@@ -643,7 +716,7 @@ function construirHtmlAgenda_(contactos, datosReunion = { esReunion: false }) {
     ".observacion{font-size:10px;color:#4c6275;margin:10px 0 0}",
     "footer{margin-top:12px;color:#657d91;font-size:9px;line-height:1.4}",
     "@page{size:A4 landscape;margin:11mm 10mm}",
-    "@media print{body{background:#fff}main{max-width:none;margin:0;padding:0;box-shadow:none}.barra{display:none}.tabla-scroll{overflow:visible}.planilla{min-width:0;width:100%}.planilla thead{display:table-header-group}.planilla tbody{display:table-row-group}.planilla tr{break-inside:avoid;page-break-inside:avoid}.planilla .fila-letra{break-after:avoid;page-break-after:avoid}header{break-after:avoid}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}",
+    "@media print{main+main{break-before:page;page-break-before:always}body{background:#fff}main{max-width:none;margin:0;padding:0;box-shadow:none}.barra{display:none}.tabla-scroll{overflow:visible}.planilla{min-width:0;width:100%}.planilla thead{display:table-header-group}.planilla tbody{display:table-row-group}.planilla tr{break-inside:avoid;page-break-inside:avoid}.planilla .fila-letra{break-after:avoid;page-break-after:avoid}header{break-after:avoid}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}",
     "@media screen and (max-width:700px){.barra{flex-direction:column;align-items:stretch}main{margin:10px;padding:16px}.datos-reunion{gap:8px}}",
   ].join("");
 
@@ -653,33 +726,8 @@ function construirHtmlAgenda_(contactos, datosReunion = { esReunion: false }) {
     '<title>Planilla de asistencia - Reunión plenaria | E.E.T.P. N.º 495</title><style>' + estilos + '</style></head><body>',
     '<div class="barra"><strong>Planilla de asistencia - Vista imprimible</strong>',
     '<button type="button" onclick="window.print()">Imprimir / Guardar PDF</button></div>',
-    '<main><header><img src="' + escaparHtmlAgenda_(logo) + '" alt="Escudo E.E.T.P. N.º 495">',
-    '<div><h1>E.E.T.P. N.º 495 “Malvinas Argentinas”</h1>',
-    '<p class="subtitulo">Planilla de asistencia · ' +
-      (datosReunion.esReunion ? 'Reunión' : 'Listado institucional') + ' · ' +
-      ordenados.length + ' usuarios activos (sin alumnado)' +
-      (datosReunion.etiqueta ? ' · Departamento/Curso: ' + escaparHtmlAgenda_(datosReunion.etiqueta) : '') +
-      '<br>Generada el ' + escaparHtmlAgenda_(fechaGeneracion) + '</p></div></header>',
-    datosReunion.esReunion
-      ? '<div class="datos-reunion"><span><strong>Fecha de reunión:</strong> ' +
-        escaparHtmlAgenda_(datosReunion.fecha.split("-").reverse().join("/")) + '</span>' +
-        '<span><strong>Horario:</strong> ' + escaparHtmlAgenda_(datosReunion.horario) + '</span>' +
-        '<span><strong>Lugar:</strong> ' + escaparHtmlAgenda_(datosReunion.lugar) + '</span>' +
-        '<span><strong>Motivo:</strong> ' + escaparHtmlAgenda_(datosReunion.motivo) + '</span></div>'
-      : '',
-    '<div class="tabla-scroll"><table class="planilla">',
-    '<colgroup><col class="nombre"><col class="dni"><col class="correo"><col class="firma"><col class="constancia"><col class="escuela"></colgroup>',
-    '<thead><tr><th scope="col">APELLIDO Y NOMBRE</th><th scope="col">DNI</th>',
-    '<th scope="col">CORREO</th><th scope="col">FIRMA</th>',
-    '<th scope="col">CONSTANCIA</th><th scope="col">ESCUELA</th></tr></thead>',
-    filas, '</table></div>',
-    faltantesDni
-      ? '<p class="observacion">DNI pendientes de completar: ' + faltantesDni +
-        '. Las celdas vacías pueden completarse a mano.</p>'
-      : '',
-    '<footer>Uso institucional · Fuente: Portal Institucional · No incluye alumnado ni usuarios inactivos. ' +
-      'Documento con datos personales: conservar y distribuir únicamente entre personal autorizado.</footer>',
-    '</main></body></html>',
+    ...grupos.map(grupo => construirPlanillaAgenda_(grupo.contactos, { ...datosReunion, etiqueta: grupo.etiqueta }, logo, fechaGeneracion)),
+    '</body></html>',
   ].join("\n");
 }
 
@@ -705,13 +753,8 @@ async function generarAgendaContactosImprimible_() {
     const datosReunion = await solicitarDatosReunionAgenda_(etiquetasImprimiblesAgenda_(contactos));
     if (!datosReunion) return;
 
-    const etiqueta = String(datosReunion.etiqueta || "").trim().toLocaleLowerCase("es");
-    const seleccionados = etiqueta
-      ? contactos.filter((contacto) => contacto.etiquetasContacto.some(
-          (valor) => String(valor).trim().toLocaleLowerCase("es") === etiqueta
-        ))
-      : contactos;
-    if (!seleccionados.length) {
+    const grupos = agruparContactosAgenda_(contactos, datosReunion.etiquetas);
+    if (!grupos.length || grupos.some(grupo => !grupo.contactos.length)) {
       mostrarMensaje("No hay contactos activos para el Departamento/Curso elegido.", "error");
       return;
     }
@@ -722,10 +765,13 @@ async function generarAgendaContactosImprimible_() {
       return;
     }
     ventana.document.open();
-    ventana.document.write(construirHtmlAgenda_(seleccionados, datosReunion));
+    ventana.document.write(construirHtmlAgenda_(contactos, datosReunion));
     ventana.document.close();
     ventana.focus();
-    mostrarMensaje("Agenda preparada con " + seleccionados.length + " contactos.", "ok");
+    const total = grupos.reduce((suma, grupo) => suma + grupo.contactos.length, 0);
+    mostrarMensaje(grupos.length === 1
+      ? "Agenda preparada con " + total + " contactos."
+      : "Agenda preparada con " + grupos.length + " planillas y " + total + " filas de contactos.", "ok");
   } catch (error) {
     console.error("Error al generar la agenda institucional:", error);
     mostrarMensaje(error?.message || "No se pudo generar la agenda.", "error");
