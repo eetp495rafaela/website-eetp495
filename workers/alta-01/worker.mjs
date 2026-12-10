@@ -37,7 +37,7 @@ export default {
     try {
       const resumen=await ejecutarRevision({store:crearStore(env.DB),email:env.EMAIL,consultar,desde:env.ALTA_DESDE,hasta,modo});
       console.log("ALTA-01",JSON.stringify(resumen));
-      if(resumen.inciertos||resumen.reintentos||resumen.cola?.INCIERTO||resumen.cola?.ENVIANDO) throw Error("ALTA-01 requiere revisar estados de envío");
+      if(resumen.inciertos||resumen.reintentos||["INCIERTO","ENVIANDO"].includes(resumen.estado)||resumen.cola?.INCIERTO||resumen.cola?.ENVIANDO) throw Error("ALTA-01 requiere revisar estados de envío");
     } catch(error) {
       // No registrar respuestas HTTP, credenciales, tokens ni datos de estudiantes.
       console.error("ALTA-01: ejecución no completada; revisar configuración y D1");
