@@ -602,3 +602,10 @@ El titular aprobó 15 convocados por grupo y área de Taller en una toma de asis
 - Una sola vista imprimible/PDF con una planilla independiente por etiqueta seleccionada (orden del listado); cada planilla comienza en una hoja nueva y conserva su propio conjunto de contactos, encabezado, datos de reunión, agrupación alfabética, seis columnas, dimensiones, estilos y pie vigentes. Un contacto perteneciente a varias etiquetas seleccionadas aparece en cada una; no se incluyen contactos ajenos ni se alteran las exclusiones previas.
 - Se actualizan las versiones del módulo compartido en ambos portales. Sin cambios de backend, permisos, consultas de autorización, datos, reglas ni ciclo lectivo.
 - Sintaxis y 11 comprobaciones JavaScript con datos ficticios aprobadas, incluidas equivalencia del HTML previo para todos/una etiqueta (salvo regla de salto), separación de secciones, exclusiones y contactos compartidos. Se incorpora suite de 5 casos en tests/publico/contactos-planillas-multiples.test.cjs, comprobados con ejecución JavaScript y dependencias simuladas. Pendiente validación del modal y paginación PDF reales en navegador por el responsable.
+
+## 2026-12-09 — CONT-02 · Orden institucional de cursos
+
+- CONT-01 aprobado por el responsable mediante prueba en producción.
+- Selector de Departamentos/Cursos y secciones del PDF: primero los cursos en orden institucional de PrimeroA a SextoC, con las divisiones definidas por el responsable; después las restantes etiquetas en orden alfabético. Solo se muestran etiquetas disponibles; no se crean ni renombran etiquetas.
+- Se conserva el formato de impresión, la separación entre planillas y el módulo compartido de Soporte y Gestión. No se modifican otros selectores, datos, permisos, backend ni ciclo lectivo.
+- Ocho casos de la suite de lógica/HTML aprobados mediante ejecución JavaScript con dependencias simuladas, incluyendo tres nuevos casos de orden. Pendiente comprobación visual del nuevo orden en producción.
