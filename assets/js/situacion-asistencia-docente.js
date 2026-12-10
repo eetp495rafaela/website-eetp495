@@ -1329,8 +1329,8 @@ async function consultarSituacionAsistencia() {
         }
 
         asistenciasPorId.set(documento.id, {
-          id: documento.id,
           ...datos,
+          id: documento.id,
         });
       });
     });
