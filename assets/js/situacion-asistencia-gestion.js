@@ -1,4 +1,5 @@
 import { obtenerCicloVigente } from "./ciclo-lectivo.js";
+import { filtrarHistorialAsistencia, detalleHistorialAsistencia } from "./historial-asistencia-core.mjs?v=est-02";
 
 import {
   initializeApp,
@@ -338,6 +339,7 @@ function renderizarTablaSituacion(estudiantes, cursoNombre, tipoSeleccionado) {
       <h3>Situación de asistencia - ${cursoNombre}</h3>
 
       <p>${obtenerEtiquetaTipo(tipoSeleccionado)}</p>
+      <p>Nómina actual · Historial del período, incluidos cursos y grupos anteriores.</p>
     </div>
 
     <div class="resumen-situacion-asistencia">
@@ -574,8 +576,6 @@ async function consultarSituacionAsistencia() {
     resultado.forEach((documento) => {
       const datos = documento.data();
 
-      if (datos.cursoId !== cursoId) return;
-
       if (
         datos.fecha < rangoPeriodo.desde ||
         datos.fecha > rangoPeriodo.hasta
@@ -589,7 +589,18 @@ async function consultarSituacionAsistencia() {
       });
     });
 
-    const estudiantes = agruparSituacionPorEstudiante(asistencias);
+    const resultadoNomina = await getDocs(query(
+      collection(db, "usuarios"),
+      where("rol", "==", "ALUMNO"),
+      where("estado", "==", "ACTIVO"),
+      where("tipoVinculo", "==", "CURSANDO"),
+      where("cursoId", "==", cursoId),
+    ));
+    const nomina = resultadoNomina.docs.map(documento => ({ ...documento.data(), id: documento.id }));
+    const historial = filtrarHistorialAsistencia(asistencias, nomina, {
+      cicloLectivo, tipo, desde: rangoPeriodo.desde, hasta: rangoPeriodo.hasta,
+    });
+    const estudiantes = agruparSituacionPorEstudiante(historial);
 
     renderizarTablaSituacion(estudiantes, cursoNombre || "Curso", tipo);
   } catch (error) {
@@ -889,6 +900,7 @@ function renderizarDetalleAsistenciaGestion() {
   vistaDetalleAsistenciaGestion.innerHTML = `
     <div class="encabezado-detalle-asistencia-gestion">
       <h3>${escaparHtmlDetalleAsistenciaGestion(nombreEstudiante)}</h3>
+      <p>Historial del período en todos los cursos y grupos.</p>
     </div>
 
     <div class="filtros-estado-detalle-asistencia" role="group" aria-label="Filtrar detalle por estado">
@@ -906,6 +918,7 @@ function renderizarDetalleAsistenciaGestion() {
               <thead>
                 <tr>
                   <th>Fecha</th>
+                  <th>Curso / grupo de origen</th>
                   <th>Estado</th>
                 </tr>
               </thead>
@@ -919,6 +932,7 @@ function renderizarDetalleAsistenciaGestion() {
                             registro.fecha,
                           ),
                         )}</td>
+                        <td>${escaparHtmlDetalleAsistenciaGestion(registro.origen || "—")}</td>
                         <td>${escaparHtmlDetalleAsistenciaGestion(
                           etiquetaEstadoDetalleAsistenciaGestion(
                             registro.estado,
@@ -1027,52 +1041,9 @@ async function consultarDetalleAsistenciaGestion() {
     );
 
     const resultado = await getDocs(consultaAsistencias);
-    const registros = [];
-    const nombreEstudiante = String(estudiante.nombreCompleto || "")
-      .trim()
-      .toLocaleLowerCase("es");
-
-    resultado.forEach((documento) => {
-      const asistencia = documento.data();
-
-      if (String(asistencia.cursoId || "").trim() !== cursoId) return;
-
-      const fecha = String(asistencia.fecha || "").trim();
-
-      if (fecha < rangoPeriodo.desde || fecha > rangoPeriodo.hasta) return;
-
-      const registrosAsistencia = Array.isArray(asistencia.registros)
-        ? asistencia.registros
-        : [];
-
-      const registroAlumno = registrosAsistencia.find((registro) => {
-        const idRegistro = obtenerIdEstudiante(registro);
-
-        if (idRegistro && idRegistro === estudianteId) return true;
-
-        const nombreRegistro =
-          obtenerNombreEstudiante(registro).toLocaleLowerCase("es");
-
-        return Boolean(nombreEstudiante) && nombreRegistro === nombreEstudiante;
-      });
-
-      if (!registroAlumno) return;
-
-      const estado = normalizarEstado(registroAlumno.estado);
-
-      if (!["PRESENTE", "AUSENTE", "TARDE"].includes(estado)) return;
-
-      registros.push({
-        asistenciaId: documento.id,
-        fecha,
-        estado,
-      });
-    });
-
-    registros.sort((a, b) => {
-      const comparacionFecha = a.fecha.localeCompare(b.fecha);
-      if (comparacionFecha !== 0) return comparacionFecha;
-      return a.asistenciaId.localeCompare(b.asistenciaId);
+    const asistencias = resultado.docs.map(documento => ({ ...documento.data(), id: documento.id }));
+    const registros = detalleHistorialAsistencia(asistencias, { ...estudiante, id: estudianteId }, {
+      cicloLectivo, tipo, desde: rangoPeriodo.desde, hasta: rangoPeriodo.hasta,
     });
 
     registrosDetalleAsistenciaGestion = registros;
