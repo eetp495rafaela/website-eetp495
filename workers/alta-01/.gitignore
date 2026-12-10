@@ -1,0 +1,6 @@
+.wrangler/
+.wrangler.local.json
+.dev.vars*
+.env*
+*service-account*.json
+*service_account*.json
