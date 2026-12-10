@@ -1,0 +1,35 @@
+{
+  "name": "eetp495-alta-01",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-10",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": {
+    "enabled": true
+  },
+  "triggers": {
+    "crons": [
+      "0 11 * * *"
+    ]
+  },
+  "vars": {
+    "ALTA_MODE": "produccion",
+    "ALTA_DESDE": "2026-12-10T03:00:00.000Z"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "eetp495-alta-01",
+      "database_id": "REEMPLAZAR_UUID"
+    }
+  ],
+  "send_email": [
+    {
+      "name": "EMAIL",
+      "destination_address": "soportetecnico.tec495@gmail.com",
+      "allowed_sender_addresses": [
+        "notificaciones@eetp495rafaela.edu.ar"
+      ]
+    }
+  ]
+}
