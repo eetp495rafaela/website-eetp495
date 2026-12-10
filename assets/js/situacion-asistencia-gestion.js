@@ -584,8 +584,8 @@ async function consultarSituacionAsistencia() {
       }
 
       asistencias.push({
-        id: documento.id,
         ...datos,
+        id: documento.id,
       });
     });
 
