@@ -4,6 +4,8 @@ Sitio institucional de la E.E.T.P. N° 495 “Malvinas Argentinas”, Rafaela, S
 
 ## Estado actual
 
+- **ALTA-01 (10/12/2026):** código y pruebas de notificación diaria de nuevas solicitudes de alta sin Apps Script, mediante Worker + Email Service + D1. 19 casos aprobados localmente con datos ficticios; pendiente configurar cuentas, verificar envío y activar cron real. Ver [guía ALTA-01](workers/alta-01/README.md).
+
 - **EST-02 (10/12/2026):** continuidad de historial de asistencia por identidad del estudiante, con curso/grupo histórico visible; Soporte y Gestión acumulan todas las clases del período para la nómina vigente y Docentes solo sus clases autorizadas. Diez casos con datos ficticios aprobados; validación de navegador y traslado real pendientes. Ver [MOVILIDAD_ESTUDIANTES.md](MOVILIDAD_ESTUDIANTES.md).
 
 - **CONT-01 y CONT-02 (09/12/2026):** planillas de asistencia de Contactos Institucionales con selección múltiple de Departamentos/Cursos, separación por hoja y orden escolar de PrimeroA a SextoC seguido de otras categorías alfabéticas. Formato original conservado; funcionamiento aprobado por el responsable en producción. Módulo compartido por Soporte y Gestión. Ver [bitácora](BITACORA_DESARROLLO.md).
