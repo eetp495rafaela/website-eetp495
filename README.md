@@ -4,7 +4,7 @@ Sitio institucional de la E.E.T.P. N° 495 “Malvinas Argentinas”, Rafaela, S
 
 ## Estado actual
 
-- **ALTA-02 (10/12/2026):** recordatorio diario único con cantidad de solicitudes PENDIENTE a las 08:00 Argentina, en reemplazo de ALTA-01. Reutiliza infraestructura existente. Actualización remota y primera revisión consolidada pendientes de comprobación. Ver [guía ALTA-02](workers/alta-01/README.md).
+- **ALTA-02 (10/12/2026):** recordatorio diario único con cantidad de solicitudes PENDIENTE a las 08:00 Argentina, en reemplazo de ALTA-01. Reutiliza infraestructura existente. Desplegado en producción; 20/20 pruebas aprobadas y conteo real confirmado. Pendiente verificar primera revisión diaria consolidada del 11/12/2026. Ver [guía ALTA-02](workers/alta-01/README.md).
 
 - **EST-02 (10/12/2026):** continuidad de historial de asistencia por identidad del estudiante, con curso/grupo histórico visible; Soporte y Gestión acumulan todas las clases del período para la nómina vigente y Docentes solo sus clases autorizadas. Diez casos con datos ficticios aprobados; validación de navegador y traslado real pendientes. Ver [MOVILIDAD_ESTUDIANTES.md](MOVILIDAD_ESTUDIANTES.md).
 
