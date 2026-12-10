@@ -4,6 +4,8 @@ Sitio institucional de la E.E.T.P. N° 495 “Malvinas Argentinas”, Rafaela, S
 
 ## Estado actual
 
+- **CONT-01 y CONT-02 (09/12/2026):** planillas de asistencia de Contactos Institucionales con selección múltiple de Departamentos/Cursos, separación por hoja y orden escolar de PrimeroA a SextoC seguido de otras categorías alfabéticas. Formato original conservado; funcionamiento aprobado por el responsable en producción. Módulo compartido por Soporte y Gestión. Ver [bitácora](BITACORA_DESARROLLO.md).
+
 - **SIME-01 (09/12/2026):** revisión funcional aprobada sin cambios de código. Turno Febrero 2027 configurado en Soporte, del 12 al 15/02/2027, con apertura/cierre sujetos a fechas y bloqueo fuera del período confirmado por el responsable. S.I.M.E. conserva configuración independiente del ciclo institucional. Observación sobre tipos de fecha de Sheets registrada en la bitácora.
 
 - **RESP-01 (09/12/2026):** activadores de respaldos PDF diarios de Si.R.A. y mensuales de horarios/listados instalados; respaldo JSON semanal conservado. Primeras ejecuciones PDF automáticas pendientes de comprobar.
