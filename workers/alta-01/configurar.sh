@@ -39,7 +39,7 @@ assert c.get("client_email")=="alta-01-notificador@portal-institucional-eet-fa5c
 assert c.get("private_key","").startswith("-----BEGIN PRIVATE KEY-----")
 print("Cuenta de servicio exclusiva validada; clave no mostrada.")
 PY
-    node --test alta-01.test.mjs
+    node --test alta-01.test.mjs store.test.mjs
     w whoami
     if [ -e "$CFG" ]; then
       MODE=$(python3 -c 'import json;print(json.load(open(".wrangler.local.json"))["vars"]["ALTA_MODE"])')
