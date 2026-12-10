@@ -67,7 +67,8 @@ export async function consultarSolicitudes(token,desde,hasta,{fetcher=fetch,cryp
     const fecha = timestamp(document.fields?.fechaSolicitud?.timestampValue);
     if (typeof document.name !== "string" || !document.name.startsWith(prefix) ||
         !document.name.slice(prefix.length) || document.name.slice(prefix.length).includes("/")) throw Error("Documento inesperado");
-    const clave = Array.from(new Uint8Array(await cryptoApi.subtle.digest("SHA-256",ENCODER.encode(document.name+"\n"+fecha))),
+    const fechaClave = fecha.replace(/(?:\.(\d{1,9}))?Z$/,(_,decimales)=>"."+String(decimales||"").padEnd(9,"0")+"Z");
+    const clave = Array.from(new Uint8Array(await cryptoApi.subtle.digest("SHA-256",ENCODER.encode(document.name+"\n"+fechaClave))),
       b=>b.toString(16).padStart(2,"0")).join("");
     return {clave,fecha};
   }));
@@ -115,7 +116,8 @@ export async function procesarAvisos(store, email, eventos, prueba=false) {
 export async function ejecutarRevision({store,email,consultar,desde,hasta,modo="produccion"}) {
   timestamp(desde); timestamp(hasta);
   if (modo === "prueba") {
-    if (await store.estado(TEST_ID) && await store.estado(TEST_ID) !== "PENDIENTE") return {prueba:"ya registrada"};
+    const estadoPrueba = await store.estado(TEST_ID);
+    if (estadoPrueba && estadoPrueba !== "PENDIENTE") return {prueba:"ya registrada",estado:estadoPrueba};
     await consultar(desde,hasta,1);
     await store.encolarPrueba({clave:TEST_ID,fecha:hasta});
     return {prueba:true,...await procesarAvisos(store,email,[{clave:TEST_ID,fecha:hasta}],true)};
@@ -123,7 +125,9 @@ export async function ejecutarRevision({store,email,consultar,desde,hasta,modo="
   if (modo !== "produccion") throw Error("Modo ALTA-01 inválido");
   const marca = await store.marca() || desde;
   if (Date.parse(marca) < Date.parse(hasta)) {
-    const eventos = await consultar(marca,hasta);
+    // Solapar 5 minutos para cubrir solicitudes concurrentes cerca del corte; la clave evita duplicados.
+    const inicio = new Date(Math.max(Date.parse(desde), Date.parse(marca)-300000)).toISOString();
+    const eventos = await consultar(inicio,hasta);
     // Cola y marca avanzan juntas. Si la consulta falla no perdemos el intervalo.
     await store.encolarYAvanzar(eventos,hasta);
   }
