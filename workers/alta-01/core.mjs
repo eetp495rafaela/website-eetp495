@@ -1,10 +1,9 @@
-// ALTA-01. No se escriben documentos en Firebase ni se incluyen datos personales en correos.
+// ALTA-02. No se escriben documentos en Firebase ni se incluyen datos personales en correos.
 export const DESTINO = "soportetecnico.tec495@gmail.com";
 export const REMITENTE = "notificaciones@eetp495rafaela.edu.ar";
 export const PROJECT = "portal-institucional-eet-fa5c7";
 export const CRON = "0 11 * * *";
 export const TEST_ID = "test-alta-01-v1";
-export const MAX_ENVIOS = 15;
 const COLLECTION = "solicitudes_alta_alumnos";
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const ENCODER = new TextEncoder();
@@ -16,24 +15,6 @@ const RETRY_CODES = new Set([
 ]);
 function base64url(bytes) {
   return btoa(String.fromCharCode(...bytes)).replace(/=/g,"").replace(/\+/g,"-").replace(/\//g,"_");
-}
-function timestamp(value) {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/.test(value) ||
-      !Number.isFinite(Date.parse(value))) throw Error("Fecha no válida");
-  return value;
-}
-export function crearConsulta(desde,hasta,limit) {
-  timestamp(desde); timestamp(hasta);
-  return { structuredQuery: {
-    from: [{ collectionId: COLLECTION }],
-    select: { fields: [{ fieldPath: "fechaSolicitud" }] },
-    where: { compositeFilter: { op: "AND", filters: [
-      { fieldFilter: { field: { fieldPath: "fechaSolicitud" }, op: "GREATER_THAN_OR_EQUAL", value: { timestampValue: desde } } },
-      { fieldFilter: { field: { fieldPath: "fechaSolicitud" }, op: "LESS_THAN", value: { timestampValue: hasta } } }
-    ] } },
-    orderBy: [{ field: { fieldPath: "fechaSolicitud" }, direction: "ASCENDING" }],
-    ...(limit ? { limit } : {})
-  } };
 }
 export async function obtenerToken(secret, fetcher = fetch, cryptoApi = crypto, ahora = Date.now()) {
   let sa;
@@ -55,83 +36,56 @@ export async function obtenerToken(secret, fetcher = fetch, cryptoApi = crypto, 
   if (typeof body.access_token !== "string" || !body.access_token) throw Error("Google OAuth sin token");
   return body.access_token;
 }
-export async function consultarSolicitudes(token,desde,hasta,{fetcher=fetch,cryptoApi=crypto,limit}={}) {
-  const url = "https://firestore.googleapis.com/v1/projects/"+PROJECT+"/databases/(default)/documents:runQuery";
-  const response = await fetcher(url,{method:"POST",headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},
-    body:JSON.stringify(crearConsulta(desde,hasta,limit))});
-  if (!response.ok) throw Error("Firestore HTTP "+response.status);
-  const filas = await response.json();
-  if (!Array.isArray(filas) || filas.some(fila=>fila.error)) throw Error("Respuesta Firestore inválida");
-  const prefix = "projects/"+PROJECT+"/databases/(default)/documents/"+COLLECTION+"/";
-  const eventos = await Promise.all(filas.filter(fila=>fila.document).map(async ({document})=>{
-    const fecha = timestamp(document.fields?.fechaSolicitud?.timestampValue);
-    if (typeof document.name !== "string" || !document.name.startsWith(prefix) ||
-        !document.name.slice(prefix.length) || document.name.slice(prefix.length).includes("/")) throw Error("Documento inesperado");
-    const fechaClave = fecha.replace(/(?:\.(\d{1,9}))?Z$/,(_,decimales)=>"."+String(decimales||"").padEnd(9,"0")+"Z");
-    const clave = Array.from(new Uint8Array(await cryptoApi.subtle.digest("SHA-256",ENCODER.encode(document.name+"\n"+fechaClave))),
-      b=>b.toString(16).padStart(2,"0")).join("");
-    return {clave,fecha};
-  }));
-  return [...new Map(eventos.map(evento=>[evento.clave,evento])).values()];
+
+export function crearConsulta(){
+  return {structuredAggregationQuery:{structuredQuery:{from:[{collectionId:COLLECTION}],where:{fieldFilter:{field:{fieldPath:"estado"},op:"EQUAL",value:{stringValue:"PENDIENTE"}}}},aggregations:[{alias:"pendientes",count:{}}]}};
 }
-export function mensaje(evento, prueba=false) {
-  const referencia = prueba ? "PRUEBA" : evento.clave.slice(0,12).toUpperCase();
-  return {
-    from: {email:REMITENTE,name:"Portal Institucional E.E.T.P. N° 495"}, to:DESTINO,
-    subject: prueba ? "[PRUEBA ALTA-01] Notificaciones del Portal Institucional" : "Nueva solicitud de alta de estudiante · "+referencia,
-    text: prueba
-      ? "Prueba técnica de ALTA-01. La consulta a Firestore y el envío por Cloudflare se han ejecutado. No corresponde a una solicitud real."
-      : "Se ha registrado una nueva solicitud de alta de estudiante en el Portal Institucional de la E.E.T.P. N° 495.\n\nReferencia: "+referencia+"\nFecha de registro (UTC): "+evento.fecha+"\n\nConsultá su estado actual y los datos del estudiante en el Portal Soporte:\nhttps://eetp495rafaela.edu.ar/admin/\n\nNotificación automática. No respondas a este mensaje."
+export async function contarPendientes(token,{fetcher=fetch}={}){
+  const url="https://firestore.googleapis.com/v1/projects/"+PROJECT+"/databases/(default)/documents:runAggregationQuery";
+  const response=await fetcher(url,{method:"POST",headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify(crearConsulta())});
+  if(!response.ok)throw Error("Firestore HTTP "+response.status);
+  const filas=await response.json();
+  if(!Array.isArray(filas)||filas.some(f=>!f||f.error))throw Error("Respuesta Firestore inválida");
+  const resultados=filas.filter(f=>f.result);
+  const raw=resultados[0]?.result?.aggregateFields?.pendientes?.integerValue;
+  if(resultados.length!==1||typeof raw!=="string"||!/^\d+$/.test(raw)||!Number.isSafeInteger(Number(raw)))throw Error("Conteo Firestore inválido");
+  return Number(raw);
+}
+export function claveDiaria(ahora){
+  const fecha=new Date(ahora);
+  if(!Number.isFinite(fecha.getTime()))throw Error("Fecha inválida");
+  return "diario:"+new Date(fecha.getTime()-3*3600000).toISOString().slice(0,10);
+}
+export function mensaje(cantidad,prueba=false){
+  if(!Number.isSafeInteger(cantidad)||cantidad<0||(!prueba&&cantidad===0))throw Error("Cantidad inválida");
+  return {from:{email:REMITENTE,name:"Portal Institucional E.E.T.P. N° 495"},to:DESTINO,
+    subject:prueba?"[PRUEBA ALTA-01] Notificaciones del Portal Institucional":"Solicitudes de alta pendientes de revisión",
+    text:prueba?"Prueba técnica de ALTA-02. Consulta y envío ejecutados. No corresponde a una solicitud real.":
+      (cantidad===1?"Actualmente existe 1 solicitud de alta de estudiante pendiente de revisión.":"Actualmente existen "+cantidad+" solicitudes de alta de estudiantes pendientes de revisión.")+
+      "\n\nIngresá al Portal Soporte para gestionar las solicitudes:\nhttps://eetp495rafaela.edu.ar/admin/\n\nCantidad al momento de la consulta. Notificación automática institucional. No respondas a este mensaje."
   };
 }
-// Al reservar antes de enviar, una ejecución simultánea no puede duplicar el correo.
-// Sin confirmación inequívoca del proveedor, NO reintentamos automáticamente.
-export async function procesarAvisos(store, email, eventos, prueba=false) {
-  const resumen={aceptados:0,reintentos:0,inciertos:0,omitidos:0};
-  for (const evento of eventos) {
-    if (!await store.reservar(evento.clave)) {resumen.omitidos++;continue;}
-    let respuesta;
-    try {
-      respuesta = await email.send(mensaje(evento,prueba));
-    } catch(error) {
-      const code = typeof error?.code === "string" && /^E_[A-Z_]+$/.test(error.code) ? error.code : "DESCONOCIDO";
-      const recuperable = RETRY_CODES.has(code);
-      await store.fallar(evento.clave,recuperable?"PENDIENTE":"INCIERTO",code);
-      resumen[recuperable?"reintentos":"inciertos"]++;
-      // Todos los mensajes van al mismo destinatario: ante error no insistir durante esta ejecución.
-      break;
-    }
-    if (typeof respuesta?.messageId !== "string" || !respuesta.messageId) {
-      await store.fallar(evento.clave,"INCIERTO","SIN_MESSAGE_ID");
-      resumen.inciertos++;
-      break;
-    }
-    // Si el envío fue aceptado pero D1 no confirma esta escritura, queda ENVIANDO.
-    // La próxima ejecución no lo reenvía sin reconciliación manual.
-    await store.confirmar(evento.clave,respuesta.messageId);
-    resumen.aceptados++;
+export async function ejecutarRevision({store,email,contar,ahora=new Date().toISOString(),modo="produccion"}){
+  if(!["prueba","produccion"].includes(modo))throw Error("Modo ALTA inválido");
+  const prueba=modo==="prueba",clave=prueba?TEST_ID:claveDiaria(ahora);
+  const estado=await store.estado(clave);
+  if(estado&&estado!=="PENDIENTE")return {clave,estado,omitidos:1};
+  const cantidad=await contar();
+  if(!Number.isSafeInteger(cantidad)||cantidad<0)throw Error("Conteo inválido");
+  if(!prueba&&cantidad===0)return {clave,pendientes:0,aceptados:0};
+  await store.encolar({clave,fecha:new Date(ahora).toISOString()});
+  if(!await store.reservar(clave))return {clave,pendientes:cantidad,omitidos:1};
+  let respuesta;
+  try{respuesta=await email.send(mensaje(cantidad,prueba));}
+  catch(error){
+    const code=typeof error?.code==="string"&&/^E_[A-Z_]+$/.test(error.code)?error.code:"DESCONOCIDO";
+    const recuperable=RETRY_CODES.has(code);
+    await store.fallar(clave,recuperable?"PENDIENTE":"INCIERTO",code);
+    return {clave,pendientes:cantidad,aceptados:0,reintentos:recuperable?1:0,inciertos:recuperable?0:1};
   }
-  return resumen;
-}
-export async function ejecutarRevision({store,email,consultar,desde,hasta,modo="produccion"}) {
-  timestamp(desde); timestamp(hasta);
-  if (modo === "prueba") {
-    const estadoPrueba = await store.estado(TEST_ID);
-    if (estadoPrueba && estadoPrueba !== "PENDIENTE") return {prueba:"ya registrada",estado:estadoPrueba};
-    await consultar(desde,hasta,1);
-    await store.encolarPrueba({clave:TEST_ID,fecha:hasta});
-    return {prueba:true,...await procesarAvisos(store,email,[{clave:TEST_ID,fecha:hasta}],true)};
+  if(typeof respuesta?.messageId!=="string"||!respuesta.messageId){
+    await store.fallar(clave,"INCIERTO","SIN_MESSAGE_ID");return {clave,pendientes:cantidad,aceptados:0,inciertos:1};
   }
-  if (modo !== "produccion") throw Error("Modo ALTA-01 inválido");
-  const marca = await store.marca() || desde;
-  if (Date.parse(marca) < Date.parse(hasta)) {
-    // Solapar 5 minutos para cubrir solicitudes concurrentes cerca del corte; la clave evita duplicados.
-    const inicio = new Date(Math.max(Date.parse(desde), Date.parse(marca)-300000)).toISOString();
-    const eventos = await consultar(inicio,hasta);
-    // Cola y marca avanzan juntas. Si la consulta falla no perdemos el intervalo.
-    await store.encolarYAvanzar(eventos,hasta);
-  }
-  const avisos = await store.pendientes(MAX_ENVIOS);
-  const resultado = await procesarAvisos(store,email,avisos);
-  return {...resultado,...await store.resumen()};
+  await store.confirmar(clave,respuesta.messageId);
+  return {clave,pendientes:cantidad,aceptados:1,prueba};
 }
