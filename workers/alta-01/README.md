@@ -2,13 +2,13 @@
 
 ## Diseño y alcance
 
-Worker independiente `eetp495-alta-01`, sin URL pública ni rutas, con Cloudflare Email Service y D1. No modifica Login, Firebase Authentication, reglas Firestore ni las solicitudes. No utiliza Apps Script. Se programa `0 11 * * *` UTC (08:00 de Argentina) cada día. Remitente propuesto: `notificaciones@eetp495rafaela.edu.ar`; destinatario único verificado: `soportetecnico.tec495@gmail.com`.
+Worker independiente `eetp495-alta-01`, sin URL pública ni rutas, con Cloudflare Email Service y D1. No modifica Login, Firebase Authentication, reglas Firestore ni las solicitudes. No utiliza Apps Script. Se programa `0 11 * * *` UTC (08:00 de Argentina) cada día. Remitente: `notificaciones@eetp495rafaela.edu.ar`; destinatario único verificado: `soportetecnico.tec495@gmail.com`.
 
 Consulta REST de Firestore, colección `solicitudes_alta_alumnos`, por fecha de solicitud, desde el 10/12/2026 a las 00:00 de Argentina. Se notifica una vez por cada nueva solicitud existente al momento de la revisión, independientemente de su estado; una solicitud eliminada antes de la revisión no es detectable por este mecanismo. Las anteriores al corte no se notifican. Sin nuevas solicitudes ni avisos pendientes, no envía mensajes. No contiene nombre, DNI, correo del estudiante ni UID en mensaje o D1. D1 conserva clave SHA-256 de ruta + fecha de creación, fecha, estado técnico, intentos, código de error y messageId; la clave es seudónima. La marca temporal avanza en la misma transacción que incorpora avisos; solapamiento de 5 minutos evita perder eventos cercanos al corte.
 
 Se procesan hasta 15 avisos por ejecución para mantener margen en Workers Free; excedentes quedan en cola para próximas revisiones. Se limita destinatario y remitente también en el binding. Si Cloudflare devuelve rechazo conocido, queda PENDIENTE y reintenta el próximo día. En caso de resultado ambiguo o interrupción después de reservar, queda INCIERTO o ENVIANDO; no se reenvía sin verificar el registro de Email Sending y el buzón. No se promete exactamente una entrega ante un resultado indeterminado. ACEPTADO significa que el proveedor devolvió messageId; no certifica recepción en Gmail.
 
-Cloudflare Free admite el envío a destinatarios verificados, sujeto a límites del servicio y del plan. Firestore tiene su propia cuota de lectura. La duración/CPU real se debe comprobar: Workers Free limita el CPU de un Cron Trigger a 10 ms. No contratar planes de pago automáticamente. El código evita usar SDKs pesados, usa WebCrypto y consulta incremental. No se afirma que el servicio remoto esté desplegado ni que las cuotas de una cuenta concreta estén disponibles.
+Cloudflare Free admite el envío a destinatarios verificados, sujeto a límites del servicio y del plan. Firestore tiene su propia cuota de lectura. La duración/CPU real se debe comprobar: Workers Free limita el CPU de un Cron Trigger a 10 ms. No contratar planes de pago automáticamente. El código evita usar SDKs pesados, usa WebCrypto y consulta incremental. El despliegue y el envío técnico en Workers Free se confirmaron el 10/12/2026; no se ha comprobado el comportamiento con la carga máxima ni las cuotas bajo volumen real.
 
 ## Preparación en consolas (cuentas institucionales)
 
@@ -32,7 +32,7 @@ Referencias oficiales:
 
 ## Despliegue, prueba y activación
 
-Desde la raíz del repositorio, con Node.js 22.13+ (Node 22.16 usado en pruebas), npm, Python 3 y conexión a internet. El script usa Wrangler reciente mediante npx. Si no se inició sesión en Wrangler con la cuenta institucional, ejecutar primero `npx --yes wrangler@latest login` y seleccionar la cuenta correspondiente. `whoami` permite verificarla.
+Desde la raíz del repositorio, con Node.js 22.13+ (Node 22.16 usado en pruebas), npm, Python 3 y conexión a internet. El script usa Wrangler reciente mediante npx. En la laptop se utilizó Wrangler 4.172.1 con perfil institucional `eetp495` activado en la raíz del proyecto. Verificar `npx --yes wrangler@4.172.1 whoami` antes de cualquier operación remota. Si falta el perfil, crearlo con `auth create eetp495` y activarlo con `auth activate eetp495` desde la raíz; estos comandos eran experimentales en esa versión. No sustituir la sesión de otros proyectos. Si falla el primer despliegue por falta de subdominio workers.dev (error 10063), abrir Workers y Pages en la cuenta institucional para inicializarlo; no habilitar una ruta pública para el Worker.
 
 ```bash
 node --test workers/alta-01/alta-01.test.mjs workers/alta-01/store.test.mjs
@@ -58,4 +58,11 @@ El archivo `.wrangler.local.json` generado, archivos de entorno y caché Wrangle
 
 ## Validación
 
-19/19 casos Node.js ejecutados sobre copias con hash de blob idéntico al repositorio: 15 de lógica, RSA/WebCrypto real con clave ficticia y HTTP/correo simulados; 4 de SQLite local con adaptador D1, rollback, exclusión de prueba y rechazo de cron/HTTP. La primera prueba SQLite reveló que INSERT OR IGNORE podía ocultar un error de integridad; se corrigió a ON CONFLICT(clave) DO NOTHING y NOT NULL. Los 19 casos aprueban tras esa corrección. No se ejecutó todavía Wrangler contra la cuenta institucional, ni se comprobó la cuota/CPU de Cloudflare o entrega real. No se ejecutaron operaciones en Firebase de producción.
+19/19 casos Node.js ejecutados sobre copias con hash de blob idéntico al repositorio: 15 de lógica, RSA/WebCrypto real con clave ficticia y HTTP/correo simulados; 4 de SQLite local con adaptador D1, rollback, exclusión de prueba y rechazo de cron/HTTP. La primera prueba SQLite reveló que INSERT OR IGNORE podía ocultar un error de integridad; se corrigió a ON CONFLICT(clave) DO NOTHING y NOT NULL. Los 19 casos aprueban tras esa corrección. La laptop del responsable confirmó también 19/19 pruebas. Posteriormente se ejecutó una consulta de solo lectura a Firestore de producción y se verificó el correo técnico real, sin crear ni modificar solicitudes. No se comprobó carga máxima ni cuota/CPU bajo volumen real.
+
+## Estado operativo — 10/12/2026
+
+- Email Sending institucional activado, destinatario verificado, D1 inicializada y secreto Google cargado. Worker desplegado sin rutas públicas.
+- Correo técnico recibido en Gmail a las 09:17 Argentina desde el remitente institucional. Logs: `aceptados:1,reintentos:0,inciertos:0,omitidos:0`. A las 09:18 y 09:19, estado ACEPTADO y prueba ya registrada: deduplicación comprobada.
+- Producción activada mediante el script y confirmación RECIBIDO; versión `6a694e07-a161-42d6-96e1-4e4f81d888e6`, modo produccion, cron único `0 11 * * *`.
+- Primera revisión diaria prevista el 11/12/2026 a las 08:00 Argentina. Comprobar Logs del Worker y ejecutar `bash workers/alta-01/configurar.sh estado` desde la raíz para revisar marca y cola. Si no hay nuevas solicitudes, no se envía correo. Pendiente primera revisión diaria y primer aviso de solicitud real. No repetir la prueba técnica ni volver al cron cada minuto sin motivo.
