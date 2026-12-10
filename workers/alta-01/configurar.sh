@@ -24,10 +24,6 @@ PY
 }
 case "${1:-}" in
   prueba)
-    if [ -e "$CFG" ]; then
-      echo "Ya existe configuración local. Usá estado, activar o pausa. No se sobrescribirá." >&2
-      exit 1
-    fi
     KEY="${2:-}"
     [ -f "$KEY" ] || { echo 'Indicá la ruta del JSON privado de ALTA-01.' >&2; exit 1; }
     python3 - "$KEY" <<'PY'
@@ -45,8 +41,15 @@ print("Cuenta de servicio exclusiva validada; clave no mostrada.")
 PY
     node --test alta-01.test.mjs
     w whoami
-    read -r -p "Account ID de la cuenta institucional Cloudflare: " ACCOUNT
-    read -r -p "UUID D1 de eetp495-alta-01: " DATABASE
+    if [ -e "$CFG" ]; then
+      MODE=$(python3 -c 'import json;print(json.load(open(".wrangler.local.json"))["vars"]["ALTA_MODE"])')
+      [ "$MODE" = prueba ] || { echo "La configuración está en producción. No se modificará."; exit 1; }
+      ACCOUNT=$(python3 -c 'import json;print(json.load(open(".wrangler.local.json"))["account_id"])')
+      DATABASE=$(python3 -c 'import json;print(json.load(open(".wrangler.local.json"))["d1_databases"][0]["database_id"])')
+    else
+      read -r -p "Account ID de la cuenta institucional Cloudflare: " ACCOUNT
+      read -r -p "UUID D1 de eetp495-alta-01: " DATABASE
+    fi
     read -r -p "Confirmá cuenta institucional, plan Free y destinatario verificado (SI): " OK
     [ "$OK" = SI ] || exit 1
     generar_config preparar "$ACCOUNT" "$DATABASE"
@@ -60,13 +63,14 @@ PY
   activar|pausa|estado)
     [ -f "$CFG" ] || { echo "Falta configuración local." >&2; exit 1; }
     if [ "$1" = estado ]; then
-      w d1 execute eetp495-alta-01 --remote --config "$CFG" --command "SELECT estado,count(*) cantidad FROM alta_avisos GROUP BY estado; SELECT estado,actualizado FROM alta_avisos WHERE clave='test-alta-01-v1'; SELECT fecha FROM alta_marca WHERE id=1;"
+      w d1 execute eetp495-alta-01 --remote --config "$CFG" --command "SELECT estado,error,count(*) cantidad FROM alta_avisos GROUP BY estado,error; SELECT estado,error,actualizado FROM alta_avisos WHERE clave='test-alta-01-v1'; SELECT fecha FROM alta_marca WHERE id=1; SELECT clave,estado,error,actualizado FROM alta_avisos WHERE estado IN ('ENVIANDO','INCIERTO');"
       exit
     fi
     ACCOUNT=$(python3 -c 'import json;print(json.load(open(".wrangler.local.json"))["account_id"])')
     DATABASE=$(python3 -c 'import json;print(json.load(open(".wrangler.local.json"))["d1_databases"][0]["database_id"])')
     if [ "$1" = activar ]; then
-      w d1 execute eetp495-alta-01 --remote --config "$CFG" --command "SELECT estado,actualizado FROM alta_avisos WHERE clave='test-alta-01-v1';"
+      RESULTADO=$(w d1 execute eetp495-alta-01 --remote --config "$CFG" --command "SELECT estado FROM alta_avisos WHERE clave='test-alta-01-v1';" --json)
+      printf '%s\n' "$RESULTADO" | python3 -c 'import json,sys; data=json.load(sys.stdin); assert any(row.get("estado")=="ACEPTADO" for result in data for row in result.get("results",[])), "No hay prueba aceptada por Cloudflare"; print("Prueba aceptada por Cloudflare.")'
       read -r -p "Si estado ACEPTADO y recibiste el correo técnico, escribí RECIBIDO: " OK
       [ "$OK" = RECIBIDO ] || exit 1
       generar_config produccion "$ACCOUNT" "$DATABASE"
