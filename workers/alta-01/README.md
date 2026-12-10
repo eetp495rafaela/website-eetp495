@@ -1,4 +1,25 @@
-# ALTA-01 — Notificación de nuevas solicitudes de alta
+# ALTA-02 — Recordatorio diario consolidado
+
+Sustituye ALTA-01 (correos individuales), reutilizando Worker, cuenta de servicio, D1, remitente, destinatario y cron. A las 08:00 Argentina (11:00 UTC), Firestore COUNT por `estado == PENDIENTE`, sin filtro de fecha, cuenta todas las pendientes, incluidas antiguas. APROBADA y RECHAZADA se excluyen. Las reglas exigen estado explícito PENDIENTE al crear; no se incluyen documentos anómalos sin ese estado. Cero: ningún correo. Una o más: un correo con cantidad y enlace a Soporte, repetido diariamente mientras queden pendientes. La cifra corresponde al instante de consulta. No se descargan datos personales.
+
+D1 conserva reserva atómica por clave diario:AAAA-MM-DD (Argentina), no reenvía el mismo día si aceptado o incierto. Rechazo conocido permite recalcular si se vuelve a ejecutar; al día siguiente se consulta de nuevo. No se garantiza entrega exactamente una vez ante fallos ambiguos. Se conserva esquema, marca, avisos históricos y prueba ALTA-01; los históricos no se reenvían. ALTA_DESDE queda por compatibilidad, sin efecto. Sin cambios a Login, reglas, datos, ciclo lectivo, rutas HTTP ni Apps Script. Plan Free sujeto a cuotas.
+
+## Actualización
+
+Desde raíz con perfil Wrangler institucional eetp495 y clave privada existente fuera del repositorio:
+
+```bash
+bash workers/alta-01/configurar.sh actualizar "/ruta/privada/clave-alta-01.json"
+```
+
+Valida configuración de producción, ejecuta pruebas Node.js 22.13+, muestra cuenta Wrangler y verifica conteo real con la clave existente sin mostrarla ni enviar correo. Si falla, se detiene antes de desplegar. Conserva identificadores y cron; no recrea D1 ni vuelve a cargar el secreto. Verificar primera revisión y correo consolidado. Estado: `bash workers/alta-01/configurar.sh estado` (JSON, últimos registros diarios y prueba). Pausa: `bash workers/alta-01/configurar.sh pausa`. La prueba técnica anterior acredita transporte, no el nuevo flujo. Prueba y activación originales se conservan para instalación nueva.
+
+Referencias: https://firebase.google.com/docs/firestore/query-data/aggregation-queries y https://firebase.google.com/docs/firestore/reference/rest/v1/projects.databases.documents/runAggregationQuery
+
+## Historial ALTA-01 — instalación original
+
+Lo siguiente es histórico. Intervalo, cola individual y máximo de 15 correos por revisión fueron sustituidos por ALTA-02.
+
 
 ## Diseño y alcance
 
