@@ -1,4 +1,5 @@
 import { obtenerCicloVigente } from "./ciclo-lectivo.js";
+import { filtrarHistorialAsistencia, detalleHistorialAsistencia } from "./historial-asistencia-core.mjs?v=est-02";
 
 import {
   initializeApp,
@@ -771,6 +772,7 @@ function renderizarTablaSituacionAsistenciaAdmin(
       <p>${escaparHtmlDetalleAsistenciaAdmin(
         obtenerEtiquetaTipoSiraAdmin(tipoSeleccionado),
       )}</p>
+      <p>Nómina actual · Historial del período, incluidos cursos y grupos anteriores.</p>
     </div>
 
     <div class="resumen-situacion-asistencia-admin">
@@ -934,18 +936,27 @@ async function consultarSituacionAsistenciaAdmin() {
     resultado.forEach((documento) => {
       const datos = documento.data();
 
-      if (String(datos.cursoId || "").trim() !== cursoId) return;
-
       const fecha = String(datos.fecha || "").trim();
       if (fecha < rangoPeriodo.desde || fecha > rangoPeriodo.hasta) return;
 
       asistencias.push({
-        id: documento.id,
         ...datos,
+        id: documento.id,
       });
     });
 
-    const estudiantes = agruparSituacionAsistenciaAdmin(asistencias);
+    const resultadoNomina = await getDocs(query(
+      collection(db, "usuarios"),
+      where("rol", "==", "ALUMNO"),
+      where("estado", "==", "ACTIVO"),
+      where("tipoVinculo", "==", "CURSANDO"),
+      where("cursoId", "==", cursoId),
+    ));
+    const nomina = resultadoNomina.docs.map(documento => ({ ...documento.data(), id: documento.id }));
+    const historial = filtrarHistorialAsistencia(asistencias, nomina, {
+      cicloLectivo, tipo, desde: rangoPeriodo.desde, hasta: rangoPeriodo.hasta,
+    });
+    const estudiantes = agruparSituacionAsistenciaAdmin(historial);
 
     renderizarTablaSituacionAsistenciaAdmin(
       estudiantes,
@@ -1266,6 +1277,7 @@ function renderizarDetalleAsistenciaAdmin() {
   vistaDetalleAsistenciaAdmin.innerHTML = `
     <div class="encabezado-detalle-asistencia-admin">
       <h3>${escaparHtmlDetalleAsistenciaAdmin(nombreEstudiante)}</h3>
+      <p>Historial del período en todos los cursos y grupos.</p>
     </div>
 
     <div
@@ -1287,6 +1299,7 @@ function renderizarDetalleAsistenciaAdmin() {
               <thead>
                 <tr>
                   <th>Fecha</th>
+                  <th>Curso / grupo de origen</th>
                   <th>Estado</th>
                 </tr>
               </thead>
@@ -1298,6 +1311,7 @@ function renderizarDetalleAsistenciaAdmin() {
                         <td>${escaparHtmlDetalleAsistenciaAdmin(
                           formatearFechaDetalleAsistenciaAdmin(registro.fecha),
                         )}</td>
+                        <td>${escaparHtmlDetalleAsistenciaAdmin(registro.origen || "—")}</td>
                         <td>${escaparHtmlDetalleAsistenciaAdmin(
                           etiquetaEstadoDetalleAsistenciaAdmin(registro.estado),
                         )}</td>
@@ -1404,54 +1418,9 @@ async function consultarDetalleAsistenciaAdmin() {
     );
 
     const resultado = await getDocs(consultaAsistencias);
-    const registros = [];
-    const nombreEstudiante = String(estudiante.nombreCompleto || "")
-      .trim()
-      .toLocaleLowerCase("es");
-
-    resultado.forEach((documento) => {
-      const asistencia = documento.data();
-
-      if (String(asistencia.cursoId || "").trim() !== cursoId) return;
-
-      const fecha = String(asistencia.fecha || "").trim();
-      if (fecha < rangoPeriodo.desde || fecha > rangoPeriodo.hasta) return;
-
-      const registrosAsistencia = Array.isArray(asistencia.registros)
-        ? asistencia.registros
-        : [];
-
-      const registroAlumno = registrosAsistencia.find((registro) => {
-        const idRegistro = obtenerIdEstudianteDetalleAsistenciaAdmin(registro);
-        if (idRegistro && idRegistro === estudianteId) return true;
-
-        const nombreRegistro =
-          obtenerNombreEstudianteDetalleAsistenciaAdmin(
-            registro,
-          ).toLocaleLowerCase("es");
-
-        return Boolean(nombreEstudiante) && nombreRegistro === nombreEstudiante;
-      });
-
-      if (!registroAlumno) return;
-
-      const estado = normalizarEstadoDetalleAsistenciaAdmin(
-        registroAlumno.estado,
-      );
-
-      if (!["PRESENTE", "AUSENTE", "TARDE"].includes(estado)) return;
-
-      registros.push({
-        asistenciaId: documento.id,
-        fecha,
-        estado,
-      });
-    });
-
-    registros.sort((a, b) => {
-      const comparacionFecha = a.fecha.localeCompare(b.fecha);
-      if (comparacionFecha !== 0) return comparacionFecha;
-      return a.asistenciaId.localeCompare(b.asistenciaId);
+    const asistencias = resultado.docs.map(documento => ({ ...documento.data(), id: documento.id }));
+    const registros = detalleHistorialAsistencia(asistencias, { ...estudiante, id: estudianteId }, {
+      cicloLectivo, tipo, desde: rangoPeriodo.desde, hasta: rangoPeriodo.hasta,
     });
 
     registrosDetalleAsistenciaAdmin = registros;

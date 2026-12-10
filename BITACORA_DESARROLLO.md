@@ -614,3 +614,10 @@ El titular aprobó 15 convocados por grupo y área de Taller en una toma de asis
 
 - El responsable confirmó el funcionamiento de la selección múltiple y la generación de planillas independientes en producción, y posteriormente aprobó el orden institucional de cursos y categorías. Ambas mejoras quedan cerradas funcionalmente según su validación. El módulo compartido se aplica a Soporte y Gestión; no se afirma una prueba independiente en cada rol de Gestión.
 - Sin cambios adicionales de código ni datos. Se conserva el diseño de impresión y el ciclo institucional 2026 vigente; 2027 no activado. Continúan los pendientes previamente registrados de DOC-04, RESP-01, REC-09 y AUD-01.
+
+## 2026-12-10 — EST-02 · Continuidad del historial de asistencia
+
+- Detectado filtro por curso histórico en Situación de Asistencia y Detalle individual. Se incorpora núcleo común por ID estable del estudiante, con fallback únicamente a correo explícito no ambiguo, deduplicación por clase y filtro del ciclo vigente, tipo, estado y período. Soporte y Gestión acumulan el historial de la nómina actual, incluso en cursos/grupos previos; detalle identifica el origen. Registros originales y partes de clase intactos.
+- Portal Docentes acumula únicamente las clases ya autorizadas y aclara el alcance parcial; no se amplían permisos. Pendiente comprobar el backend de Docentes de Apoyo por separado y evaluar si se necesita una proyección segura de asistencia para docentes de destino.
+- Sin cambios de datos, reglas, horarios, calificaciones ni activación de 2027; restricción EST-01 a T1 y mismo año permanece. Diez casos de lógica e integración estática aprobados con datos ficticios en ejecución JavaScript; prueba real pendiente. Ver MOVILIDAD_ESTUDIANTES.md.
+- ALTA-01 queda pendiente: notificación automática a Soporte al registrar una nueva solicitud de alta, preferentemente sin Apps Script. No se ha configurado ningún servicio de correo.
