@@ -427,16 +427,22 @@ body.portal-soporte-2027 :is(#usuarios,#asignaciones-docentes) .acciones-tabla >
   grid-column: 1 / -1;
 }
 
-/* Solo las acciones triples de la tabla de usuarios: misma fila, iconos accesibles. */
+/* Acciones dobles y triples de usuarios: mismo ancho total e iconos accesibles. */
 body.portal-soporte-2027 #usuarios .acciones-tabla.acciones-usuarios-compactas {
-  grid-template-columns: repeat(3, 40px);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   justify-content: start;
   flex-wrap: nowrap;
+  width: 134px;
   min-width: 134px;
+  max-width: 134px;
+  gap: 7px;
+}
+body.portal-soporte-2027 #usuarios .acciones-tabla.acciones-usuarios-compactas.acciones-usuarios-dobles {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 body.portal-soporte-2027 #usuarios .acciones-tabla.acciones-usuarios-compactas > .btn-tabla {
-  width: 40px;
-  min-width: 40px;
+  width: 100%;
+  min-width: 0;
   height: 36px;
   min-height: 36px;
   padding: 0;
