@@ -33,7 +33,9 @@
       rel="stylesheet"
     />
     <link
-      href="https://cdn.jsdelivr.net/npm/sweetalert2@11.26.26/dist/sweetalert2.min.css" integrity="sha384-dCW5imOdApH6OwpFau8cZNKjqVbJYnCA5q+8YsMYP3XwXKsV6Jfz1u6MZLnXaBsS" crossorigin="anonymous"
+      href="https://cdn.jsdelivr.net/npm/sweetalert2@11.26.26/dist/sweetalert2.min.css"
+      integrity="sha384-dCW5imOdApH6OwpFau8cZNKjqVbJYnCA5q+8YsMYP3XwXKsV6Jfz1u6MZLnXaBsS"
+      crossorigin="anonymous"
       rel="stylesheet"
     />
     <link
@@ -70,7 +72,10 @@
       rel="stylesheet"
       href="../assets/css/portales/tema-portales-2027.css?v=periodos-asistencia-1"
     />
-    <link rel="stylesheet" href="../assets/css/portales/recuperatorios-admin.css?v=1" />
+    <link
+      rel="stylesheet"
+      href="../assets/css/portales/recuperatorios-admin.css?v=1"
+    />
   </head>
   <body class="portal-soporte-2027" data-rol-permitido="SOPORTE">
     <header class="topbar p27-original-header">
@@ -1723,19 +1728,63 @@
                 <p class="mensaje-formulario" id="mensajeReemplazoDocente"></p>
               </form>
               <div class="separador-usuarios"></div>
-<h3>Reemplazos de Preceptoría</h3>
-<p>Seleccioná el/la preceptor/a titular y su reemplazante. El reemplazo comprenderá todos los cursos asignados a la titular, únicamente durante las fechas indicadas.</p>
-<form id="formReemplazoPreceptoria" autocomplete="off">
-  <div class="form-grid">
-    <div class="campo-formulario"><label>Preceptor/a titular *</label><select name="titular" required><option value="">Cargando...</option></select></div>
-        <div class="campo-formulario"><label>Preceptor/a reemplazante *</label><select name="reemplazante" required><option value="">Cargando...</option></select></div>
-    <div class="campo-formulario"><label>Desde *</label><input type="date" name="desde" required></div>
-    <div class="campo-formulario"><label>Hasta *</label><input type="date" name="hasta" required></div>
-    <div style="display:flex;align-items:flex-end;" class="campo-formulario"><button style="width:100%;height:41px;min-height:41px;margin:0;" type="submit" class="btn-accion">Registrar reemplazo de Preceptoría</button></div>
-    <div class="campo-formulario campo-vincular-preceptoria"><button type="button" id="btnVincularReemplazosPreceptoria" class="btn-accion">Vincular reemplazos existentes</button></div>
-  </div>
-  <p id="mensajeReemplazoPreceptoria" role="status"></p>
-</form>
+              <h3>Reemplazos de Preceptoría</h3>
+              <p>
+                Seleccioná el/la preceptor/a titular y su reemplazante. El
+                reemplazo comprenderá todos los cursos asignados a la titular,
+                únicamente durante las fechas indicadas.
+              </p>
+              <form id="formReemplazoPreceptoria" autocomplete="off">
+                <div class="form-grid">
+                  <div class="campo-formulario">
+                    <label>Preceptor/a titular *</label
+                    ><select name="titular" required>
+                      <option value="">Cargando...</option>
+                    </select>
+                  </div>
+                  <div class="campo-formulario">
+                    <label>Preceptor/a reemplazante *</label
+                    ><select name="reemplazante" required>
+                      <option value="">Cargando...</option>
+                    </select>
+                  </div>
+                  <div class="campo-formulario">
+                    <label>Desde *</label
+                    ><input type="date" name="desde" required />
+                  </div>
+                  <div class="campo-formulario">
+                    <label>Hasta *</label
+                    ><input type="date" name="hasta" required />
+                  </div>
+                  <div
+                    style="display: flex; align-items: flex-end"
+                    class="campo-formulario"
+                  >
+                    <button
+                      style="
+                        width: 100%;
+                        height: 41px;
+                        min-height: 41px;
+                        margin: 0;
+                      "
+                      type="submit"
+                      class="btn-accion"
+                    >
+                      Registrar reemplazo de Preceptoría
+                    </button>
+                  </div>
+                  <div class="campo-formulario campo-vincular-preceptoria">
+                    <button
+                      type="button"
+                      id="btnVincularReemplazosPreceptoria"
+                      class="btn-accion"
+                    >
+                      Vincular reemplazos existentes
+                    </button>
+                  </div>
+                </div>
+                <p id="mensajeReemplazoPreceptoria" role="status"></p>
+              </form>
               <div class="separador-usuarios"></div>
               <div class="encabezado-listado">
                 <div>
@@ -3679,7 +3728,10 @@
                 <div class="encabezado-listado">
                   <div>
                     <h3>Limpiar ciclo anterior</h3>
-                    <p>Eliminá horarios, asignaciones y reemplazos docentes de ciclos anteriores.</p>
+                    <p>
+                      Eliminá horarios, asignaciones y reemplazos docentes de
+                      ciclos anteriores.
+                    </p>
                   </div>
                 </div>
                 <div class="acciones">
@@ -3693,7 +3745,7 @@
                   </button>
                 </div>
                 <p class="mensaje-formulario" id="mensajeLimpiezaHorarios">
-                  No afecta usuarios, cursos, espacios curriculares, asistencias, calificaciones ni mesas de examen.
+                  No afecta usuarios ni registros académicos.
                 </p>
               </div>
               <!-- Períodos de asistencia -->
@@ -3998,7 +4050,9 @@
                       <div class="campo-documentacion">
                         <label for="trimestre1Fin">Fin</label>
                         <input id="trimestre1Fin" type="date" />
-                        <label for="trimestre1CargaFin">Plazo de carga y cierre</label>
+                        <label for="trimestre1CargaFin"
+                          >Plazo de carga y cierre</label
+                        >
                         <input id="trimestre1CargaFin" type="date" />
                       </div>
                     </div>
@@ -4014,7 +4068,9 @@
                       <div class="campo-documentacion">
                         <label for="trimestre2Fin">Fin</label>
                         <input id="trimestre2Fin" type="date" />
-                        <label for="trimestre2CargaFin">Plazo de carga y cierre</label>
+                        <label for="trimestre2CargaFin"
+                          >Plazo de carga y cierre</label
+                        >
                         <input id="trimestre2CargaFin" type="date" />
                       </div>
                     </div>
@@ -4030,7 +4086,9 @@
                       <div class="campo-documentacion">
                         <label for="trimestre3Fin">Fin</label>
                         <input id="trimestre3Fin" type="date" />
-                        <label for="trimestre3CargaFin">Plazo de carga y cierre</label>
+                        <label for="trimestre3CargaFin"
+                          >Plazo de carga y cierre</label
+                        >
                         <input id="trimestre3CargaFin" type="date" />
                       </div>
                     </div>
@@ -4040,19 +4098,29 @@
               <div class="bloque-trimestre-asistencia rec-bloque-periodos">
                 <h4>Recuperatorios de Taller</h4>
                 <div class="fechas-trimestre-asistencia rec-fila-periodos">
-                  <div class="campo-documentacion"><label for="recuperatoriosInicio">Inicio</label><input id="recuperatoriosInicio" type="date" /></div><div class="campo-documentacion"><label for="recuperatoriosFin">Fin</label><input id="recuperatoriosFin" type="date" /></div>
+                  <div class="campo-documentacion">
+                    <label for="recuperatoriosInicio">Inicio</label
+                    ><input id="recuperatoriosInicio" type="date" />
+                  </div>
+                  <div class="campo-documentacion">
+                    <label for="recuperatoriosFin">Fin</label
+                    ><input id="recuperatoriosFin" type="date" />
+                  </div>
                   <div class="acciones rec-guardar-periodos">
                     <button
-                  class="btn-accion"
-                  id="btnGuardarPeriodosAsistencia"
-                  type="button"
-                >
-                  <i class="fa-solid fa-floppy-disk"></i>
-                  Guardar períodos
-                </button>
+                      class="btn-accion"
+                      id="btnGuardarPeriodosAsistencia"
+                      type="button"
+                    >
+                      <i class="fa-solid fa-floppy-disk"></i>
+                      Guardar períodos
+                    </button>
                   </div>
                 </div>
-                <p>Si se configura, finaliza junto con el tercer trimestre. El plazo de carga debe continuar después.</p>
+                <p>
+                  Si se configura, finaliza junto con el tercer trimestre. El
+                  plazo de carga debe continuar después.
+                </p>
               </div>
               <p class="mensaje-formulario" id="mensajePeriodosAsistencia"></p>
               <div
@@ -4089,11 +4157,13 @@
               >
                 <i class="fa-solid fa-xmark"></i>
               </button>
-              <h3 id="tituloModalLimpiezaHorarios">Limpiar ciclo lectivo anterior</h3>
+              <h3 id="tituloModalLimpiezaHorarios">
+                Limpiar ciclo lectivo anterior
+              </h3>
               <p>
-                Indicá un ciclo lectivo anterior al vigente. Se revisarán
-                los horarios, asignaciones y reemplazos docentes antes
-                de solicitar la confirmación definitiva.
+                Indicá un ciclo lectivo anterior al vigente. Se revisarán los
+                horarios, asignaciones y reemplazos docentes antes de solicitar
+                la confirmación definitiva.
               </p>
               <div class="campo-formulario">
                 <label for="cicloLimpiezaHorarios"
@@ -4815,12 +4885,13 @@
       src="../assets/js/proteger-portal.js?v=preceptoria-temporal-1"
       type="module"
     ></script>
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.26.26" integrity="sha384-YSynQEAHJheMtXcWX0UbcX9moVoO5lqUapIunmQ0nJIYuYW3CdpHh4ckF/Loiasx" crossorigin="anonymous"></script>
-    <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
     <script
-      src="../assets/js/admin.js?v=est-01-simple"
-      type="module"
+      src="https://cdn.jsdelivr.net/npm/sweetalert2@11.26.26"
+      integrity="sha384-YSynQEAHJheMtXcWX0UbcX9moVoO5lqUapIunmQ0nJIYuYW3CdpHh4ckF/Loiasx"
+      crossorigin="anonymous"
     ></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+    <script src="../assets/js/admin.js?v=est-01-simple" type="module"></script>
     <script
       src="../assets/js/listado-estudiantes-pdf.js?v=20261102-nunito-selector"
       type="module"
@@ -4850,7 +4921,10 @@
       src="../assets/js/listado-inscriptos-sime-admin.js?v=20260902-2"
       type="module"
     ></script>
-    <script src="../assets/js/sira-admin.js?v=est-02-20261210" type="module"></script>
+    <script
+      src="../assets/js/sira-admin.js?v=est-02-20261210"
+      type="module"
+    ></script>
     <script
       src="../assets/js/sira-previsiones-hoy.js?v=rec-20261130-1"
       type="module"
@@ -4944,7 +5018,13 @@
       src="../vista-2027/assets/js/tema-publico-2027.js?v=45"
       defer
     ></script>
-  <script src="../assets/js/reemplazos-preceptoria.js?v=preceptoria-grid-2" type="module"></script>
-  <script src="../assets/js/aviso-propiedad-institucional.js?v=4" defer></script>
+    <script
+      src="../assets/js/reemplazos-preceptoria.js?v=preceptoria-grid-2"
+      type="module"
+    ></script>
+    <script
+      src="../assets/js/aviso-propiedad-institucional.js?v=4"
+      defer
+    ></script>
   </body>
 </html>
