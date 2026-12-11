@@ -647,3 +647,7 @@ El titular aprobó 15 convocados por grupo y área de Taller en una toma de asis
 
 - El responsable confirma recepción del primer correo de notificación automática de la solicitud personal de prueba, tras la ejecución diaria del trigger ALTA-02. Circuito consolidado validado en producción; falta confirmar retiro de la solicitud de prueba. No se modificó el Worker.
 - Se revisó el commit local `1df7216`: simplifica el aviso de limpieza de ciclo anterior en `admin/index.html` a «No afecta usuarios ni registros académicos». El resto del diff corresponde a formato HTML; no se identificaron cambios funcionales en la revisión. No se ejecutó la limpieza ni se activó 2027.
+
+## 2026-12-11 — Soporte · Acciones compactas en usuarios
+
+- Solo las filas de usuarios con tres acciones muestran iconos sin texto en una fila: Editar, Activar/Desactivar y Dar de baja. Se conservan colores, eventos y etiquetas accesibles (title y aria-label); filas de una/dos acciones y otras tablas sin cambios. Versiones de CSS y JS actualizadas para evitar caché antigua. Siete escenarios de renderizado y eventos comprobados con DOM simulado; pendiente revisión visual real en navegador. Sin cambios funcionales ni datos.
