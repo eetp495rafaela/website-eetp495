@@ -954,9 +954,13 @@ function crearCeldaAcciones(usuario) {
   }
 
 
-  // Solo las filas de usuarios con tres acciones usan iconos compactos.
-  if (contenedor.children.length === 3) {
+  // Las filas de usuarios con dos o tres acciones comparten el ancho compacto.
+  const cantidadAcciones = contenedor.children.length;
+  if (cantidadAcciones === 2 || cantidadAcciones === 3) {
     contenedor.classList.add("acciones-usuarios-compactas");
+    if (cantidadAcciones === 2) {
+      contenedor.classList.add("acciones-usuarios-dobles");
+    }
 
     for (const boton of contenedor.children) {
       const etiqueta = boton.textContent.trim();
