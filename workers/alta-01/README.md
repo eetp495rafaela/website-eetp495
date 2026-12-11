@@ -18,7 +18,7 @@ Referencias: https://firebase.google.com/docs/firestore/query-data/aggregation-q
 
 ## Estado operativo ALTA-02 — 10/12/2026
 
-20/20 pruebas confirmadas en la laptop institucional. COUNT real: 1 pendiente. Actualización remota exitosa, versión `94831722-1564-46de-b10f-5c25fe2d482e`, modo produccion, cron `0 11 * * *`. Sin recrear D1 ni reenviar secretos. Primera revisión diaria prevista 11/12/2026 a las 08:00 Argentina; pendiente verificar recepción del correo consolidado y retirar la solicitud personal de prueba. El conteo se realiza de nuevo al ejecutar el cron.
+20/20 pruebas confirmadas en la laptop institucional. COUNT real: 1 pendiente. Actualización remota exitosa, versión `94831722-1564-46de-b10f-5c25fe2d482e`, modo produccion, cron `0 11 * * *`. Sin recrear D1 ni reenviar secretos. Primera revisión diaria del 11/12/2026: el responsable confirma recepción del correo de notificación de la solicitud personal de prueba. Validación operativa aprobada; retiro de la solicitud aún no confirmado. El conteo se realiza de nuevo al ejecutar el cron.
 
 ## Historial ALTA-01 — instalación original
 
