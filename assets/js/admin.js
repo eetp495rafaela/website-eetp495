@@ -953,6 +953,22 @@ function crearCeldaAcciones(usuario) {
     contenedor.appendChild(btnDarDeBaja);
   }
 
+
+  // Solo las filas de usuarios con tres acciones usan iconos compactos.
+  if (contenedor.children.length === 3) {
+    contenedor.classList.add("acciones-usuarios-compactas");
+
+    for (const boton of contenedor.children) {
+      const etiqueta = boton.textContent.trim();
+      const icono = boton.querySelector("i");
+
+      boton.title = etiqueta;
+      boton.setAttribute("aria-label", etiqueta);
+      icono.setAttribute("aria-hidden", "true");
+      boton.replaceChildren(icono);
+    }
+  }
+
   celda.appendChild(contenedor);
 
   return celda;
