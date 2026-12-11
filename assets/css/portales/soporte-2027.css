@@ -426,6 +426,26 @@ body.portal-soporte-2027 :is(#usuarios,#asignaciones-docentes) .acciones-tabla >
 body.portal-soporte-2027 :is(#usuarios,#asignaciones-docentes) .acciones-tabla > .btn-tabla:nth-child(3):last-child {
   grid-column: 1 / -1;
 }
+
+/* Solo las acciones triples de la tabla de usuarios: misma fila, iconos accesibles. */
+body.portal-soporte-2027 #usuarios .acciones-tabla.acciones-usuarios-compactas {
+  grid-template-columns: repeat(3, 40px);
+  justify-content: start;
+  flex-wrap: nowrap;
+  min-width: 134px;
+}
+body.portal-soporte-2027 #usuarios .acciones-tabla.acciones-usuarios-compactas > .btn-tabla {
+  width: 40px;
+  min-width: 40px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  font-size: 0.95rem;
+}
+body.portal-soporte-2027 #usuarios .acciones-tabla.acciones-usuarios-compactas > .btn-tabla:nth-child(3):last-child {
+  grid-column: auto;
+}
+
 body.portal-soporte-2027 #asignaciones-docentes .acciones-tabla > .btn-eliminar-asignacion:nth-child(3):last-child::after {
   content: 'Eliminar';
   margin-left: 6px;
