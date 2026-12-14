@@ -661,3 +661,7 @@ El titular aprobó 15 convocados por grupo y área de Taller en una toma de asis
 ## 2026-12-14 — Identidad visual temporal de Navidad
 
 - Se incorpora `vista-2027/assets/img/logo-navidad.webp`, archivo WebP original aportado por el responsable (864 × 1161, transparencia, 69.946 bytes; SHA Git `9f04af005ac8454f2672fea196914cbb9296ddc0`). Se actualizan 35 referencias de las 13 páginas HTML: sitio público, Login, cinco portales, encabezados, pies, marcas y favicon donde corresponda. No se retocó la imagen. Se conservan ambos logos originales y las referencias utilizadas por generadores PDF institucionales. No cambia lógica, datos, estilos, permisos ni ciclo lectivo. Para retirar la decoración, revertir exclusivamente las referencias navideñas a sus rutas originales. Pendiente verificación visual del sitio desplegado.
+
+## 2026-12-14 — Inicio público · Iconos de contacto y transporte
+
+- Se reemplazan siete símbolos tipográficos por SVG en línea: teléfono, sobres de Dirección/Vicedirección, reloj, terminal, colectivo urbano y señal de parada. Se conservan textos, enlaces, tarjetas y diseño adaptable. Contraste de contacto oscuro corregido a #a7d2ff mediante selector específico; contraste calculado de iconos sobre fondos definidos superior a 4,5:1 en ambos temas. Verificado que el resto del HTML es idéntico y se actualiza la versión CSS a v31. Sin librerías nuevas ni cambios funcionales. Pendiente revisión visual del sitio publicado.

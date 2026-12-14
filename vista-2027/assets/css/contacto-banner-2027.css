@@ -206,3 +206,29 @@
   #contacto .p30-location-copy { gap: 14px; }
   #contacto .p30-location .p30-location-copy h3 { font-size: 1.4rem; }
 }
+
+/* Inicio: iconos de contacto y transporte, sin dependencias externas. */
+#contacto .p30-contact-details .contact-row .symbol {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
+  color: #1d5da9;
+}
+#contacto .p30-contact-details .contact-row .symbol > svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+#transporte .transporte-icono-2027 > svg {
+  display: block;
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+html[data-public-theme="dark"] #contacto .p30-contact-details .contact-row .symbol {
+  color: #a7d2ff;
+}
