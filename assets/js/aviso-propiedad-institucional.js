@@ -12,9 +12,9 @@
       .footer .eetp-footer-legal > .eetp-enlace-privacidad:hover, .footer .eetp-footer-legal #aviso-propiedad-institucional > button:hover { text-decoration:underline; color:#fff; }
       .footer .eetp-footer-legal button:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
       .portal-footer .eetp-footer-copyright { display:flex; align-items:baseline; flex-wrap:wrap; min-width:0; text-align:left; color:inherit; font:inherit; }
-      .portal-footer .eetp-footer-copyright #aviso-propiedad-institucional { flex:none; white-space:nowrap; }
+      .portal-footer .eetp-footer-copyright #aviso-propiedad-institucional { flex:none; }
       .portal-footer .eetp-footer-copyright #aviso-propiedad-institucional.aviso-en-linea::before { content:"|"; margin:0 8px; opacity:.7; }
-      .portal-footer .eetp-footer-copyright #aviso-propiedad-institucional > button { display:inline-block; margin:0; padding:2px 0; color:inherit; font:inherit; text-decoration:none; }
+      .portal-footer .eetp-footer-copyright #aviso-propiedad-institucional > button { display:inline-block; margin:0; padding:2px 0; color:inherit; font:inherit; text-decoration:none; white-space:nowrap; }
       .portal-footer .eetp-footer-copyright #aviso-propiedad-institucional > button:hover { text-decoration:underline; }
       .portal-footer .eetp-footer-legal, .eetp-footer-legal-individual { display:flex; flex:0 0 100%; width:100%; align-items:center; justify-content:center; text-align:center; color:#536b86; font-size:.78rem; line-height:1.5; }
       .login-legal .eetp-footer-legal { margin-top:8px; }
@@ -23,6 +23,8 @@
       :is(.portal-footer .eetp-footer-legal, .eetp-footer-legal-individual) #aviso-propiedad-institucional > button:hover { text-decoration:underline; }
       #aviso-propiedad-institucional button:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
       #aviso-propiedad-institucional dialog { position:fixed; inset:0; margin:auto; width:min(92vw,510px); max-height:85vh; padding:26px; border-radius:14px; border:1px solid #6583a5; background:#fff; color:#142b46; box-shadow:0 16px 48px #0005; text-align:left; }
+      .portal-footer .eetp-footer-copyright #aviso-propiedad-institucional dialog { box-sizing:border-box; max-width:calc(100vw - 24px); white-space:normal; overflow-wrap:anywhere; font-size:1rem; line-height:1.5; }
+      .portal-footer .eetp-footer-copyright #aviso-propiedad-institucional dialog p { white-space:normal; overflow-wrap:anywhere; }
       #aviso-propiedad-institucional dialog::backdrop { background:rgba(2,12,29,.75); }
       #aviso-propiedad-institucional dialog h2 { font-size:1.3rem; margin:0 0 14px; color:inherit; }
       #aviso-propiedad-institucional dialog p { margin:0 0 20px; color:inherit; line-height:1.7; }
