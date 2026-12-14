@@ -20,7 +20,7 @@
 }
 #contacto .p30-contact-details {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(max-content, 1fr));
   gap: 12px 22px;
 }
 #contacto .p30-contact-details .contact-row {
@@ -161,7 +161,6 @@
   outline-offset: 3px;
 }
 @media (max-width: 1050px) {
-  #contacto .p30-contact-details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #contacto .p30-location .p28-location-content {
     grid-template-columns: 62px minmax(0, 1fr);
     gap: 12px;
@@ -195,7 +194,6 @@
 }
 @media (max-width: 560px) {
   #contacto .contact-card.p30-contact-card { padding: 22px 20px; }
-  #contacto .p30-contact-details { grid-template-columns: minmax(0, 1fr); }
   #contacto .p30-contact-details .contact-row { padding-top: 12px; }
   #contacto .p30-location .p28-location-content {
     grid-template-columns: minmax(0, 1fr);
@@ -231,4 +229,12 @@
 }
 html[data-public-theme="dark"] #contacto .p30-contact-details .contact-row .symbol {
   color: #a7d2ff;
+}
+
+/* Reservar el ancho intrínseco de los correos en escritorio. */
+@media (max-width: 1180px) {
+  #contacto .p30-contact-details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+  #contacto .p30-contact-details { grid-template-columns: minmax(0, 1fr); }
 }
