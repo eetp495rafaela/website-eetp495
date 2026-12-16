@@ -704,3 +704,11 @@ El titular aprobó 15 convocados por grupo y área de Taller en una toma de asis
 - Archivos de la actualización: reemplazo del PDF enlazado en `assets/pdfs/Manual_Usuario_Completo_Portal_EETP495_2027.pdf`; fuente editable en `docs/MANUAL_USUARIO_PORTAL_2027.md`; parámetro de versión en el enlace de `login.html` para evitar caché del PDF anterior.
 - Verificación documental: PDF final de 7 páginas; extracción de texto y revisión visual del render de todas las páginas, con inspección ampliada de las tablas. Sin cortes ni superposiciones observados. No se modifican código funcional, datos, roles, reglas ni permisos; no se ejecutan pruebas de la aplicación por ser un cambio documental.
 - La actualización queda registrada en el Pull Request #34: https://github.com/eetp495rafaela/website-eetp495/pull/34. La bitácora y el historial del PR permiten seguir sus cambios y estado de integración.
+
+
+## 2026-12-16 — PUBLICACIÓN · Verificación del Manual de Usuario 3.0
+
+- PR #34 integrado mediante squash en `main`, commit `a51905a535bc21bbec07953376e7ffe4d166cd28`.
+- Verificación posterior en el sitio publicado: Login muestra el enlace versionado `assets/pdfs/Manual_Usuario_Completo_Portal_EETP495_2027.pdf?v=20261216`; al abrirlo, el navegador carga el «Manual de Usuario del Portal Institucional» y muestra 7 páginas. Publicación confirmada desde el acceso real del Login.
+- El repositorio conserva la fuente editable y la bitácora junto al PDF publicado. Pendiente para la laptop: sincronizar `main` con `git pull --ff-only origin main` en `~/EETP495_2027/Website`.
+- Esta confirmación de publicación y sincronización pendiente queda incorporada en el PR documental de esta actualización.
