@@ -694,3 +694,13 @@ El titular aprobó 15 convocados por grupo y área de Taller en una toma de asis
 - Propuesta: mostrar, en la misma fila y debajo del nombre de la persona titular, únicamente el nombre del reemplazante vigente en **Referentes Institucionales** y **Asignaciones Docentes**. Ejemplo planteado: APPENDINO Noelia / BALARI Marianela.
 - Decisión del responsable: dejar la mejora en pausa; por el momento no hace falta.
 - Estado: no se modificó el portal, la interfaz ni los datos. Retomar solo cuando el responsable lo solicite.
+
+
+## 2026-12-16 — DOCUMENTACIÓN · Manual de Usuario del Portal Institucional, edición 3.0
+
+- Auditoría del manual vinculado desde Login contra la interfaz, autenticación y reglas del repositorio en `main` (base `6835440b32053a5f348685a00d55ca34b6f8f924`). La edición publicada era 2.1 (noviembre de 2026), de 18 páginas.
+- Hallazgos corregidos: faltaba el rol exclusivo `DOCENTE_APOYO` y su portal; los cuatro perfiles de Gestión estaban agrupados sin distinguir facultades; varias secciones de Docentes, Alumnos, Gestión y Soporte no estaban explicadas; Reemplazos Docentes conservaba una nota de implementación ya superada por el estado funcional confirmado el 16/12.
+- Se prepara la edición 3.0 con tabla de roles de acceso, descripción de cada sección de los portales público, Alumnos, Docentes, Docentes de Apoyo, Gestión y Soporte, y matriz explícita de facultades por rol de Gestión. Se documentan las restricciones de asignación, reemplazo temporal, publicación de mesas y consulta limitada de estudiantes e informes. Se conserva como pendiente la verificación real de revocación de permisos de Google Drive en Docentes de Apoyo; no se afirma que esa prueba haya ocurrido.
+- Archivos de la actualización: reemplazo del PDF enlazado en `assets/pdfs/Manual_Usuario_Completo_Portal_EETP495_2027.pdf`; fuente editable en `docs/MANUAL_USUARIO_PORTAL_2027.md`; parámetro de versión en el enlace de `login.html` para evitar caché del PDF anterior.
+- Verificación documental: PDF final de 7 páginas; extracción de texto y revisión visual del render de todas las páginas, con inspección ampliada de las tablas. Sin cortes ni superposiciones observados. No se modifican código funcional, datos, roles, reglas ni permisos; no se ejecutan pruebas de la aplicación por ser un cambio documental.
+- La actualización queda registrada en el Pull Request #34: https://github.com/eetp495rafaela/website-eetp495/pull/34. La bitácora y el historial del PR permiten seguir sus cambios y estado de integración.
