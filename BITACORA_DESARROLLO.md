@@ -711,4 +711,4 @@ El titular aprobó 15 convocados por grupo y área de Taller en una toma de asis
 - PR #34 integrado mediante squash en `main`, commit `a51905a535bc21bbec07953376e7ffe4d166cd28`.
 - Verificación posterior en el sitio publicado: Login muestra el enlace versionado `assets/pdfs/Manual_Usuario_Completo_Portal_EETP495_2027.pdf?v=20261216`; al abrirlo, el navegador carga el «Manual de Usuario del Portal Institucional» y muestra 7 páginas. Publicación confirmada desde el acceso real del Login.
 - El repositorio conserva la fuente editable y la bitácora junto al PDF publicado. Pendiente para la laptop: sincronizar `main` con `git pull --ff-only origin main` en `~/EETP495_2027/Website`.
-- Esta confirmación de publicación y sincronización pendiente queda incorporada en el PR documental de esta actualización.
+- Esta confirmación de publicación y sincronización pendiente queda incorporada en el PR #35: https://github.com/eetp495rafaela/website-eetp495/pull/35.
