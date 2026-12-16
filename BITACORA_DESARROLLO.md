@@ -688,3 +688,9 @@ El titular aprobó 15 convocados por grupo y área de Taller en una toma de asis
 - El responsable confirmó que el portal funciona correctamente tras el ajuste; validación funcional confirmada el 16/12/2026.
 - Sincronización local informada por terminal: `git switch main` y `git pull --ff-only origin main` finalizaron correctamente; `git merge-base --is-ancestor c6ef303 HEAD` también tuvo éxito. La eliminación remota de `fix/preceptoria-reemplazo-vencido` respondió que el ref remoto no existe, consistente con la rama ya integrada/eliminada. Por `set -e`, `git fetch --prune`, `git branch -a`, `git status` y `git log -1 --oneline` no llegaron a ejecutarse; no se registra aquí el estado del árbol local.
 - Estado: corrección cerrada funcionalmente según confirmación del responsable. La prueba simulada 13/13 y la validación del portal se registran por separado.
+
+## 2026-12-16 — MEJORA EN PAUSA · Nombre de reemplazante en listados
+
+- Propuesta: mostrar, en la misma fila y debajo del nombre de la persona titular, únicamente el nombre del reemplazante vigente en **Referentes Institucionales** y **Asignaciones Docentes**. Ejemplo planteado: APPENDINO Noelia / BALARI Marianela.
+- Decisión del responsable: dejar la mejora en pausa; por el momento no hace falta.
+- Estado: no se modificó el portal, la interfaz ni los datos. Retomar solo cuando el responsable lo solicite.
