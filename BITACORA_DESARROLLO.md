@@ -712,3 +712,13 @@ El titular aprobó 15 convocados por grupo y área de Taller en una toma de asis
 - Verificación posterior en el sitio publicado: Login muestra el enlace versionado `assets/pdfs/Manual_Usuario_Completo_Portal_EETP495_2027.pdf?v=20261216`; al abrirlo, el navegador carga el «Manual de Usuario del Portal Institucional» y muestra 7 páginas. Publicación confirmada desde el acceso real del Login.
 - El repositorio conserva la fuente editable y la bitácora junto al PDF publicado. Pendiente para la laptop: sincronizar `main` con `git pull --ff-only origin main` en `~/EETP495_2027/Website`.
 - Esta confirmación de publicación y sincronización pendiente queda incorporada en el PR #35: https://github.com/eetp495rafaela/website-eetp495/pull/35.
+
+## 2026-12-16 — CONT-04 · Etiqueta efectiva para reemplazos de Preceptoría
+
+- El portal ya calculaba etiquetas efectivas a partir de reemplazos vigentes y las mostraba en la tabla, búsqueda y filtro; el cálculo excluía por error el tipo `PRECEPTORIA`.
+- Se agregó `PRECEPTORIA` a los tipos que habilitan la etiqueta «Docentes». La etiqueta sigue siendo temporal, calculada desde reemplazos activos del ciclo y sus fechas; no modifica el rol del usuario ni se guarda como etiqueta manual en Firestore.
+- Se renovó el parámetro de caché del módulo compartido en `admin/index.html` y `gestion/index.html`.
+- Cambio integrado en PR #36 mediante squash, commit `ba33c8c0a216af1f37fe1362354c1ac4ec8f1b50`.
+- El responsable confirmó que «Docentes» ya se ve en la tabla de Contactos Institucionales en producción.
+- La sincronización del clon local no se da por confirmada: se proporcionaron comandos para actualizarlo y no se recibió salida de terminal.
+- Esta entrada registra el cambio del portal. La implementación de Apps Script para Google Contacts es independiente del repositorio y su estado de despliegue no se confirmó en esta conversación.
