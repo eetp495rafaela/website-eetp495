@@ -14,13 +14,14 @@ import {
   doc,
   getDoc,
   getDocFromServer,
-  getDocs,
   getDocsFromServer,
   getFirestore,
   query,
   where,
   writeBatch,
 } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
+
+import { obtenerCicloVigente } from "./ciclo-lectivo.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAARktrOpu-Rz683q4RxTK2h1nmkUaUbuA",
@@ -173,7 +174,8 @@ function crearCeldaAccionesContacto_(contacto) {
 async function editarEtiquetasContacto_(contacto) {
   if (!contacto) return;
 
-  const valorActual = contacto.etiquetasContacto.join(", ");
+  const manuales = contacto.etiquetasManualesContacto ?? contacto.etiquetasContacto;
+  const valorActual = manuales.join(", ");
   let etiquetasNuevas = null;
 
   if (window.Swal) {
@@ -182,7 +184,8 @@ async function editarEtiquetasContacto_(contacto) {
       html: [
         `<strong>${contacto.nombreCompleto || "Sin nombre"}</strong>`,
         `<br><span>${contacto.correo}</span>`,
-        "<br><br><small>Separá las etiquetas con comas. Si dejás el campo vacío, el contacto quedará sin etiquetas.</small>",
+        "<br><br><small>Separá las etiquetas manuales con comas. Si dejás el campo vacío, no tendrá etiquetas manuales.</small>",
+        contacto.docentesPorReemplazo ? "<br><small>Docentes se incluye automáticamente mientras tenga un reemplazo docente vigente. Podés escribirla aquí para conservarla manualmente.</small>" : "",
       ].join(""),
       input: "textarea",
       inputValue: valorActual,
@@ -208,7 +211,7 @@ async function editarEtiquetasContacto_(contacto) {
     etiquetasNuevas = convertirEtiquetas(valor);
   }
 
-  if (etiquetasIguales(contacto.etiquetasContacto, etiquetasNuevas)) {
+  if (etiquetasIguales(manuales, etiquetasNuevas)) {
     mostrarMensaje("No hubo cambios en las etiquetas del contacto.", "ok");
     return;
   }
@@ -242,7 +245,8 @@ async function editarEtiquetasContacto_(contacto) {
       );
     }
 
-    contacto.etiquetasContacto = [...etiquetasGuardadas];
+    contacto.etiquetasManualesContacto = [...etiquetasGuardadas];
+    contacto.etiquetasContacto = etiquetasEfectivasReemplazo_(etiquetasGuardadas, contacto.docentesPorReemplazo);
     cargarOpcionesEtiquetas();
     aplicarFiltros();
 
@@ -259,6 +263,34 @@ async function editarEtiquetasContacto_(contacto) {
   }
 }
 
+// CONT-04: etiquetas efectivas; no escribe etiquetas manuales en Firestore.
+function correosReemplazantesDocentes_(reemplazos, ciclo, hoy) {
+  const tipos = new Set(["AULA", "TALLER", "EDUCACION_FISICA"]);
+  const normalizar = valor => String(valor || "").trim().toUpperCase();
+  const fechaValida = valor => {
+    if (typeof valor !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(valor)) return false;
+    const fecha = new Date(valor + "T00:00:00Z");
+    return Number.isFinite(fecha.getTime()) && fecha.toISOString().slice(0, 10) === valor;
+  };
+  if (!Number.isInteger(ciclo) || ciclo < 2020 || ciclo > 2100 || !fechaValida(hoy)) {
+    throw new Error("Ciclo o fecha institucional incorrectos.");
+  }
+  return new Set(reemplazos.filter(r =>
+    normalizar(r.estado) === "ACTIVO" &&
+    r.cicloLectivo === ciclo && tipos.has(normalizar(r.tipoHorario)) &&
+    fechaValida(r.fechaDesde) && fechaValida(r.fechaHasta) &&
+    r.fechaDesde <= hoy && hoy <= r.fechaHasta
+  ).map(r => String(r.reemplazanteCorreo || "").trim().toLowerCase()).filter(Boolean));
+}
+
+function etiquetasEfectivasReemplazo_(manuales, tieneReemplazo) {
+  const etiquetas = [...manuales];
+  if (tieneReemplazo && !etiquetas.some(e => e.trim().toLowerCase() === "docentes")) {
+    etiquetas.push("Docentes");
+  }
+  return etiquetas;
+}
+
 function obtenerEtiquetas(usuario) {
   if (!Array.isArray(usuario.etiquetasContacto)) {
     return [];
@@ -271,6 +303,7 @@ function obtenerEtiquetas(usuario) {
 
 function prepararContacto(documento) {
   const datos = documento.data();
+  const manuales = obtenerEtiquetas(datos);
 
   return {
     id: documento.id,
@@ -282,7 +315,9 @@ function prepararContacto(documento) {
     tipoVinculo: String(
       datos.tipoVinculo || datos.situacionRevista || "",
     ).trim(),
-    etiquetasContacto: obtenerEtiquetas(datos),
+    etiquetasManualesContacto: manuales,
+    docentesPorReemplazo: false,
+    etiquetasContacto: [...manuales],
   };
 }
 
@@ -357,7 +392,11 @@ function renderizarContactos(contactos) {
 
     fila.appendChild(crearCelda(contacto.nombreCompleto || "Sin nombre"));
     fila.appendChild(crearCelda(contacto.correo));
-    fila.appendChild(crearCelda(etiquetas));
+    const celdaEtiquetas = crearCelda(etiquetas);
+    if (contacto.docentesPorReemplazo && !contacto.etiquetasManualesContacto.some(e => e.toLowerCase() === "docentes")) {
+      celdaEtiquetas.title = "Docentes: etiqueta automática por reemplazo vigente.";
+    }
+    fila.appendChild(celdaEtiquetas);
     fila.appendChild(crearCeldaAccionesContacto_(contacto));
 
     cuerpoTabla.appendChild(fila);
@@ -414,16 +453,29 @@ function aplicarFiltros() {
   renderizarContactos(filtrados);
 }
 
-async function consultarContactosInstitucionales_() {
-  const consulta = query(
-    collection(db, "usuarios"),
-    where("rol", "!=", "ALUMNO"),
-  );
+function fechaArgentinaContactos_() {
+  const partes = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Argentina/Buenos_Aires", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(new Date());
+  const p = Object.fromEntries(partes.map(x => [x.type, x.value]));
+  return p.year + "-" + p.month + "-" + p.day;
+}
 
-  const resultado = await getDocs(consulta);
+async function consultarContactosInstitucionales_() {
+  const ciclo = await obtenerCicloVigente(db);
+  const [resultado, reemplazos] = await Promise.all([
+    getDocsFromServer(query(collection(db, "usuarios"), where("rol", "!=", "ALUMNO"))),
+    getDocsFromServer(query(collection(db, "reemplazos_docentes"), where("cicloLectivo", "==", ciclo))),
+  ]);
+  const reemplazantes = correosReemplazantesDocentes_(reemplazos.docs.map(d => d.data()), ciclo, fechaArgentinaContactos_());
 
   return resultado.docs
     .map(prepararContacto)
+    .map(contacto => {
+      contacto.docentesPorReemplazo = contacto.estado === "ACTIVO" && reemplazantes.has(contacto.correo);
+      contacto.etiquetasContacto = etiquetasEfectivasReemplazo_(contacto.etiquetasManualesContacto, contacto.docentesPorReemplazo);
+      return contacto;
+    })
     .sort((a, b) =>
       a.nombreCompleto.localeCompare(b.nombreCompleto, "es", {
         sensitivity: "base",
@@ -777,11 +829,8 @@ async function generarAgendaContactosImprimible_() {
   btnGenerarAgendaContactos.textContent = "Preparando opciones...";
   try {
     // Siempre se consulta al servidor: las opciones son etiquetas vigentes, no filtros de pantalla.
-    const resultado = await getDocsFromServer(query(
-      collection(db, "usuarios"),
-      where("rol", "!=", "ALUMNO"),
-    ));
-    const contactos = contactosImprimiblesAgenda_(resultado.docs.map(prepararContacto).filter(
+    const resultado = await consultarContactosInstitucionales_();
+    const contactos = contactosImprimiblesAgenda_(resultado.filter(
       (contacto) => contacto.estado === "ACTIVO" && contacto.nombreCompleto && contacto.correo,
     ));
     if (!contactos.length) throw new Error("No hay contactos institucionales activos.");
