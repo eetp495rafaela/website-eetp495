@@ -265,7 +265,7 @@ async function editarEtiquetasContacto_(contacto) {
 
 // CONT-04: etiquetas efectivas; no escribe etiquetas manuales en Firestore.
 function correosReemplazantesDocentes_(reemplazos, ciclo, hoy) {
-  const tipos = new Set(["AULA", "TALLER", "EDUCACION_FISICA"]);
+  // PRECEPTORIA también genera la etiqueta, sin modificar el rol del usuario.\n  const tipos = new Set(["AULA", "TALLER", "EDUCACION_FISICA", "PRECEPTORIA"]);
   const normalizar = valor => String(valor || "").trim().toUpperCase();
   const fechaValida = valor => {
     if (typeof valor !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(valor)) return false;
