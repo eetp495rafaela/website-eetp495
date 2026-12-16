@@ -10,6 +10,10 @@
 
 # Bitácora de desarrollo — Website 2027
 
+## Regla permanente de trabajo — Bitácora
+
+La bitácora es el registro operativo vigente de cada proyecto. En proyectos actuales y futuros, documentar allí cada ajuste y cambio a medida que se realiza: motivo, alcance, archivos o módulos afectados, decisiones, validaciones y resultados, confirmaciones del responsable, commits/PR/despliegues cuando existan y pendientes. Actualizarla antes de cerrar cada bloque de trabajo, de modo que se pueda retomar el estado desde el repositorio sin depender del historial del chat. Cada proyecto mantiene su propia bitácora y esta regla se aplica de forma continua.
+
 Repositorio: `eetp495rafaela/website-eetp495`  
 Rama de trabajo: `main`
 
@@ -679,4 +683,8 @@ El titular aprobó 15 convocados por grupo y área de Taller en una toma de asis
 
 ## 2026-12-16 — PRECEPTORIA · Continuidad de reemplazos vencidos
 
-- Se corrige la validación compartida de Soporte y Gestión: un reemplazo de Preceptoría con estado interno ACTIVO pero fecha de finalización anterior al día argentino actual ya no impide registrar una continuación sin superposición. Se mantienen los bloqueos para reemplazos vigentes (incluido el último día), futuros, superpuestos o con fechas inválidas. Consulta de reemplazos desde el servidor, fecha local argentina explícita. El lote existente crea el nuevo registro y actualiza su índice de acceso temporal de manera atómica, sin eliminar ni modificar el registro histórico. Sin cambios en reglas, permisos, calificaciones, asistencia ni ciclo. 13 comprobaciones simuladas aprobadas (incluido cambio de día argentino y conservación del lote). Se conserva la limitación previa de la validación previa al lote ante operaciones concurrentes; realizar altas de manera secuencial. Pendiente prueba real por el responsable.
+- Se corrigió la validación compartida de Soporte y Gestión: un reemplazo de Preceptoría con estado interno ACTIVO y fecha de finalización anterior al día argentino actual permite registrar una continuación sin superposición. Se bloquean reemplazos vigentes (incluido el último día), futuros, superpuestos o con fechas inválidas. La consulta es desde el servidor y usa explícitamente la fecha local argentina. El lote existente crea el nuevo registro y actualiza su índice de acceso temporal de forma atómica, sin borrar ni modificar el registro histórico. Sin cambios en reglas, permisos, calificaciones, asistencia ni ciclo.
+- La corrección quedó integrada mediante PR #31, «fix: permitir nuevo reemplazo de Preceptoría después del vencimiento», con merge commit `687b1912cb167f925734e8024223395373e46142`; rama de trabajo `fix/preceptoria-reemplazo-vencido`, commit de origen `c6ef3031131d2c3bcb2c1c3ea306ce3d7803f583`. Se ejecutaron 13 comprobaciones simuladas, incluidas fecha argentina y conservación del lote. Se mantiene la limitación de la validación previa al lote ante operaciones concurrentes; registrar altas de manera secuencial.
+- El responsable confirmó que el portal funciona correctamente tras el ajuste; validación funcional confirmada el 16/12/2026.
+- Sincronización local informada por terminal: `git switch main` y `git pull --ff-only origin main` finalizaron correctamente; `git merge-base --is-ancestor c6ef303 HEAD` también tuvo éxito. La eliminación remota de `fix/preceptoria-reemplazo-vencido` respondió que el ref remoto no existe, consistente con la rama ya integrada/eliminada. Por `set -e`, `git fetch --prune`, `git branch -a`, `git status` y `git log -1 --oneline` no llegaron a ejecutarse; no se registra aquí el estado del árbol local.
+- Estado: corrección cerrada funcionalmente según confirmación del responsable. La prueba simulada 13/13 y la validación del portal se registran por separado.
