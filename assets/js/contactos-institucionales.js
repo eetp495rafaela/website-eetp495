@@ -287,6 +287,10 @@ function prepararContacto(documento) {
 }
 
 
+// Los valores de etiquetas reales se distinguen de la opción especial del filtro.
+const FILTRO_SIN_ETIQUETAS = "sin-etiquetas";
+const PREFIJO_FILTRO_ETIQUETA = "etiqueta:";
+
 function cargarOpcionesEtiquetas() {
   if (!filtroEtiqueta) return;
 
@@ -306,14 +310,24 @@ function cargarOpcionesEtiquetas() {
   opcionTodas.textContent = "Todas";
   filtroEtiqueta.appendChild(opcionTodas);
 
+  const opcionSinEtiquetas = document.createElement("option");
+  opcionSinEtiquetas.value = FILTRO_SIN_ETIQUETAS;
+  opcionSinEtiquetas.textContent = "Sin etiquetas";
+  filtroEtiqueta.appendChild(opcionSinEtiquetas);
+
   etiquetas.forEach((etiqueta) => {
     const opcion = document.createElement("option");
-    opcion.value = etiqueta;
-    opcion.textContent = etiqueta;
+    opcion.value = PREFIJO_FILTRO_ETIQUETA + etiqueta;
+    opcion.textContent = etiqueta.toLocaleLowerCase("es") === "sin etiquetas"
+      ? etiqueta + " (etiqueta)"
+      : etiqueta;
     filtroEtiqueta.appendChild(opcion);
   });
 
-  if (etiquetas.includes(seleccionActual)) {
+  if (
+    seleccionActual === FILTRO_SIN_ETIQUETAS ||
+    etiquetas.some((etiqueta) => PREFIJO_FILTRO_ETIQUETA + etiqueta === seleccionActual)
+  ) {
     filtroEtiqueta.value = seleccionActual;
   }
 }
@@ -356,13 +370,19 @@ function aplicarFiltros() {
   const texto = String(buscarContacto?.value || "")
     .trim()
     .toLocaleLowerCase("es");
-  const etiquetaSeleccionada = String(filtroEtiqueta?.value || "")
-    .trim()
-    .toLocaleLowerCase("es");
+  const valorEtiqueta = String(filtroEtiqueta?.value || "");
+  const sinEtiquetas = valorEtiqueta === FILTRO_SIN_ETIQUETAS;
+  const etiquetaSeleccionada = valorEtiqueta.startsWith(PREFIJO_FILTRO_ETIQUETA)
+    ? valorEtiqueta.slice(PREFIJO_FILTRO_ETIQUETA.length).trim().toLocaleLowerCase("es")
+    : "";
   const estado = normalizarTexto(filtroEstado?.value);
 
   const filtrados = contactosCargados.filter((contacto) => {
     if (estado && contacto.estado !== estado) {
+      return false;
+    }
+
+    if (sinEtiquetas && contacto.etiquetasContacto.length !== 0) {
       return false;
     }
 
