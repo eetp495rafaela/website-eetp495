@@ -722,3 +722,12 @@ El titular aprobó 15 convocados por grupo y área de Taller en una toma de asis
 - El responsable confirmó que «Docentes» ya se ve en la tabla de Contactos Institucionales en producción.
 - La sincronización del clon local no se da por confirmada: se proporcionaron comandos para actualizarlo y no se recibió salida de terminal.
 - Esta entrada registra el cambio del portal. La implementación de Apps Script para Google Contacts es independiente del repositorio y su estado de despliegue no se confirmó en esta conversación.
+
+
+## 2026-12-17 — Colores de acciones en la tabla de usuarios
+
+- En el listado de usuarios del Portal Soporte, «Editar» queda en azul, «Desactivar» en naranja y «Dar de baja» en rojo.
+- Se asignó una clase específica a «Dar de baja» y se limitaron los estilos al listado de usuarios para no alterar otras tablas ni acciones.
+- La acción «Activar» conserva su color verde. No se modificaron eventos ni comportamiento funcional.
+- Se actualizaron las versiones de caché de `admin.js` y `soporte-2027.css` en `admin/index.html`.
+- Pendiente: integrar el cambio a `main), comprobar la publicación y sincronizar el clon local.
