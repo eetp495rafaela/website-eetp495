@@ -582,13 +582,35 @@ body.portal-soporte-2027 #referentes-institucionales #formReferenteInstitucional
 }
 
 
-/* Colores de acciones en el listado de usuarios del Portal Soporte. */
-body.portal-soporte-2027 #usuarios .acciones-tabla > .btn-editar {
-  background: #0b4f9c !important;
+/* Colores exactos de acciones en el listado de usuarios del Portal Soporte. */
+body.portal-soporte-2027 #usuarios .acciones-tabla > .btn-editar,
+body.portal-soporte-2027 #usuarios .acciones-tabla > .btn-editar:hover,
+body.portal-soporte-2027 #usuarios .acciones-tabla > .btn-editar:focus-visible {
+  background: #0000FF !important;
+  color: #FFFFFF !important;
+  filter: none !important;
 }
-body.portal-soporte-2027 #usuarios .acciones-tabla > .btn-desactivar {
-  background: #c2410c !important;
+
+body.portal-soporte-2027 #usuarios .acciones-tabla > .btn-desactivar,
+body.portal-soporte-2027 #usuarios .acciones-tabla > .btn-desactivar:hover,
+body.portal-soporte-2027 #usuarios .acciones-tabla > .btn-desactivar:focus-visible {
+  background: #FFA832 !important;
+  color: #000000 !important;
+  filter: none !important;
 }
-body.portal-soporte-2027 #usuarios .acciones-tabla > .btn-dar-de-baja {
-  background: #b42318 !important;
+
+body.portal-soporte-2027 #usuarios .acciones-tabla > .btn-dar-de-baja,
+body.portal-soporte-2027 #usuarios .acciones-tabla > .btn-dar-de-baja:hover,
+body.portal-soporte-2027 #usuarios .acciones-tabla > .btn-dar-de-baja:focus-visible {
+  background: #FF0000 !important;
+  color: #FFFFFF !important;
+  filter: none !important;
+}
+
+body.portal-soporte-2027 #usuarios .acciones-tabla > .btn-activar,
+body.portal-soporte-2027 #usuarios .acciones-tabla > .btn-activar:hover,
+body.portal-soporte-2027 #usuarios .acciones-tabla > .btn-activar:focus-visible {
+  background: #00FF00 !important;
+  color: #000000 !important;
+  filter: none !important;
 }
