@@ -731,3 +731,4 @@ El titular aprobó 15 convocados por grupo y área de Taller en una toma de asis
 - La acción «Activar» conserva su color verde. No se modificaron eventos ni comportamiento funcional.
 - Se actualizaron las versiones de caché de `admin.js` y `soporte-2027.css` en `admin/index.html`.
 - Cambio integrado mediante PR #38; queda pendiente sincronizar el clon local.
+- Tras comprobar la captura de producción, se reforzaron las reglas de color con prioridad explícita y se renovaron las versiones de caché CSS/JS para asegurar que `Desactivar` se vea naranja y `Dar de baja` rojo.
