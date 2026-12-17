@@ -943,7 +943,7 @@ function crearCeldaAcciones(usuario) {
     const btnDarDeBaja = crearBoton(
       "fa-solid fa-user-xmark",
       "Dar de baja",
-      "btn-desactivar",
+      "btn-dar-de-baja",
     );
 
     btnDarDeBaja.addEventListener("click", () => {
