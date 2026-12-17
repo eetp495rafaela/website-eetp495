@@ -732,3 +732,11 @@ El titular aprobó 15 convocados por grupo y área de Taller en una toma de asis
 - Se actualizaron las versiones de caché de `admin.js` y `soporte-2027.css` en `admin/index.html`.
 - Cambio integrado mediante PR #38; queda pendiente sincronizar el clon local.
 - Tras comprobar la captura de producción, se reforzaron las reglas de color con prioridad explícita y se renovaron las versiones de caché CSS/JS para asegurar que `Desactivar` se vea naranja y `Dar de baja` rojo.
+
+
+## 2026-12-16 — Valores exactos de colores en acciones de Usuarios
+
+- A pedido del responsable, se fijaron los fondos exactos de la tabla: Editar `#0000FF`, Desactivar `#FFA832`, Dar de baja `#FF0000` y Activar `#00FF00`.
+- La regla de Activar ahora cubre el estado que queda visible después de hacer clic en Desactivar. El manejador existente alterna ACTIVO/INACTIVO y vuelve a cargar la lista; no se modificó su comportamiento.
+- Los colores se mantienen al pasar el cursor y enfocar con teclado. Se usa ícono negro sobre naranja/verde y blanco sobre azul/rojo para mejorar la lectura.
+- Se renovaron las referencias de caché de `admin.js` y `soporte-2027.css` para el Portal Soporte.
