@@ -580,3 +580,15 @@ body.portal-soporte-2027 #referentes-institucionales #formReferenteInstitucional
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+
+/* Colores de acciones en el listado de usuarios del Portal Soporte. */
+body.portal-soporte-2027 #usuarios .acciones-tabla > .btn-editar {
+  background: #0b4f9c;
+}
+body.portal-soporte-2027 #usuarios .acciones-tabla > .btn-desactivar {
+  background: #c2410c;
+}
+body.portal-soporte-2027 #usuarios .acciones-tabla > .btn-dar-de-baja {
+  background: #b42318;
+}
