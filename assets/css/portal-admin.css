@@ -5553,3 +5553,56 @@ body {
   min-height: 44px;
   margin-top: 12px;
 }
+
+
+/* 2026-12-18 — Estudiantes en pantallas móviles.
+   La grilla específica de cuatro filtros debe reducir columnas explícitamente:
+   su mayor especificidad impedía que aplicaran las reglas genéricas móviles. */
+@media (max-width: 850px) {
+  #estudiantes .filtros-estudiantes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  #estudiantes .filtros-estudiantes .campo-busqueda {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 560px) {
+  #estudiantes .filtros-estudiantes {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 14px;
+    gap: 12px;
+  }
+
+  #estudiantes .filtros-estudiantes .campo-busqueda {
+    grid-column: auto;
+  }
+
+  #estudiantes .filtros-estudiantes > .campo-filtro,
+  #estudiantes .filtros-estudiantes input,
+  #estudiantes .filtros-estudiantes select {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  #estudiantes .tabla-contenedor {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  #estudiantes .tabla-contenedor::-webkit-scrollbar {
+    height: 7px;
+  }
+
+  #estudiantes .tabla-contenedor::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: #7890a8;
+  }
+}
