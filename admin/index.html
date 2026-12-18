@@ -45,7 +45,7 @@
     <link rel="stylesheet" href="../vista-2027/assets/css/portal-maqueta.css" />
     <link
       rel="stylesheet"
-      href="../assets/css/portales/soporte-2027.css?v=documentacion-soporte-20261218"
+      href="../assets/css/portales/soporte-2027.css?v=documentacion-soporte-20261218-grid"
     />
     <link
       rel="stylesheet"
@@ -2415,7 +2415,7 @@
                   El Material de Estudio se asigna a uno o más cursos específicos.
                 </p>
                 <form id="formCargaDocumentacionAdmin">
-                  <div class="filtros-documentacion-admin">
+                  <div class="grid-carga-documentacion-admin">
                     <div class="campo-filtro">
                       <label for="tipoDocumentoCargaAdmin">Tipo de documento *</label>
                       <select id="tipoDocumentoCargaAdmin" required>
@@ -2464,32 +2464,34 @@
                       placeholder="Ej.: Sensores y actuadores"
                     />
                   </div>
-                  <div class="campo-archivo-carga-admin">
-                    <label for="archivoDocumentoCargaAdmin">Archivo PDF *</label>
-                    <input
-                      id="archivoDocumentoCargaAdmin"
-                      type="file"
-                      accept="application/pdf,.pdf"
-                      required
-                    />
-                    <small>PDF de hasta 25 MB.</small>
-                  </div>
-                  <div class="acciones-formulario-carga-admin">
-                    <button
-                      class="btn-secundario"
-                      id="btnCancelarCargaDocumentacionAdmin"
-                      type="button"
-                    >
-                      Cancelar
-                    </button>
-                    <button
-                      class="btn-accion"
-                      id="btnSubirDocumentoCargaAdmin"
-                      type="submit"
-                    >
-                      <i class="fa-solid fa-cloud-arrow-up"></i>
-                      Publicar documento
-                    </button>
+                  <div class="fila-archivo-carga-admin">
+                    <div class="campo-archivo-carga-admin">
+                      <label for="archivoDocumentoCargaAdmin">Archivo PDF *</label>
+                      <input
+                        id="archivoDocumentoCargaAdmin"
+                        type="file"
+                        accept="application/pdf,.pdf"
+                        required
+                      />
+                      <small>PDF de hasta 25 MB.</small>
+                    </div>
+                    <div class="acciones-formulario-carga-admin">
+                      <button
+                        class="btn-secundario"
+                        id="btnCancelarCargaDocumentacionAdmin"
+                        type="button"
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        class="btn-accion"
+                        id="btnSubirDocumentoCargaAdmin"
+                        type="submit"
+                      >
+                        <i class="fa-solid fa-cloud-arrow-up"></i>
+                        Publicar documento
+                      </button>
+                    </div>
                   </div>
                   <p id="mensajeCargaDocumentacionAdmin" class="mensaje-formulario"></p>
                 </form>
