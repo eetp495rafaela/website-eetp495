@@ -29,6 +29,9 @@ const firebaseConfig = {
   appId: "1:658183549494:web:84fe7da91b1ea8990f1e97",
 };
 
+import { obtenerCicloVigente } from "./ciclo-lectivo.js";
+import { obtenerCicloSiguiente } from "./ciclo-lectivo-core.mjs";
+
 const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
@@ -84,6 +87,8 @@ let usuarioActual = null;
 let cursosActivos = [];
 let estudiantesCursoActual = [];
 let estudiantesCursadaCompleta = [];
+let cicloOrigenCambioCicloAdmin = null;
+let cicloDestinoCambioCicloAdmin = null;
 
 function normalizarCorreo(valor) {
   return String(valor || "")
@@ -520,6 +525,11 @@ async function cargarEstudiantesCambioCiclo() {
   }
 
   try {
+    const cicloVigente = await obtenerCicloVigente(db);
+    const cicloSiguiente = obtenerCicloSiguiente(cicloVigente);
+    cicloOrigenCambioCicloAdmin = cicloVigente;
+    cicloDestinoCambioCicloAdmin = cicloSiguiente;
+
     const resultado = await getDocs(
       query(
         collection(db, "usuarios"),
@@ -536,7 +546,8 @@ async function cargarEstudiantesCambioCiclo() {
       .filter(
         (estudiante) =>
           String(estudiante.estado || "").toUpperCase() === "ACTIVO" &&
-          String(estudiante.tipoVinculo || "").toUpperCase() === "CURSANDO",
+          String(estudiante.tipoVinculo || "").toUpperCase() === "CURSANDO" &&
+          (Number(estudiante.cicloLectivo) || cicloVigente) === cicloVigente,
       )
       .sort((a, b) =>
         String(a.nombreCompleto || a.correo || a.id).localeCompare(
@@ -553,8 +564,8 @@ async function cargarEstudiantesCambioCiclo() {
       estudiantesCursoActual.length
         ? `Se cargaron ${estudiantesCursoActual.length} estudiantes de ${nombreCurso(
             cursoOrigen,
-          )}.`
-        : `No hay estudiantes activos cursando en ${nombreCurso(cursoOrigen)}.`,
+          )} del ciclo ${cicloVigente}. Los ya asignados a ${cicloSiguiente} quedan excluidos.`
+        : `No hay estudiantes activos de ${cicloVigente} cursando en ${nombreCurso(cursoOrigen)}.`,
       estudiantesCursoActual.length ? "ok" : "",
     );
   } catch (error) {
@@ -710,7 +721,8 @@ function resumenMovimientosHtml(movimientos) {
           .join("")}
       </ul>
       <p style="margin-top:12px">
-        Esta operación actualizará la situación actual de los estudiantes.
+        La matrícula quedará asignada al ciclo lectivo
+        <strong>${escaparHtml(cicloDestinoCambioCicloAdmin || "")}</strong>.
       </p>
     </div>
   `;
@@ -758,6 +770,15 @@ async function confirmarCambioCiclo() {
   mostrarMensaje(mensajeCambioCicloAdmin, "Aplicando cambios...");
 
   try {
+    const cicloVigente = await obtenerCicloVigente(db);
+    const cicloSiguiente = obtenerCicloSiguiente(cicloVigente);
+
+    if (cicloOrigenCambioCicloAdmin !== cicloVigente) {
+      throw new Error(
+        "El ciclo lectivo vigente cambió. Volvé a cargar los estudiantes antes de confirmar.",
+      );
+    }
+
     if (movimientos.length > 450) {
       throw new Error(
         "La cantidad de estudiantes supera el máximo previsto para una operación.",
@@ -774,6 +795,7 @@ async function confirmarCambioCiclo() {
         lote.update(referencia, {
           estado: "ACTIVO",
           tipoVinculo: "CURSADA_COMPLETA",
+          cicloLectivo: cicloSiguiente,
           actualizadoEn: serverTimestamp(),
           actualizadoPor: correoSoporte,
         });
@@ -784,6 +806,7 @@ async function confirmarCambioCiclo() {
       lote.update(referencia, {
         estado: "ACTIVO",
         tipoVinculo: "CURSANDO",
+        cicloLectivo: cicloSiguiente,
         cursoId: item.cursoDestino.id,
         cursoAnio: Number(item.cursoDestino.anio),
         cursoDivision: String(item.cursoDestino.division || ""),
