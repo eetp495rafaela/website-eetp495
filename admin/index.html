@@ -21,7 +21,7 @@
       type="image/webp"
     />
     <link
-      href="../assets/css/portal-admin.css?v=eetp495-visual-3portales-20261103-1"
+      href="../assets/css/portal-admin.css?v=estudiantes-ciclo-20261218-1"
       rel="stylesheet"
     />
     <link
@@ -2166,6 +2166,12 @@
                   </select>
                 </div>
                 <div class="campo-filtro">
+                  <label for="filtroCicloLectivoEstudiante">Ciclo lectivo</label>
+                  <select id="filtroCicloLectivoEstudiante">
+                    <option value="">Todos los ciclos</option>
+                  </select>
+                </div>
+                <div class="campo-filtro">
                   <label for="filtroEstadoEstudiante">Estado</label>
                   <select id="filtroEstadoEstudiante">
                     <option value="">Todos los estados</option>
@@ -2181,6 +2187,7 @@
                       <th>Nombre completo</th>
                       <th>Correo</th>
                       <th>Curso actual</th>
+                      <th>Ciclo lectivo</th>
                       <th>Grupo de Taller</th>
                       <th>Estado</th>
                       <th>Acciones</th>
@@ -2188,7 +2195,7 @@
                   </thead>
                   <tbody id="cuerpoTablaEstudiantes">
                     <tr>
-                      <td class="tabla-vacia" colspan="6">
+                      <td class="tabla-vacia" colspan="7">
                         Todavía no se consultaron los estudiantes. Presioná “Ver
                         estudiantes” para cargarlos.
                       </td>
@@ -4993,7 +5000,7 @@
       crossorigin="anonymous"
     ></script>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-    <script src="../assets/js/admin.js?v=acciones-usuarios-hex-20261216" type="module"></script>
+    <script src="../assets/js/admin.js?v=estudiantes-ciclo-20261218-1" type="module"></script>
     <script
       src="../assets/js/listado-estudiantes-pdf.js?v=20261102-nunito-selector"
       type="module"
@@ -5007,7 +5014,7 @@
       type="module"
     ></script>
     <script
-      src="../assets/js/cambio-ciclo-estudiantes-admin.js?v=37"
+      src="../assets/js/cambio-ciclo-estudiantes-admin.js?v=ciclo-matricula-20261218-1"
       type="module"
     ></script>
     <script

@@ -788,3 +788,13 @@ El titular aprobó 15 convocados por grupo y área de Taller en una toma de asis
 - Se conserva el apilado de una columna en pantallas angostas definido por el mismo CSS.
 - Se actualizó a `v=19` la versión de caché de la hoja efectiva en `alumnos/index.html`.
 - **Validación:** inspección del orden de hojas y cascada CSS; la regla que causaba las tres columnas estaba después de la grilla anterior y usaba `!important`. Tras integrar, verificar el despliegue de Pages y la versión servida.
+
+## 2026-12-18 — Matrícula de estudiantes por ciclo lectivo
+
+- **Motivo:** al preparar promociones, estudiantes ya asignados al curso del ciclo siguiente se mezclaban con quienes todavía pertenecen al ciclo vigente, porque los perfiles de `usuarios` guardaban curso y división pero no ciclo lectivo.
+- Se agregó el filtro **Ciclo lectivo** y la columna correspondiente al listado de estudiantes de Soporte. Los perfiles anteriores sin campo `cicloLectivo` se muestran como parte del ciclo institucional vigente para mantener la compatibilidad inicial.
+- Las cargas de estudiantes para el cambio de ciclo ahora toman sólo estudiantes del ciclo vigente; los perfiles etiquetados para el siguiente ciclo quedan excluidos. Al confirmar promoción, repitencia o Cursada Completa, el perfil queda etiquetado para el ciclo siguiente.
+- Las cargas manuales/importadas de estudiantes asignan el ciclo vigente. Los traslados de curso dentro del mismo año conservan su ciclo o completan el campo con el vigente si faltaba.
+- No se crea un historial de matrícula por estudiante: `cicloLectivo` representa el ciclo de su asignación actual. Los registros anteriores al cambio que ya se hubieran movido anticipadamente sin ese campo no pueden distinguirse de los del ciclo vigente sin una revisión manual.
+- Se renovaron las versiones de caché de los recursos de Soporte afectados.
+- **Validación realizada:** revisión de los campos actuales, reglas de escritura de Soporte y rutas de asignación/promoción. El despliegue web se confirmará al finalizar Pages.

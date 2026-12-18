@@ -69,6 +69,9 @@ const archivoImportacionCursosAlumnos = document.getElementById(
 const buscarEstudiante = document.getElementById("buscarEstudiante");
 
 const filtroCursoEstudiante = document.getElementById("filtroCursoEstudiante");
+const filtroCicloLectivoEstudiante = document.getElementById(
+  "filtroCicloLectivoEstudiante",
+);
 
 const filtroEstadoEstudiante = document.getElementById(
   "filtroEstadoEstudiante",
@@ -554,6 +557,8 @@ const btnGuardarEdicion = document.getElementById("btnGuardarEdicion");
 let usuarioSoporte = null;
 let usuariosCargados = [];
 let estudiantesCargados = [];
+let cicloLectivoVigenteEstudiantes = 0;
+let opcionesCicloLectivoEstudiantesInicializadas = false;
 let asignacionesCargadas = [];
 let estudianteEnAsignacion = null;
 let cursoEnEdicion = null;
@@ -1200,6 +1205,10 @@ function renderizarEstudiantes(estudiantes) {
 
     fila.appendChild(crearCelda(cursoActual));
 
+    fila.appendChild(
+      crearCelda(String(obtenerCicloLectivoDelEstudiante(estudiante) || "Sin ciclo")),
+    );
+
     fila.appendChild(crearCelda(grupoTaller));
 
     fila.appendChild(crearCeldaEstado(estudiante.estado));
@@ -1317,6 +1326,9 @@ function aplicarFiltrosEstudiantes() {
     .toLowerCase();
 
   const cursoSeleccionado = String(filtroCursoEstudiante?.value || "").trim();
+  const cicloSeleccionado = String(
+    filtroCicloLectivoEstudiante?.value || "",
+  ).trim();
 
   const estadoSeleccionado = String(filtroEstadoEstudiante?.value || "")
     .trim()
@@ -1341,9 +1353,13 @@ function aplicarFiltrosEstudiantes() {
     const coincideCurso =
       !cursoSeleccionado || cursoNombre === cursoSeleccionado;
 
+    const coincideCiclo =
+      !cicloSeleccionado ||
+      obtenerCicloLectivoDelEstudiante(estudiante) === Number(cicloSeleccionado);
+
     const coincideEstado = !estadoSeleccionado || estado === estadoSeleccionado;
 
-    return coincideBusqueda && coincideCurso && coincideEstado;
+    return coincideBusqueda && coincideCurso && coincideCiclo && coincideEstado;
   });
 
   renderizarEstudiantes(estudiantesFiltrados);
@@ -1668,8 +1684,13 @@ formAsignarCursoEstudiante.addEventListener("submit", async (event) => {
         avisoSincronizacionCalificaciones = "<p>Grupo actualizado. Se conservan las calificaciones y asistencias anteriores.</p>";
       }
     } else {
+      const cicloLectivoAsignacion =
+        Number(estudianteEnAsignacion.cicloLectivo) ||
+        (await obtenerCicloVigente(db));
+
       await updateDoc(doc(db, "usuarios", estudianteEnAsignacion.correo), {
         cursoId: curso.id,
+        cicloLectivo: cicloLectivoAsignacion,
         cursoAnio: anio,
         cursoDivision: division,
         cursoNombre: curso.nombre || `${anio}º ${division}`,
@@ -4492,6 +4513,7 @@ async function cargarEstudiantes() {
   cuerpoTablaEstudiantes.innerHTML = "";
 
   try {
+    cicloLectivoVigenteEstudiantes = await obtenerCicloVigente(db);
     const consulta = await getDocs(collection(db, "usuarios"));
 
     estudiantesCargados = consulta.docs
@@ -4518,6 +4540,7 @@ async function cargarEstudiantes() {
     }
 
     cargarOpcionesFiltroCursosEstudiantes();
+    cargarOpcionesFiltroCicloLectivoEstudiantes();
     aplicarFiltrosEstudiantes();
   } catch (error) {
     console.error("Error al cargar estudiantes:", error);
@@ -4527,6 +4550,47 @@ async function cargarEstudiantes() {
       "error",
     );
   }
+}
+
+function obtenerCicloLectivoDelEstudiante(estudiante) {
+  const ciclo = Number(estudiante?.cicloLectivo);
+
+  if (Number.isInteger(ciclo) && ciclo >= 2020 && ciclo <= 2100) {
+    return ciclo;
+  }
+
+  // Compatibilidad con perfiles creados antes de guardar el ciclo lectivo.
+  return cicloLectivoVigenteEstudiantes;
+}
+
+function cargarOpcionesFiltroCicloLectivoEstudiantes() {
+  if (!filtroCicloLectivoEstudiante) return;
+
+  const anterior = String(filtroCicloLectivoEstudiante.value || "");
+  const ciclos = [
+    ...new Set([
+      cicloLectivoVigenteEstudiantes,
+      ...(cicloLectivoVigenteEstudiantes < 2100
+        ? [cicloLectivoVigenteEstudiantes + 1]
+        : []),
+      ...estudiantesCargados.map(obtenerCicloLectivoDelEstudiante),
+    ]),
+  ]
+    .filter((ciclo) => Number.isInteger(ciclo) && ciclo >= 2020 && ciclo <= 2100)
+    .sort((a, b) => b - a);
+
+  filtroCicloLectivoEstudiante.replaceChildren(
+    new Option("Todos los ciclos", ""),
+    ...ciclos.map((ciclo) => new Option(String(ciclo), String(ciclo))),
+  );
+
+  const anteriorValido = anterior === "" || ciclos.includes(Number(anterior));
+  filtroCicloLectivoEstudiante.value =
+    opcionesCicloLectivoEstudiantesInicializadas && anteriorValido
+      ? anterior
+      : String(cicloLectivoVigenteEstudiantes);
+
+  opcionesCicloLectivoEstudiantesInicializadas = true;
 }
 
 function cargarOpcionesFiltroCursosEstudiantes() {
@@ -5266,6 +5330,13 @@ if (filtroCursoEstudiante) {
   filtroCursoEstudiante.addEventListener("change", aplicarFiltrosEstudiantes);
 }
 
+if (filtroCicloLectivoEstudiante) {
+  filtroCicloLectivoEstudiante.addEventListener(
+    "change",
+    aplicarFiltrosEstudiantes,
+  );
+}
+
 if (filtroEstadoEstudiante) {
   filtroEstadoEstudiante.addEventListener("change", aplicarFiltrosEstudiantes);
 }
@@ -5457,6 +5528,7 @@ async function revisarAsignacionesCursosAlumnos(asignaciones) {
         cursoId: curso.id,
         cursoNombre:
           curso.nombre || `${asignacion.anio}º ${asignacion.division}`,
+        cicloLectivo: Number(usuario.cicloLectivo) || null,
         yaTeniaCurso: Boolean(usuario.cursoId),
         estadoRevision: "CORRECTO",
       };
@@ -5483,6 +5555,7 @@ async function importarAsignacionesCursosAlumnos(asignaciones) {
     return 0;
   }
 
+  const cicloLectivoActual = await obtenerCicloVigente(db);
   const TAMANIO_LOTE = 450;
   let cantidadActualizada = 0;
 
@@ -5500,6 +5573,7 @@ async function importarAsignacionesCursosAlumnos(asignaciones) {
         cursoDivision: asignacion.division,
         cursoNombre: asignacion.cursoNombre,
         grupoTaller: asignacion.grupoTaller || null,
+        cicloLectivo: Number(asignacion.cicloLectivo) || cicloLectivoActual,
         actualizadoEn: serverTimestamp(),
       });
     });
@@ -6159,6 +6233,7 @@ async function importarUsuariosNuevos(usuarios) {
     return 0;
   }
 
+  const cicloLectivoActual = await obtenerCicloVigente(db);
   const TAMANIO_LOTE = 450;
   let cantidadImportada = 0;
 
@@ -6185,6 +6260,7 @@ async function importarUsuariosNuevos(usuarios) {
       };
 
       if (usuario.rol === "ALUMNO") {
+        datosUsuario.cicloLectivo = cicloLectivoActual;
         datosUsuario.cursoId = usuario.cursoId || null;
         datosUsuario.cursoAnio = usuario.cursoId ? usuario.anio : null;
         datosUsuario.cursoDivision = usuario.cursoId ? usuario.division : null;

@@ -934,6 +934,11 @@ body.modal-abierto {
   background: #f8fbff;
 }
 
+/* Estudiantes: búsqueda + curso + ciclo lectivo + estado. */
+#estudiantes .filtros-estudiantes {
+  grid-template-columns: minmax(240px, 2fr) repeat(3, minmax(150px, 1fr));
+}
+
 .campo-filtro {
   display: flex;
   flex-direction: column;
