@@ -1,3 +1,10 @@
+## 2026-12-18 — Ajuste visual de Documentación Académica en Soporte
+
+- Se ordenó el formulario de carga con una grilla de dos columnas en escritorio, siguiendo la disposición del Portal Docente: tipo/ciclo y año/espacio en filas alineadas, archivo y acciones en una fila común.
+- Se mejoró el control visual del selector PDF y se acomodaron los botones de carga/actualización en la cabecera.
+- En pantallas angostas, los campos y acciones pasan a una sola columna.
+- Se actualizó la versión de caché del CSS en `admin/index.html`.
+
 ## 2026-12-18 — Carga de Documentación Académica desde Soporte
 
 - Se agregó en el Portal Soporte un formulario para publicar Planes Anuales, Programas de Examen y Material de Estudio. Planes y programas se asignan al año y espacio curricular; el material permite seleccionar uno o más cursos destinatarios.
