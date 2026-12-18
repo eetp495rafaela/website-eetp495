@@ -820,3 +820,10 @@ El titular aprobó 15 convocados por grupo y área de Taller en una toma de asis
 - En teléfonos, el formulario conserva altura según su contenido, puede desplazarse si no entra en pantalla y muestra **Cancelar** y **Guardar asignación** en una fila, sin una franja fija blanca ni un espacio vacío expansivo.
 - Se actualizó la versión de caché de `portal-admin.css`.
 - **Validación:** inspección de las reglas móviles y precedencia de los overrides; publicación pendiente de Pages.
+
+## 2026-12-18 — Contraste del modal de asignación en temas claro y oscuro
+
+- Se corrigió el encabezado móvil del modal de asignación: en modo claro conserva fondo claro con texto oscuro; en modo oscuro adopta el fondo oscuro del modal con texto claro y bordes visibles.
+- Se mantuvieron colores de alto contraste para el botón de cierre y los textos secundarios en ambos temas.
+- Se renovó la versión de caché de `tema-portales-2027.css` en Soporte.
+- **Validación:** revisión de los selectores de tema y contraste definidos para el modal; publicación pendiente de Pages.
