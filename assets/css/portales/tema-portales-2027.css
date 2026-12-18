@@ -1736,3 +1736,53 @@ html[data-public-theme="dark"] body.portal-soporte-2027
 ) :is(h4, label, strong, span, p) {
   color: #eaf4ff !important;
 }
+
+
+/* Soporte · mantener contraste del encabezado del modal de asignación
+   en ambos temas. El fondo blanco heredado en móvil no combina con el
+   encabezado oscuro aplicado al resto del modal. */
+@media (max-width: 700px) {
+  html:not([data-public-theme="dark"]) body.portal-soporte-2027
+  #modalAsignarCursoEstudiante .modal-edicion-cabecera {
+    background: #ffffff !important;
+    border-bottom-color: #d7e4f0 !important;
+    color: #244667 !important;
+  }
+
+  html:not([data-public-theme="dark"]) body.portal-soporte-2027
+  #modalAsignarCursoEstudiante .modal-edicion-cabecera h3 {
+    color: #0b2346 !important;
+  }
+
+  html:not([data-public-theme="dark"]) body.portal-soporte-2027
+  #modalAsignarCursoEstudiante .modal-edicion-cabecera p {
+    color: #60788f !important;
+  }
+
+  html:not([data-public-theme="dark"]) body.portal-soporte-2027
+  #modalAsignarCursoEstudiante .modal-edicion-cabecera .btn-cerrar-modal {
+    color: #244667 !important;
+  }
+
+  html[data-public-theme="dark"] body.portal-soporte-2027
+  #modalAsignarCursoEstudiante .modal-edicion-cabecera {
+    background: #192d47 !important;
+    border-bottom-color: #47617c !important;
+    color: #d7e8f9 !important;
+  }
+
+  html[data-public-theme="dark"] body.portal-soporte-2027
+  #modalAsignarCursoEstudiante .modal-edicion-cabecera h3 {
+    color: #eaf3ff !important;
+  }
+
+  html[data-public-theme="dark"] body.portal-soporte-2027
+  #modalAsignarCursoEstudiante .modal-edicion-cabecera p {
+    color: #adc2da !important;
+  }
+
+  html[data-public-theme="dark"] body.portal-soporte-2027
+  #modalAsignarCursoEstudiante .modal-edicion-cabecera .btn-cerrar-modal {
+    color: #edf5ff !important;
+  }
+}
