@@ -805,3 +805,11 @@ El titular aprobó 15 convocados por grupo y área de Taller en una toma de asis
 - Permite corregir perfiles trasladados antes de que el sistema registrara el ciclo, eligiendo el ciclo vigente o el siguiente sin cambiar curso, división ni grupo.
 - El ciclo seleccionado se guarda tanto en estudiantes existentes como en nuevas asignaciones; se actualizó la versión de caché del módulo de Administración.
 - **Validación:** revisión de los flujos de edición, traslado y guardado. El despliegue se confirma tras integrar.
+
+## 2026-12-18 — Responsive de filtros de Estudiantes en Soporte
+
+- Se corrigió la grilla de filtros de Estudiantes: en tablet pasa a dos columnas y en celular a una columna, incluyendo la búsqueda.
+- Se limitaron anchos mínimos de campos y selectores para evitar que el curso, ciclo lectivo o estado se salgan de la pantalla.
+- La tabla conserva sus columnas y se desplaza horizontalmente dentro de su propio contenedor, sin ensanchar la página.
+- Se actualizó la versión de caché de `portal-admin.css`.
+- **Validación:** revisión de cascada CSS y breakpoints; publicación pendiente de Pages.
