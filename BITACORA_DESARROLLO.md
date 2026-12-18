@@ -813,3 +813,10 @@ El titular aprobó 15 convocados por grupo y área de Taller en una toma de asis
 - La tabla conserva sus columnas y se desplaza horizontalmente dentro de su propio contenedor, sin ensanchar la página.
 - Se actualizó la versión de caché de `portal-admin.css`.
 - **Validación:** revisión de cascada CSS y breakpoints; publicación pendiente de Pages.
+
+## 2026-12-18 — Modal de asignación de curso en celular
+
+- Se aisló el modal breve de asignación del diseño de pantalla completa utilizado por formularios de edición más extensos.
+- En teléfonos, el formulario conserva altura según su contenido, puede desplazarse si no entra en pantalla y muestra **Cancelar** y **Guardar asignación** en una fila, sin una franja fija blanca ni un espacio vacío expansivo.
+- Se actualizó la versión de caché de `portal-admin.css`.
+- **Validación:** inspección de las reglas móviles y precedencia de los overrides; publicación pendiente de Pages.
