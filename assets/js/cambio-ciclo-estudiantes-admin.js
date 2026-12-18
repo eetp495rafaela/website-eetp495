@@ -1,3 +1,6 @@
+import { obtenerCicloVigente } from "./ciclo-lectivo.js";
+import { obtenerCicloSiguiente } from "./ciclo-lectivo-core.mjs";
+
 import {
   getApp,
   getApps,
@@ -28,9 +31,6 @@ const firebaseConfig = {
   messagingSenderId: "658183549494",
   appId: "1:658183549494:web:84fe7da91b1ea8990f1e97",
 };
-
-import { obtenerCicloVigente } from "./ciclo-lectivo.js";
-import { obtenerCicloSiguiente } from "./ciclo-lectivo-core.mjs";
 
 const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 const auth = getAuth(app);
