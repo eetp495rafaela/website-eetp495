@@ -170,6 +170,12 @@ function cerrarFormulario() {
   if (!panel) return;
   panel.hidden = true;
   botonAbrir?.setAttribute("aria-expanded", "false");
+  formulario?.reset();
+  if (opcionesSoporte) {
+    ciclo.value = String(opcionesSoporte.cicloLectivo || ciclo.value);
+    actualizarTipoDocumento();
+    actualizarEspacios();
+  }
   mostrarMensaje("");
 }
 
