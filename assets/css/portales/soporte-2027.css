@@ -851,3 +851,42 @@ body.portal-soporte-2027 #usuarios .acciones-tabla > .btn-activar:focus-visible 
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+
+/* Documentación Académica en Soporte: tamaños y alineación de acciones */
+#documentacion-academica .acciones-cabecera-documentacion-admin {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(100%, 440px);
+}
+
+#documentacion-academica .acciones-cabecera-documentacion-admin .btn-accion {
+  width: 100%;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+#documentacion-academica .fila-archivo-carga-admin {
+  align-items: start;
+}
+
+#documentacion-academica .acciones-formulario-carga-admin {
+  padding-top: calc(1rem + 1.2em + 0.45rem);
+}
+
+#documentacion-academica .acciones-formulario-carga-admin :is(.btn-accion, .btn-secundario) {
+  min-height: 48px;
+  white-space: nowrap;
+}
+
+@media (max-width: 980px) {
+  #documentacion-academica .acciones-cabecera-documentacion-admin {
+    width: 100%;
+  }
+}
+
+@media (max-width: 620px) {
+  #documentacion-academica .acciones-formulario-carga-admin {
+    padding-top: 0;
+  }
+}
