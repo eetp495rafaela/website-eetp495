@@ -1,3 +1,10 @@
+## 2026-12-18 — Carga de Documentación Académica desde Soporte
+
+- Se agregó en el Portal Soporte un formulario para publicar Planes Anuales, Programas de Examen y Material de Estudio. Planes y programas se asignan al año y espacio curricular; el material permite seleccionar uno o más cursos destinatarios.
+- El backend de Apps Script agrega rutas específicas para consultar opciones activas y cargar archivos con validación de Firebase Authentication, App Check, rol SOPORTE, ciclo vigente, curso/espacio, tipo PDF, encabezado del archivo y tamaño máximo de 25 MB.
+- Los documentos quedan en Drive privado y se registran en la colección existente `documentacion_academica`. El material cargado por Soporte queda disponible para estudiantes de los cursos seleccionados y docentes asignados al mismo curso y espacio, sin habilitarles su eliminación.
+- El código actualizado del backend se entrega como `DocumentacionAcademica-Soporte.gs`. La función requiere actualizar y publicar la implementación existente de Apps Script; la rama de GitHub contiene la interfaz del portal y queda pendiente de integrar para producción.
+
 ## 2026-11-16 — Reemplazos de Preceptoría (primera integración)
 
 - Se agregó `assets/js/reemplazos-preceptoria.js` y un formulario independiente en Soporte y Gestión. Selecciona una titular con referente `PRECEPTOR` activo, su curso y una reemplazante activa con rol `PRECEPTORIA` (principal o adicional).
