@@ -614,3 +614,95 @@ body.portal-soporte-2027 #usuarios .acciones-tabla > .btn-activar:focus-visible 
   color: #000000 !important;
   filter: none !important;
 }
+
+/* Documentación académica: carga desde el Portal Soporte */
+.panel-carga-documentacion-admin[hidden],
+.campo-cursos-material-carga-admin[hidden],
+.campo-titulo-material-carga-admin[hidden] {
+  display: none !important;
+}
+
+.acciones-cabecera-documentacion-admin,
+.acciones-formulario-carga-admin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+
+.panel-carga-documentacion-admin {
+  margin: 1rem 0;
+  padding: 1.25rem;
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  border-radius: 14px;
+  background: rgba(148, 163, 184, 0.08);
+}
+
+.panel-carga-documentacion-admin > h3 {
+  margin-top: 0;
+}
+
+.campo-cursos-material-carga-admin,
+.campo-titulo-material-carga-admin,
+.campo-archivo-carga-admin {
+  margin-top: 1rem;
+}
+
+.campo-cursos-material-carga-admin > label,
+.campo-titulo-material-carga-admin > label,
+.campo-archivo-carga-admin > label {
+  display: block;
+  margin-bottom: 0.45rem;
+  font-weight: 700;
+}
+
+#listaCursosMaterialCargaAdmin {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 0.55rem;
+  margin: 0.6rem 0;
+}
+
+.opcion-curso-documentacion-admin {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+.opcion-curso-documentacion-admin input {
+  width: auto;
+  margin: 0;
+}
+
+.campo-titulo-material-carga-admin input,
+.campo-archivo-carga-admin input {
+  width: 100%;
+}
+
+.campo-cursos-material-carga-admin small,
+.campo-archivo-carga-admin small {
+  display: block;
+  margin-top: 0.35rem;
+  opacity: 0.8;
+}
+
+.acciones-formulario-carga-admin {
+  margin-top: 1rem;
+}
+
+@media (max-width: 700px) {
+  .acciones-cabecera-documentacion-admin,
+  .acciones-formulario-carga-admin {
+    justify-content: stretch;
+  }
+
+  .acciones-cabecera-documentacion-admin .btn-accion,
+  .acciones-formulario-carga-admin .btn-accion {
+    flex: 1 1 100%;
+  }
+}
