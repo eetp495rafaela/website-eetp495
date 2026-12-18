@@ -872,6 +872,7 @@ body.portal-soporte-2027 #usuarios .acciones-tabla > .btn-activar:focus-visible 
 
 #documentacion-academica .acciones-formulario-carga-admin {
   padding-top: calc(1rem + 1.2em + 0.45rem);
+  transform: translateY(6px);
 }
 
 #documentacion-academica .acciones-formulario-carga-admin :is(.btn-accion, .btn-secundario) {

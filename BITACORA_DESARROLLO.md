@@ -761,3 +761,8 @@ El titular aprobó 15 convocados por grupo y área de Taller en una toma de asis
 - Se igualó el ancho de los botones «Cargar documentación» y «Actualizar listado» y se mantiene cada texto en una sola línea. En el formulario, «Cancelar» y «Publicar documento» quedan a la altura del selector PDF; en pantallas angostas se apilan de forma legible. Se renovó la versión de caché del CSS de Soporte.
 - Revisión del Apps Script entregado: los Programas de Examen no se filtran por ciclo lectivo. La lista disponible para el estudiante y la autorización de descarga usan esa misma regla, de modo que un programa de 2026 puede aparecer y descargarse aunque el estudiante curse en el ciclo 2028. Se conserva la correspondencia del programa con el año/curso del estudiante; Planes Anuales y Material de Estudio mantienen el filtro por ciclo. No se requiere modificar el backend para este criterio.
 - La revisión confirma el comportamiento del código compartido en esta conversación; la publicación del Apps Script depende de que la implementación desplegada en Google Apps Script tenga esta misma versión.
+
+
+## 2026-12-18 — DOCUMENTACIÓN ACADÉMICA · Ajuste fino de alineación
+
+- La captura posterior al primer despliegue mostró que «Cancelar» y «Publicar documento» quedaban unos píxeles por encima del selector de archivo. Se bajó 6 px la fila de acciones para alinear visualmente sus botones con el control PDF; en móvil se conserva el apilado sin ese desplazamiento. Se actualizó nuevamente la referencia de caché CSS.
