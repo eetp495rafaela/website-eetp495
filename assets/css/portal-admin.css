@@ -5606,3 +5606,73 @@ body {
     background: #7890a8;
   }
 }
+
+
+/* 2026-12-18 — Modal de asignación de curso en celular.
+   Es un formulario breve; no debe heredar el modal pantalla completa con pie fijo
+   que se usa para formularios largos como Editar usuario. */
+@media (max-width: 700px) {
+  #modalAsignarCursoEstudiante.modal-edicion {
+    align-items: center !important;
+    justify-content: center !important;
+    padding: max(12px, env(safe-area-inset-top))
+      max(12px, env(safe-area-inset-right))
+      max(12px, env(safe-area-inset-bottom))
+      max(12px, env(safe-area-inset-left)) !important;
+    overflow-y: auto !important;
+  }
+
+  #modalAsignarCursoEstudiante .modal-edicion-contenido {
+    display: block !important;
+    width: 100% !important;
+    max-width: 520px !important;
+    height: auto !important;
+    max-height: calc(100dvh - 32px) !important;
+    min-height: 0 !important;
+    margin: auto !important;
+    padding: 18px 16px !important;
+    border: 1px solid var(--borde) !important;
+    border-radius: 18px !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    transform: none !important;
+  }
+
+  #modalAsignarCursoEstudiante .formulario-edicion {
+    display: block !important;
+    flex: 0 0 auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+
+  #modalAsignarCursoEstudiante .formulario-edicion .form-grid {
+    display: grid !important;
+    flex: 0 0 auto !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 14px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+
+  #modalAsignarCursoEstudiante .acciones-modal {
+    display: flex !important;
+    flex: 0 0 auto !important;
+    flex-direction: row !important;
+    gap: 10px !important;
+    margin: 16px 0 0 !important;
+    padding: 12px 0 0 !important;
+    border-top: 1px solid var(--borde) !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  #modalAsignarCursoEstudiante .acciones-modal button {
+    flex: 1 1 0 !important;
+    width: auto !important;
+    min-width: 0 !important;
+    min-height: 46px !important;
+    padding-right: 8px !important;
+    padding-left: 8px !important;
+  }
+}
