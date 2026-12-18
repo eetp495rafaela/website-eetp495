@@ -1582,7 +1582,9 @@ async function abrirModalAsignarCursoEstudiante(estudiante) {
 
   mensajeAsignarCursoEstudiante.textContent = "";
   asignarCursoEstudianteCiclo.disabled = true;
-  asignarCursoEstudianteCiclo.replaceChildren(new Option("Cargando ciclos...", ""));
+  asignarCursoEstudianteCiclo.replaceChildren(
+    new Option("Cargando ciclos...", ""),
+  );
   modalAsignarCursoEstudiante.classList.add("mostrar");
   modalAsignarCursoEstudiante.setAttribute("aria-hidden", "false");
   document.body.style.overflow = "hidden";
@@ -1593,7 +1595,9 @@ async function abrirModalAsignarCursoEstudiante(estudiante) {
     const ciclosDisponibles = new Set([
       cicloVigente,
       cicloVigente + 1,
-      ...(Number.isInteger(cicloGuardado) && cicloGuardado >= 2020 && cicloGuardado <= 2100
+      ...(Number.isInteger(cicloGuardado) &&
+      cicloGuardado >= 2020 &&
+      cicloGuardado <= 2100
         ? [cicloGuardado]
         : []),
     ]);
@@ -1618,8 +1622,6 @@ async function abrirModalAsignarCursoEstudiante(estudiante) {
       new Option("No disponible", ""),
     );
   }
-
-
 }
 
 function cerrarModalAsignarCursoEstudiante() {
@@ -1680,8 +1682,13 @@ formAsignarCursoEstudiante.addEventListener("submit", async (event) => {
     return;
   }
 
-  if (!Number.isInteger(cicloLectivoAsignacion) || cicloLectivoAsignacion < 2020 || cicloLectivoAsignacion > 2100) {
-    mensajeAsignarCursoEstudiante.textContent = "Seleccioná un ciclo lectivo válido.";
+  if (
+    !Number.isInteger(cicloLectivoAsignacion) ||
+    cicloLectivoAsignacion < 2020 ||
+    cicloLectivoAsignacion > 2100
+  ) {
+    mensajeAsignarCursoEstudiante.textContent =
+      "Seleccioná un ciclo lectivo válido.";
     mensajeAsignarCursoEstudiante.className = "mensaje-formulario error";
     return;
   }
