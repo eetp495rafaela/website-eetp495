@@ -366,12 +366,21 @@ function cargarOpcionesFiltroCursoDocumentacionAlumno() {
   filtroCursoDocumentacionAlumno.disabled = !documentosAlumno.length;
 }
 
-function cargarOpcionesFiltroEspacioDocumentacionAlumno() {
+function cargarOpcionesFiltroEspacioDocumentacionAlumno(cursoSeleccionado = "") {
   if (!filtroEspacioDocumentacionAlumno) return;
+
+  const cursoNormalizado = normalizarTextoFiltro(cursoSeleccionado);
+  const documentosParaEspacios = cursoNormalizado
+    ? documentosAlumno.filter(
+        (documento) =>
+          normalizarTextoFiltro(obtenerCursoVisibleDocumento(documento)) ===
+          cursoNormalizado,
+      )
+    : documentosAlumno;
 
   const espacios = Array.from(
     new Set(
-      documentosAlumno
+      documentosParaEspacios
         .map((documento) => String(documento?.espacioCurricular || "").trim())
         .filter(Boolean),
     ),
@@ -391,7 +400,7 @@ function cargarOpcionesFiltroEspacioDocumentacionAlumno() {
   ].join("");
 
   filtroEspacioDocumentacionAlumno.value = "";
-  filtroEspacioDocumentacionAlumno.disabled = !documentosAlumno.length;
+  filtroEspacioDocumentacionAlumno.disabled = !documentosParaEspacios.length;
 }
 
 function actualizarEstadoFiltrosDocumentacionAlumno() {
@@ -661,7 +670,12 @@ filtroEspacioDocumentacionAlumno?.addEventListener(
 
 filtroCursoDocumentacionAlumno?.addEventListener(
   "change",
-  aplicarFiltrosDocumentacionAlumno,
+  () => {
+    cargarOpcionesFiltroEspacioDocumentacionAlumno(
+      filtroCursoDocumentacionAlumno.value,
+    );
+    aplicarFiltrosDocumentacionAlumno();
+  },
 );
 
 btnVerMiDocumentacion?.addEventListener("click", async () => {

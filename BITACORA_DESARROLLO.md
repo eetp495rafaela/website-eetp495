@@ -766,3 +766,11 @@ El titular aprobó 15 convocados por grupo y área de Taller en una toma de asis
 ## 2026-12-18 — DOCUMENTACIÓN ACADÉMICA · Ajuste fino de alineación
 
 - La captura posterior al primer despliegue mostró que «Cancelar» y «Publicar documento» quedaban unos píxeles por encima del selector de archivo. Se bajó 6 px la fila de acciones para alinear visualmente sus botones con el control PDF; en móvil se conserva el apilado sin ese desplazamiento. Se actualizó nuevamente la referencia de caché CSS.
+
+
+## 2026-12-18 — PORTAL ALUMNO · Filtros de documentación en una fila
+
+- La barra de consulta ahora distribuye en cuatro columnas iguales el botón «Ver mi documentación» y los selectores Curso, Tipo de documentación y Espacio curricular. Los cuatro controles comparten altura y ancho; en pantallas de hasta 760 px se apilan.
+- El selector Espacio curricular se reconstruye al elegir un curso y ofrece sólo los espacios presentes en documentos de ese curso. Cambiar el curso limpia el espacio seleccionado.
+- Se mantiene el filtro de curso y el acceso de cada estudiante a programas de examen de cualquier curso y ciclo lectivo. El material de estudio continúa asociado a los cursos asignados.
+- Se renovó la referencia de caché de `portal-alumno.css`.
