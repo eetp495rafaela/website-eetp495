@@ -28,7 +28,7 @@ export async function trasladarEstudianteEnCiclo({db,estudiante,curso,anio,divis
       if(plan.origen)tx.update(refOrigen,{...plan.origen,...aud});
       if(plan.destino)tx.update(refDestino,{...plan.destino,...aud});
     }
-    tx.update(perfilRef,{cursoId:curso.id,cursoAnio:anio,cursoDivision:division,cursoNombre:actual.nombre||`${anio}° ${division}`,grupoTaller:grupoTaller||null,actualizadoEn:serverTimestamp()});
+    tx.update(perfilRef,{cursoId:curso.id,cursoAnio:anio,cursoDivision:division,cursoNombre:actual.nombre||`${anio}° ${division}`,grupoTaller:grupoTaller||null,cicloLectivo:Number(perfil.cicloLectivo)||ciclo,actualizadoEn:serverTimestamp()});
     return {actualizado:Boolean(plan.origen),trasladado:Boolean(plan.destino),sinCambios:false};
   });
 }
