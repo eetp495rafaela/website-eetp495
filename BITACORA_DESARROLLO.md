@@ -780,3 +780,11 @@ El titular aprobó 15 convocados por grupo y área de Taller en una toma de asis
 
 - La captura posterior a la publicación mostró que el botón y los filtros seguían agrupados en contenedores anidados. Se aplanó el marcado: botón y tres desplegables quedan como elementos directos de la grilla de cuatro columnas, evitando depender de `display: contents`.
 - Se volvió a renovar la referencia de caché de `portal-alumno.css`; se mantiene el apilado responsive y la dependencia entre Curso y Espacio curricular.
+
+## 2026-12-18 — Filtros de Documentación Académica del Portal Alumno en una fila
+
+- **Motivo:** la captura seguía mostrando tres controles en la primera fila y el filtro de espacio en una segunda. La causa era una regla posterior en `controles-unificados-2027.css` que imponía tres columnas con `!important`, anulando la grilla de cuatro columnas de `portal-alumno.css`.
+- Se corrigió la regla efectiva para distribuir el botón «Ver mi documentación» y los filtros Curso, Tipo y Espacio curricular en cuatro columnas iguales en escritorio. Se agregó el filtro Curso a la regla que iguala el ancho de los controles.
+- Se conserva el apilado de una columna en pantallas angostas definido por el mismo CSS.
+- Se actualizó a `v=19` la versión de caché de la hoja efectiva en `alumnos/index.html`.
+- **Validación:** inspección del orden de hojas y cascada CSS; la regla que causaba las tres columnas estaba después de la grilla anterior y usaba `!important`. Tras integrar, verificar el despliegue de Pages y la versión servida.
