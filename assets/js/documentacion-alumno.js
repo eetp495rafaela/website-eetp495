@@ -41,6 +41,42 @@ const filtroEspacioDocumentacionAlumno = document.getElementById(
   "filtroEspacioDocumentacionAlumno",
 );
 
+const contenedorFiltrosDocumentacionAlumno = document.querySelector(
+  "#documentacion-academica .filtros-documentacion-alumno",
+);
+
+if (
+  contenedorFiltrosDocumentacionAlumno &&
+  !document.getElementById("filtroCursoDocumentacionAlumno")
+) {
+  const contenedorCurso = document.createElement("div");
+  contenedorCurso.className = "campo-filtro filtro-documentacion-alumno";
+  contenedorCurso.id = "contenedorFiltroCursoDocumentacionAlumno";
+  contenedorCurso.innerHTML = `
+    <label for="filtroCursoDocumentacionAlumno">Curso</label>
+    <select disabled id="filtroCursoDocumentacionAlumno">
+      <option value="">Todos los cursos</option>
+    </select>
+  `;
+
+  const contenedorTipoExistente = document.getElementById(
+    "contenedorFiltroTipoDocumentacionAlumno",
+  );
+
+  contenedorFiltrosDocumentacionAlumno.insertBefore(
+    contenedorCurso,
+    contenedorTipoExistente || contenedorFiltrosDocumentacionAlumno.firstChild,
+  );
+}
+
+const filtroCursoDocumentacionAlumno = document.getElementById(
+  "filtroCursoDocumentacionAlumno",
+);
+
+const contenedorFiltroCursoDocumentacionAlumno = document.getElementById(
+  "contenedorFiltroCursoDocumentacionAlumno",
+);
+
 const contenedorFiltroTipoDocumentacionAlumno = document.getElementById(
   "contenedorFiltroTipoDocumentacionAlumno",
 );
@@ -302,6 +338,34 @@ function configurarVistaDocumentacionAlumno(resultado) {
   actualizarTextoBotonDocumentacion();
 }
 
+function cargarOpcionesFiltroCursoDocumentacionAlumno() {
+  if (!filtroCursoDocumentacionAlumno) return;
+
+  const cursos = Array.from(
+    new Set(
+      documentosAlumno
+        .map((documento) => obtenerCursoVisibleDocumento(documento))
+        .filter(Boolean),
+    ),
+  ).sort((a, b) =>
+    a.localeCompare(b, "es", {
+      sensitivity: "base",
+      numeric: true,
+    }),
+  );
+
+  filtroCursoDocumentacionAlumno.innerHTML = [
+    '<option value="">Todos los cursos</option>',
+    ...cursos.map(
+      (curso) =>
+        `<option value="${escaparHtml(curso)}">${escaparHtml(curso)}</option>`,
+    ),
+  ].join("");
+
+  filtroCursoDocumentacionAlumno.value = "";
+  filtroCursoDocumentacionAlumno.disabled = !documentosAlumno.length;
+}
+
 function cargarOpcionesFiltroEspacioDocumentacionAlumno() {
   if (!filtroEspacioDocumentacionAlumno) return;
 
@@ -339,6 +403,10 @@ function actualizarEstadoFiltrosDocumentacionAlumno() {
   if (filtroEspacioDocumentacionAlumno) {
     filtroEspacioDocumentacionAlumno.disabled = !documentosAlumno.length;
   }
+
+  if (filtroCursoDocumentacionAlumno) {
+    filtroCursoDocumentacionAlumno.disabled = !documentosAlumno.length;
+  }
 }
 
 function obtenerMensajeSinDocumentos() {
@@ -349,8 +417,11 @@ function obtenerMensajeSinDocumentos() {
   const espacioSeleccionado = String(
     filtroEspacioDocumentacionAlumno?.value || "",
   ).trim();
+  const cursoSeleccionado = String(
+    filtroCursoDocumentacionAlumno?.value || "",
+  ).trim();
 
-  if (tipoSeleccionado || espacioSeleccionado) {
+  if (tipoSeleccionado || espacioSeleccionado || cursoSeleccionado) {
     return esCursadaCompletaAlumno
       ? "No se encontraron programas de examen con el filtro seleccionado."
       : "No se encontró documentación con los filtros seleccionados.";
@@ -436,6 +507,18 @@ function aplicarFiltrosDocumentacionAlumno() {
     );
   }
 
+  const cursoSeleccionado = normalizarTextoFiltro(
+    filtroCursoDocumentacionAlumno?.value || "",
+  );
+
+  if (cursoSeleccionado) {
+    documentosFiltrados = documentosFiltrados.filter(
+      (documento) =>
+        normalizarTextoFiltro(obtenerCursoVisibleDocumento(documento)) ===
+        cursoSeleccionado,
+    );
+  }
+
   mostrarDocumentosEnTabla(documentosFiltrados);
 }
 
@@ -476,6 +559,7 @@ async function cargarDocumentosAlumno() {
       ? resultado.documentos
       : [];
 
+    cargarOpcionesFiltroCursoDocumentacionAlumno();
     cargarOpcionesFiltroEspacioDocumentacionAlumno();
     actualizarEstadoFiltrosDocumentacionAlumno();
     aplicarFiltrosDocumentacionAlumno();
@@ -575,6 +659,11 @@ filtroEspacioDocumentacionAlumno?.addEventListener(
   aplicarFiltrosDocumentacionAlumno,
 );
 
+filtroCursoDocumentacionAlumno?.addEventListener(
+  "change",
+  aplicarFiltrosDocumentacionAlumno,
+);
+
 btnVerMiDocumentacion?.addEventListener("click", async () => {
   btnVerMiDocumentacion.disabled = true;
 
@@ -627,6 +716,13 @@ onAuthStateChanged(auth, (usuario) => {
       '<option value="">Todos los espacios</option>';
     filtroEspacioDocumentacionAlumno.value = "";
     filtroEspacioDocumentacionAlumno.disabled = true;
+  }
+
+  if (filtroCursoDocumentacionAlumno) {
+    filtroCursoDocumentacionAlumno.innerHTML =
+      '<option value="">Todos los cursos</option>';
+    filtroCursoDocumentacionAlumno.value = "";
+    filtroCursoDocumentacionAlumno.disabled = true;
   }
 
   if (encabezadoTipoCursoDocumentacionAlumno) {
