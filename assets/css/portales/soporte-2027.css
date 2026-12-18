@@ -706,3 +706,148 @@ body.portal-soporte-2027 #usuarios .acciones-tabla > .btn-activar:focus-visible 
     flex: 1 1 100%;
   }
 }
+
+/* Documentación Académica en Soporte: grilla alineada con el Portal Docente */
+#documentacion-academica > .panel-info > .encabezado-listado {
+  align-items: flex-start;
+}
+
+#documentacion-academica > .panel-info > .encabezado-listado > div:first-child {
+  flex: 1 1 520px;
+  min-width: 0;
+}
+
+#documentacion-academica .acciones-cabecera-documentacion-admin {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.65rem;
+  width: auto;
+}
+
+#documentacion-academica .acciones-cabecera-documentacion-admin .btn-accion {
+  width: auto;
+  min-width: 0;
+  min-height: 46px;
+  padding: 10px 15px;
+  white-space: nowrap;
+}
+
+#documentacion-academica .grid-carga-documentacion-admin {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 22px;
+  width: 100%;
+  margin: 20px 0 18px;
+  align-items: end;
+}
+
+#documentacion-academica .grid-carga-documentacion-admin > .campo-filtro {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+
+#documentacion-academica .grid-carga-documentacion-admin > .campo-filtro label {
+  margin: 0;
+}
+
+#documentacion-academica .grid-carga-documentacion-admin :is(select, input) {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  box-sizing: border-box;
+}
+
+#documentacion-academica .campo-cursos-material-carga-admin,
+#documentacion-academica .campo-titulo-material-carga-admin {
+  width: 100%;
+}
+
+#documentacion-academica .campo-titulo-material-carga-admin input {
+  min-height: 48px;
+  box-sizing: border-box;
+}
+
+#documentacion-academica .fila-archivo-carga-admin {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  align-items: end;
+  gap: 22px;
+  width: 100%;
+  margin-top: 1.25rem;
+}
+
+#documentacion-academica .campo-archivo-carga-admin input[type="file"] {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  box-sizing: border-box;
+  padding: 6px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 12px;
+  background: rgba(10, 31, 61, 0.46);
+  color: inherit;
+  font: inherit;
+}
+
+#documentacion-academica .campo-archivo-carga-admin input[type="file"]::file-selector-button {
+  margin-right: 12px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: #0f4ca1;
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+}
+
+#documentacion-academica .acciones-formulario-carga-admin {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  justify-content: stretch;
+  align-items: stretch;
+  gap: 12px;
+  width: 100%;
+  margin: 0;
+}
+
+#documentacion-academica .acciones-formulario-carga-admin :is(.btn-accion, .btn-secundario) {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  box-sizing: border-box;
+}
+
+@media (max-width: 980px) {
+  #documentacion-academica > .panel-info > .encabezado-listado {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  #documentacion-academica .acciones-cabecera-documentacion-admin {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  #documentacion-academica .acciones-cabecera-documentacion-admin .btn-accion {
+    width: 100%;
+  }
+}
+
+@media (max-width: 620px) {
+  #documentacion-academica .grid-carga-documentacion-admin,
+  #documentacion-academica .fila-archivo-carga-admin,
+  #documentacion-academica .acciones-formulario-carga-admin,
+  #documentacion-academica .acciones-cabecera-documentacion-admin {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
