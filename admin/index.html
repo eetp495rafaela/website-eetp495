@@ -45,7 +45,7 @@
     <link rel="stylesheet" href="../vista-2027/assets/css/portal-maqueta.css" />
     <link
       rel="stylesheet"
-      href="../assets/css/portales/soporte-2027.css?v=acciones-usuarios-hex-20261216"
+      href="../assets/css/portales/soporte-2027.css?v=documentacion-soporte-20261218"
     />
     <link
       rel="stylesheet"
@@ -2383,14 +2383,116 @@
                     visualizar o eliminar documentos.
                   </p>
                 </div>
-                <button
-                  class="btn-accion"
-                  id="btnCargarDocumentacionAdmin"
-                  type="button"
-                >
-                  <i class="fa-solid fa-rotate"></i>
-                  Cargar documentación
-                </button>
+                <div class="acciones-cabecera-documentacion-admin">
+                  <button
+                    class="btn-accion"
+                    id="btnAbrirCargaDocumentacionAdmin"
+                    type="button"
+                    aria-expanded="false"
+                    aria-controls="panelCargaDocumentacionAdmin"
+                  >
+                    <i class="fa-solid fa-cloud-arrow-up"></i>
+                    Cargar documentación
+                  </button>
+                  <button
+                    class="btn-accion"
+                    id="btnCargarDocumentacionAdmin"
+                    type="button"
+                  >
+                    <i class="fa-solid fa-rotate"></i>
+                    Actualizar listado
+                  </button>
+                </div>
+              </div>
+              <div
+                class="panel-carga-documentacion-admin"
+                id="panelCargaDocumentacionAdmin"
+                hidden
+              >
+                <h3>Publicar documentación académica</h3>
+                <p>
+                  Planes Anuales y Programas de Examen se publican para el año seleccionado.
+                  El Material de Estudio se asigna a uno o más cursos específicos.
+                </p>
+                <form id="formCargaDocumentacionAdmin">
+                  <div class="filtros-documentacion-admin">
+                    <div class="campo-filtro">
+                      <label for="tipoDocumentoCargaAdmin">Tipo de documento *</label>
+                      <select id="tipoDocumentoCargaAdmin" required>
+                        <option value="">Seleccionar tipo</option>
+                        <option value="PLAN_ANUAL">Plan Anual</option>
+                        <option value="PROGRAMA_EXAMEN">Programa de Examen</option>
+                        <option value="MATERIAL_ESTUDIO">Material de Estudio</option>
+                      </select>
+                    </div>
+                    <div class="campo-filtro">
+                      <label for="cicloLectivoCargaAdmin">Ciclo lectivo</label>
+                      <input id="cicloLectivoCargaAdmin" type="text" readonly />
+                    </div>
+                    <div class="campo-filtro">
+                      <label for="cursoAnioCargaAdmin">Año *</label>
+                      <select id="cursoAnioCargaAdmin" required disabled>
+                        <option value="">Consultar opciones de carga</option>
+                      </select>
+                    </div>
+                    <div class="campo-filtro">
+                      <label for="espacioCargaAdmin">Espacio curricular *</label>
+                      <select id="espacioCargaAdmin" required disabled>
+                        <option value="">Primero seleccioná un año</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div
+                    class="campo-cursos-material-carga-admin"
+                    id="campoCursosMaterialCargaAdmin"
+                    hidden
+                  >
+                    <label>Cursos destinatarios *</label>
+                    <div id="listaCursosMaterialCargaAdmin"></div>
+                    <small>Seleccioná uno o más cursos del año indicado.</small>
+                  </div>
+                  <div
+                    class="campo-titulo-material-carga-admin"
+                    id="campoTituloMaterialCargaAdmin"
+                    hidden
+                  >
+                    <label for="tituloMaterialCargaAdmin">Título / Tema *</label>
+                    <input
+                      id="tituloMaterialCargaAdmin"
+                      type="text"
+                      maxlength="120"
+                      placeholder="Ej.: Sensores y actuadores"
+                    />
+                  </div>
+                  <div class="campo-archivo-carga-admin">
+                    <label for="archivoDocumentoCargaAdmin">Archivo PDF *</label>
+                    <input
+                      id="archivoDocumentoCargaAdmin"
+                      type="file"
+                      accept="application/pdf,.pdf"
+                      required
+                    />
+                    <small>PDF de hasta 25 MB.</small>
+                  </div>
+                  <div class="acciones-formulario-carga-admin">
+                    <button
+                      class="btn-secundario"
+                      id="btnCancelarCargaDocumentacionAdmin"
+                      type="button"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      class="btn-accion"
+                      id="btnSubirDocumentoCargaAdmin"
+                      type="submit"
+                    >
+                      <i class="fa-solid fa-cloud-arrow-up"></i>
+                      Publicar documento
+                    </button>
+                  </div>
+                  <p id="mensajeCargaDocumentacionAdmin" class="mensaje-formulario"></p>
+                </form>
               </div>
               <div class="filtros-documentacion-admin">
                 <div class="campo-filtro">
@@ -2442,7 +2544,7 @@
                     <tr>
                       <td class="tabla-vacia" colspan="6">
                         Todavía no se consultó la documentación académica.
-                        Presioná “Cargar documentación” para verla.
+                        Presioná “Actualizar listado” para verla.
                       </td>
                     </tr>
                   </tbody>
@@ -4912,6 +5014,10 @@
     ></script>
     <script
       src="../assets/js/documentacion-admin.js?v=20260831-appcheck1"
+      type="module"
+    ></script>
+    <script
+      src="../assets/js/documentacion-soporte-carga.js?v=documentacion-soporte-20261218"
       type="module"
     ></script>
     <script src="../assets/js/sime-admin.js" type="module"></script>
