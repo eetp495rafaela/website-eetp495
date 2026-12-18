@@ -754,3 +754,10 @@ El titular aprobó 15 convocados por grupo y área de Taller en una toma de asis
 - La regla de Activar ahora cubre el estado que queda visible después de hacer clic en Desactivar. El manejador existente alterna ACTIVO/INACTIVO y vuelve a cargar la lista; no se modificó su comportamiento.
 - Los colores se mantienen al pasar el cursor y enfocar con teclado. Se usa ícono negro sobre naranja/verde y blanco sobre azul/rojo para mejorar la lectura.
 - Se renovaron las referencias de caché de `admin.js` y `soporte-2027.css` para el Portal Soporte.
+
+
+## 2026-12-18 — DOCUMENTACIÓN ACADÉMICA · Alineación y consulta de programas de examen
+
+- Se igualó el ancho de los botones «Cargar documentación» y «Actualizar listado» y se mantiene cada texto en una sola línea. En el formulario, «Cancelar» y «Publicar documento» quedan a la altura del selector PDF; en pantallas angostas se apilan de forma legible. Se renovó la versión de caché del CSS de Soporte.
+- Revisión del Apps Script entregado: los Programas de Examen no se filtran por ciclo lectivo. La lista disponible para el estudiante y la autorización de descarga usan esa misma regla, de modo que un programa de 2026 puede aparecer y descargarse aunque el estudiante curse en el ciclo 2028. Se conserva la correspondencia del programa con el año/curso del estudiante; Planes Anuales y Material de Estudio mantienen el filtro por ciclo. No se requiere modificar el backend para este criterio.
+- La revisión confirma el comportamiento del código compartido en esta conversación; la publicación del Apps Script depende de que la implementación desplegada en Google Apps Script tenga esta misma versión.
