@@ -2414,12 +2414,10 @@ body {
   background: rgba(255, 255, 255, 0.42);
 }
 
-#documentacion-academica .acciones-consulta-documentacion-alumno,
-#documentacion-academica .filtros-documentacion-alumno {
-  display: contents;
-}
-
-#documentacion-academica .acciones-consulta-documentacion-alumno .btn-accion {
+#documentacion-academica #btnVerMiDocumentacion {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
   min-width: 0;
   height: 46px;
@@ -2437,9 +2435,7 @@ body {
   min-width: 0;
 }
 
-#documentacion-academica .filtro-documentacion-alumno label,
-#documentacion-academica .filtros-documentacion-alumno label,
-#documentacion-academica .filtros-documentacion-alumno .campo-filtro label {
+#documentacion-academica .filtro-documentacion-alumno label {
   margin-left: 2px;
   color: #0b3558;
   font-size: 0.8rem;
@@ -2484,7 +2480,7 @@ body {
     width: 100%;
   }
 
-  #documentacion-academica .acciones-consulta-documentacion-alumno .btn-accion,
+  #documentacion-academica #btnVerMiDocumentacion,
   #documentacion-academica .filtro-documentacion-alumno,
   #documentacion-academica .filtro-documentacion-alumno select {
     width: 100%;

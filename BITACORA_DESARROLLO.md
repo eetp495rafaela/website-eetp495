@@ -774,3 +774,9 @@ El titular aprobó 15 convocados por grupo y área de Taller en una toma de asis
 - El selector Espacio curricular se reconstruye al elegir un curso y ofrece sólo los espacios presentes en documentos de ese curso. Cambiar el curso limpia el espacio seleccionado.
 - Se mantiene el filtro de curso y el acceso de cada estudiante a programas de examen de cualquier curso y ciclo lectivo. El material de estudio continúa asociado a los cursos asignados.
 - Se renovó la referencia de caché de `portal-alumno.css`.
+
+
+## 2026-12-18 — PORTAL ALUMNO · Corrección de grilla de filtros
+
+- La captura posterior a la publicación mostró que el botón y los filtros seguían agrupados en contenedores anidados. Se aplanó el marcado: botón y tres desplegables quedan como elementos directos de la grilla de cuatro columnas, evitando depender de `display: contents`.
+- Se volvió a renovar la referencia de caché de `portal-alumno.css`; se mantiene el apilado responsive y la dependencia entre Curso y Espacio curricular.

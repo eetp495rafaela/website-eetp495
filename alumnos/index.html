@@ -28,7 +28,7 @@
     />
     <link
       rel="stylesheet"
-      href="../assets/css/portal-alumno.css?v=20261218-filtros-documentacion"
+      href="../assets/css/portal-alumno.css?v=20261218-filtros-grid-directos"
     />
     <link rel="stylesheet" href="../vista-2027/assets/css/portal-maqueta.css" />
     <link rel="stylesheet" href="../assets/css/portales/alumnos-2027.css" />
@@ -985,45 +985,37 @@
                   </div>
                 </div>
                 <div class="barra-consulta-documentacion-alumno">
-                  <div class="acciones acciones-consulta-documentacion-alumno">
-                    <button
-                      class="btn-accion"
-                      id="btnVerMiDocumentacion"
-                      type="button"
-                    >
-                      <i class="fa-solid fa-folder-open"></i>
-                      Ver mi documentación
-                    </button>
+                  <button
+                    class="btn-accion"
+                    id="btnVerMiDocumentacion"
+                    type="button"
+                  >
+                    <i class="fa-solid fa-folder-open"></i>
+                    Ver mi documentación
+                  </button>
+                  <div
+                    class="campo-filtro filtro-documentacion-alumno"
+                    id="contenedorFiltroTipoDocumentacionAlumno"
+                  >
+                    <label for="filtroTipoDocumentacionAlumno">
+                      Tipo de documentación
+                    </label>
+                    <select disabled="" id="filtroTipoDocumentacionAlumno">
+                      <option value="">Todos los tipos</option>
+                      <option value="PROGRAMA_EXAMEN">Programa de Examen</option>
+                      <option value="MATERIAL_ESTUDIO">Material de Estudio</option>
+                    </select>
                   </div>
-                  <div class="filtros-documentacion-alumno">
-                    <div
-                      class="campo-filtro filtro-documentacion-alumno"
-                      id="contenedorFiltroTipoDocumentacionAlumno"
-                    >
-                      <label for="filtroTipoDocumentacionAlumno">
-                        Tipo de documentación
-                      </label>
-                      <select disabled="" id="filtroTipoDocumentacionAlumno">
-                        <option value="">Todos los tipos</option>
-                        <option value="PROGRAMA_EXAMEN">
-                          Programa de Examen
-                        </option>
-                        <option value="MATERIAL_ESTUDIO">
-                          Material de Estudio
-                        </option>
-                      </select>
-                    </div>
-                    <div
-                      class="campo-filtro filtro-documentacion-alumno"
-                      id="contenedorFiltroEspacioDocumentacionAlumno"
-                    >
-                      <label for="filtroEspacioDocumentacionAlumno">
-                        Espacio curricular
-                      </label>
-                      <select disabled="" id="filtroEspacioDocumentacionAlumno">
-                        <option value="">Todos los espacios</option>
-                      </select>
-                    </div>
+                  <div
+                    class="campo-filtro filtro-documentacion-alumno"
+                    id="contenedorFiltroEspacioDocumentacionAlumno"
+                  >
+                    <label for="filtroEspacioDocumentacionAlumno">
+                      Espacio curricular
+                    </label>
+                    <select disabled="" id="filtroEspacioDocumentacionAlumno">
+                      <option value="">Todos los espacios</option>
+                    </select>
                   </div>
                 </div>
                 <div class="tabla-contenedor">

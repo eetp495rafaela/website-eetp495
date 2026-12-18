@@ -41,12 +41,12 @@ const filtroEspacioDocumentacionAlumno = document.getElementById(
   "filtroEspacioDocumentacionAlumno",
 );
 
-const contenedorFiltrosDocumentacionAlumno = document.querySelector(
-  "#documentacion-academica .filtros-documentacion-alumno",
+const barraDocumentacionAlumno = document.querySelector(
+  "#documentacion-academica .barra-consulta-documentacion-alumno",
 );
 
 if (
-  contenedorFiltrosDocumentacionAlumno &&
+  barraDocumentacionAlumno &&
   !document.getElementById("filtroCursoDocumentacionAlumno")
 ) {
   const contenedorCurso = document.createElement("div");
@@ -63,9 +63,9 @@ if (
     "contenedorFiltroTipoDocumentacionAlumno",
   );
 
-  contenedorFiltrosDocumentacionAlumno.insertBefore(
+  barraDocumentacionAlumno.insertBefore(
     contenedorCurso,
-    contenedorTipoExistente || contenedorFiltrosDocumentacionAlumno.firstChild,
+    contenedorTipoExistente || barraDocumentacionAlumno.firstChild,
   );
 }
 
