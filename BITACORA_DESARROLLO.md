@@ -798,3 +798,10 @@ El titular aprobó 15 convocados por grupo y área de Taller en una toma de asis
 - No se crea un historial de matrícula por estudiante: `cicloLectivo` representa el ciclo de su asignación actual. Los registros anteriores al cambio que ya se hubieran movido anticipadamente sin ese campo no pueden distinguirse de los del ciclo vigente sin una revisión manual.
 - Se renovaron las versiones de caché de los recursos de Soporte afectados.
 - **Validación realizada:** revisión de los campos actuales, reglas de escritura de Soporte y rutas de asignación/promoción. El despliegue web se confirmará al finalizar Pages.
+
+## 2026-12-18 — Clasificación manual de matrículas heredadas
+
+- Se agregó el selector **Ciclo lectivo de la asignación** al formulario de edición/asignación de curso de Soporte.
+- Permite corregir perfiles trasladados antes de que el sistema registrara el ciclo, eligiendo el ciclo vigente o el siguiente sin cambiar curso, división ni grupo.
+- El ciclo seleccionado se guarda tanto en estudiantes existentes como en nuevas asignaciones; se actualizó la versión de caché del módulo de Administración.
+- **Validación:** revisión de los flujos de edición, traslado y guardado. El despliegue se confirma tras integrar.
