@@ -5676,3 +5676,96 @@ body {
     padding-left: 8px !important;
   }
 }
+
+/* Baja global masiva de estudiantes: controles propios del panel de Soporte. */
+.barra-baja-masiva[hidden] { display: none !important; }
+.barra-baja-masiva {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+  min-width: 0;
+  max-width: 100%;
+}
+.seleccionar-baja-masiva {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--texto);
+  cursor: pointer;
+}
+.seleccionar-baja-masiva input,
+.check-baja-masiva {
+  width: 19px;
+  height: 19px;
+  flex: 0 0 19px;
+  accent-color: #2468ae;
+  cursor: pointer;
+}
+.check-baja-masiva:disabled,
+.seleccionar-baja-masiva input:disabled { cursor: not-allowed; }
+#contadorBajaMasivaAlumnos {
+  color: var(--texto-suave);
+  font-size: .9rem;
+}
+body.portal-soporte-2027 #configuracion .panel-usuarios-inactivos .btn-baja-masiva {
+  margin-left: auto;
+  background: #b42318;
+  border-color: #b42318;
+  color: #fff;
+  white-space: normal;
+}
+body.portal-soporte-2027 #configuracion .panel-usuarios-inactivos .btn-baja-masiva:hover:not(:disabled) {
+  background: #921a12;
+}
+body.portal-soporte-2027 #configuracion .panel-usuarios-inactivos .btn-baja-masiva:disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}
+.tabla-usuarios-inactivos .col-seleccion-baja {
+  text-align: center;
+  width: 44px;
+  min-width: 44px;
+  padding-inline: 8px;
+}
+.lista-resultado-baja-masiva {
+  max-height: 240px;
+  overflow-y: auto;
+  list-style: none;
+  margin: .6rem 0 1rem;
+  padding: 0;
+  text-align: left;
+  border: 1px solid var(--borde, #8290a5);
+  border-radius: 8px;
+}
+.lista-resultado-baja-masiva li {
+  padding: .65rem .8rem;
+  overflow-wrap: anywhere;
+}
+.lista-resultado-baja-masiva li + li {
+  border-top: 1px solid var(--borde, #8290a5);
+}
+.lista-resultado-baja-masiva small {
+  display: block;
+  margin-top: .25rem;
+  font-size: .84em;
+}
+.progreso-baja-masiva {
+  width: 100%;
+  height: 12px;
+  accent-color: #2468ae;
+}
+@media (max-width: 760px) {
+  .barra-baja-masiva {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  body.portal-soporte-2027 #configuracion .panel-usuarios-inactivos .btn-baja-masiva {
+    margin-left: 0;
+    width: 100%;
+    min-width: 0;
+  }
+}

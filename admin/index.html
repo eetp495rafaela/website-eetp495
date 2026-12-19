@@ -21,7 +21,7 @@
       type="image/webp"
     />
     <link
-      href="../assets/css/portal-admin.css?v=documentacion-ciclo-20261219"
+      href="../assets/css/portal-admin.css?v=baja-masiva-20261219"
       rel="stylesheet"
     />
     <link
@@ -4082,8 +4082,8 @@
                     <h3>Administrar usuarios inactivos</h3>
                     <p>
                       Consultá los usuarios inactivos, egresados o dados de baja
-                      para evaluar su eliminación individual de la base de
-                      datos.
+                      para evaluar su eliminación individual o seleccionar
+                      varios estudiantes para una baja global masiva.
                     </p>
                   </div>
                   <div class="acciones">
@@ -4097,10 +4097,22 @@
                     </button>
                   </div>
                 </div>
+                <div class="barra-baja-masiva" id="barraBajaMasivaAlumnos" hidden>
+                  <label class="seleccionar-baja-masiva">
+                    <input type="checkbox" id="seleccionarTodosBajaMasiva" disabled />
+                    Seleccionar todos los estudiantes candidatos
+                  </label>
+                  <span id="contadorBajaMasivaAlumnos" role="status" aria-live="polite">0 seleccionados</span>
+                  <button class="btn-accion btn-baja-masiva" id="btnBajaMasivaAlumnos" type="button" disabled>
+                    <i class="fa-solid fa-trash-can" aria-hidden="true"></i>
+                    <span id="textoBtnBajaMasivaAlumnos">Eliminar seleccionados (0)</span>
+                  </button>
+                </div>
                 <div class="tabla-contenedor">
                   <table class="tabla-usuarios tabla-usuarios-inactivos">
                     <thead>
                       <tr>
+                        <th scope="col" class="col-seleccion-baja" aria-label="Selección">Sel.</th>
                         <th>Usuario</th>
                         <th>Rol</th>
                         <th>Condición</th>
@@ -4109,7 +4121,7 @@
                     </thead>
                     <tbody id="cuerpoTablaUsuariosInactivos">
                       <tr>
-                        <td class="tabla-vacia" colspan="4">
+                        <td class="tabla-vacia" colspan="5">
                           Todavía no se consultaron los usuarios inactivos o
                           egresados. Presioná “Ver usuarios para eliminar” para
                           cargarlos.
@@ -5082,7 +5094,7 @@
     ></script>
     <script src="../assets/js/solicitudes-alta-admin.js" type="module"></script>
     <script
-      src="../assets/js/usuarios-inactivos-admin.js"
+      src="../assets/js/usuarios-inactivos-admin.js?v=baja-masiva-20261219"
       type="module"
     ></script>
     <script
