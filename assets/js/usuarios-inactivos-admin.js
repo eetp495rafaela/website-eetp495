@@ -25,6 +25,16 @@ const mensajeUsuariosInactivos = document.getElementById(
   "mensajeUsuariosInactivos",
 );
 
+const barraBajaMasiva = document.getElementById("barraBajaMasivaAlumnos");
+const seleccionarTodosBajaMasiva = document.getElementById("seleccionarTodosBajaMasiva");
+const contadorBajaMasiva = document.getElementById("contadorBajaMasivaAlumnos");
+const btnBajaMasiva = document.getElementById("btnBajaMasivaAlumnos");
+const textoBtnBajaMasiva = document.getElementById("textoBtnBajaMasivaAlumnos");
+const candidatosBajaMasiva = new Map();
+const seleccionBajaMasiva = new Set();
+let operacionBajaEnCurso = false;
+let cargandoUsuariosInactivos = false;
+
 /* =====================================================
    CONFIGURACIÓN
 ===================================================== */
@@ -90,7 +100,7 @@ function mostrarFilaInformativa(texto) {
   const fila = document.createElement("tr");
   const celda = document.createElement("td");
 
-  celda.colSpan = 4;
+  celda.colSpan = 5;
   celda.className = "tabla-vacia";
   celda.textContent = texto;
 
@@ -182,7 +192,15 @@ function crearCeldaAccion(usuario) {
   `;
 
   botonEliminar.addEventListener("click", async () => {
-    await mostrarPrimeraConfirmacionEliminacion(usuario, botonEliminar);
+    if (operacionBajaEnCurso || cargandoUsuariosInactivos) return;
+    operacionBajaEnCurso = true;
+    actualizarControlesBajaMasiva();
+    try {
+      await mostrarPrimeraConfirmacionEliminacion(usuario, botonEliminar);
+    } finally {
+      operacionBajaEnCurso = false;
+      actualizarControlesBajaMasiva();
+    }
   });
 
   celda.appendChild(botonEliminar);
@@ -1133,15 +1151,15 @@ async function consultarUsuariosInactivos() {
 
   resultadoInactivos.forEach((documento) => {
     usuariosPorId.set(documento.id, {
-      id: documento.id,
       ...documento.data(),
+      id: documento.id,
     });
   });
 
   resultadoBajas.forEach((documento) => {
     usuariosPorId.set(documento.id, {
-      id: documento.id,
       ...documento.data(),
+      id: documento.id,
     });
   });
 
@@ -1166,6 +1184,14 @@ function mostrarUsuariosInactivos(usuarios) {
   }
 
   cuerpoTablaUsuariosInactivos.replaceChildren();
+  candidatosBajaMasiva.clear();
+  seleccionBajaMasiva.clear();
+  usuarios.forEach((usuario) => {
+    if (esCandidatoBajaMasiva(usuario)) {
+      candidatosBajaMasiva.set(obtenerCorreoUsuario(usuario), usuario);
+    }
+  });
+  if (barraBajaMasiva) barraBajaMasiva.hidden = usuarios.length === 0;
 
   if (!usuarios.length) {
     mostrarFilaInformativa(
@@ -1178,6 +1204,7 @@ function mostrarUsuariosInactivos(usuarios) {
   usuarios.forEach((usuario) => {
     const fila = document.createElement("tr");
 
+    fila.appendChild(crearCeldaSeleccionBajaMasiva(usuario));
     fila.appendChild(crearCeldaUsuario(usuario, usuario.id));
 
     fila.appendChild(crearCelda(obtenerRolesUsuario(usuario)));
@@ -1188,6 +1215,7 @@ function mostrarUsuariosInactivos(usuarios) {
 
     cuerpoTablaUsuariosInactivos.appendChild(fila);
   });
+  actualizarControlesBajaMasiva();
 }
 
 /* =====================================================
@@ -1195,9 +1223,14 @@ function mostrarUsuariosInactivos(usuarios) {
 ===================================================== */
 
 async function cargarUsuariosInactivos() {
-  if (!btnVerUsuariosInactivos) {
+  if (!btnVerUsuariosInactivos || cargandoUsuariosInactivos) {
     return;
   }
+  cargandoUsuariosInactivos = true;
+  candidatosBajaMasiva.clear();
+  seleccionBajaMasiva.clear();
+  if (barraBajaMasiva) barraBajaMasiva.hidden = true;
+  actualizarControlesBajaMasiva();
 
   const contenidoOriginal = btnVerUsuariosInactivos.innerHTML;
 
@@ -1241,8 +1274,9 @@ async function cargarUsuariosInactivos() {
       "error",
     );
   } finally {
-    btnVerUsuariosInactivos.disabled = false;
+    cargandoUsuariosInactivos = false;
     btnVerUsuariosInactivos.innerHTML = contenidoOriginal;
+    actualizarControlesBajaMasiva();
   }
 }
 
@@ -1251,5 +1285,297 @@ async function cargarUsuariosInactivos() {
 ===================================================== */
 
 if (btnVerUsuariosInactivos) {
-  btnVerUsuariosInactivos.addEventListener("click", cargarUsuariosInactivos);
+  btnVerUsuariosInactivos.addEventListener("click", () => {
+    if (!operacionBajaEnCurso) cargarUsuariosInactivos();
+  });
 }
+
+/* =====================================================
+   BAJA GLOBAL MASIVA - EXCLUSIVA PARA ESTUDIANTES
+   La selección local no autoriza una eliminación. El backend
+   prevalida cada cuenta y emite credenciales de un solo uso
+   vinculadas a una confirmación colectiva.
+===================================================== */
+
+function esCandidatoBajaMasiva(usuario) {
+  const roles = new Set([usuario.rol, ...(Array.isArray(usuario.roles) ? usuario.roles : [])]
+    .map(normalizarMayusculas).filter(Boolean));
+  const correo = obtenerCorreoUsuario(usuario);
+  return Boolean(correo && /^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/.test(correo) &&
+    String(usuario.id || "") === correo &&
+    !esCuentaProtegidaBajaGlobal(usuario) &&
+    roles.size === 1 && roles.has("ALUMNO") &&
+    normalizarMayusculas(usuario.estado) === "INACTIVO" &&
+    ["BAJA", "EGRESADO"].includes(normalizarMayusculas(usuario.tipoVinculo)));
+}
+
+function crearCeldaSeleccionBajaMasiva(usuario) {
+  const celda = document.createElement("td");
+  celda.className = "col-seleccion-baja";
+  const correo = obtenerCorreoUsuario(usuario);
+  const checkbox = document.createElement("input");
+  checkbox.type = "checkbox";
+  checkbox.className = "check-baja-masiva";
+  checkbox.dataset.correo = correo;
+  checkbox.dataset.candidato = String(esCandidatoBajaMasiva(usuario));
+  checkbox.disabled = checkbox.dataset.candidato !== "true";
+  checkbox.setAttribute("aria-label", "Seleccionar " + (usuario.nombreCompleto || correo));
+  if (checkbox.disabled) {
+    checkbox.title = "No cumple las condiciones iniciales de baja masiva de estudiantes.";
+  }
+  checkbox.addEventListener("change", () => {
+    if (operacionBajaEnCurso || !candidatosBajaMasiva.has(correo)) return;
+    if (checkbox.checked) seleccionBajaMasiva.add(correo);
+    else seleccionBajaMasiva.delete(correo);
+    actualizarControlesBajaMasiva();
+  });
+  celda.appendChild(checkbox);
+  return celda;
+}
+
+function actualizarControlesBajaMasiva() {
+  const ocupado = operacionBajaEnCurso || cargandoUsuariosInactivos;
+  const cantidad = seleccionBajaMasiva.size;
+  const total = candidatosBajaMasiva.size;
+  if (btnVerUsuariosInactivos) btnVerUsuariosInactivos.disabled = ocupado;
+  if (seleccionarTodosBajaMasiva) {
+    seleccionarTodosBajaMasiva.disabled = ocupado || !total;
+    seleccionarTodosBajaMasiva.checked = total > 0 && cantidad === total;
+    seleccionarTodosBajaMasiva.indeterminate = cantidad > 0 && cantidad < total;
+  }
+  if (contadorBajaMasiva) contadorBajaMasiva.textContent =
+    cantidad + " de " + total + " estudiantes seleccionados";
+  if (textoBtnBajaMasiva) textoBtnBajaMasiva.textContent =
+    "Eliminar seleccionados (" + cantidad + ")";
+  if (btnBajaMasiva) btnBajaMasiva.disabled = ocupado || !cantidad;
+  cuerpoTablaUsuariosInactivos?.querySelectorAll(".check-baja-masiva").forEach((checkbox) => {
+    const candidato = checkbox.dataset.candidato === "true";
+    checkbox.checked = candidato && seleccionBajaMasiva.has(checkbox.dataset.correo);
+    checkbox.disabled = ocupado || !candidato;
+  });
+  cuerpoTablaUsuariosInactivos?.querySelectorAll("button.btn-tabla").forEach((boton) => {
+    boton.disabled = ocupado;
+  });
+}
+
+seleccionarTodosBajaMasiva?.addEventListener("change", () => {
+  if (operacionBajaEnCurso || cargandoUsuariosInactivos) return;
+  seleccionBajaMasiva.clear();
+  if (seleccionarTodosBajaMasiva.checked) {
+    candidatosBajaMasiva.forEach((_, correo) => seleccionBajaMasiva.add(correo));
+  }
+  actualizarControlesBajaMasiva();
+});
+
+async function solicitarBajaMasiva(datos, uidEsperado) {
+  const usuario = await obtenerUsuarioFirebaseActual();
+  if (!usuario.uid || usuario.uid !== uidEsperado) {
+    throw new Error("La sesión de Soporte cambió. Volvé a consultar los estudiantes.");
+  }
+  return llamarBackendBajaGlobal({ ...datos, idToken: await usuario.getIdToken() });
+}
+
+function nombreBajaMasiva(item) {
+  return String(item.usuario.nombreCompleto || item.correo).trim();
+}
+
+function listaBajaMasiva(items, detalle) {
+  return '<ul class="lista-resultado-baja-masiva">' + items.map((item) =>
+    '<li><strong>' + escaparHtml(nombreBajaMasiva(item)) + '</strong><small>' +
+    escaparHtml(item.correo) + '</small>' + detalle(item) + '</li>'
+  ).join("") + '</ul>';
+}
+
+function resumenPrevalidacionMasiva(item) {
+  const resumen = item.resumen || {};
+  const detalles = [
+    Number(resumen.asistencias || 0) + " registros de asistencia a quitar",
+    Number(resumen.inscripcionesSime || 0) + " inscripciones S.I.M.E. a eliminar",
+    Number(resumen.informesArchivados || 0) + " informes a archivar",
+    Number(resumen.archivosConservados || 0) + " archivos de informes a conservar"
+  ];
+  if (Number(resumen.inscripcionesActivas || 0)) {
+    detalles.push("Atención: " + Number(resumen.inscripcionesActivas) + " inscripciones S.I.M.E. activas");
+  }
+  if (Array.isArray(item.advertencias)) detalles.push(...item.advertencias);
+  return "<small>" + escaparHtml(detalles.join(" · ")) + "</small>";
+}
+
+function mostrarProgresoMasivo(titulo, item, actual, total) {
+  const html = '<p><strong>' + actual + " de " + total + '</strong></p><p>' +
+    escaparHtml(nombreBajaMasiva(item)) + '<br>' + escaparHtml(item.correo) +
+    '</p><progress class="progreso-baja-masiva" max="' + total + '" value="' +
+    (actual - 1) + '" aria-label="Avance de la baja"></progress>' +
+    '<p>No cierres ni recargues esta página.</p>';
+  Swal.update({ title: titulo, html });
+  mostrarMensaje(titulo + " " + actual + " de " + total + " — " + nombreBajaMasiva(item));
+}
+
+function abrirProgresoMasivo(titulo) {
+  // Se reemplaza por el siguiente modal al terminar el proceso.
+  void Swal.fire({
+    title: titulo, html: "<p>Preparando la operación...</p>",
+    allowOutsideClick: false, allowEscapeKey: false, showConfirmButton: false,
+    didOpen: () => Swal.showLoading()
+  });
+}
+
+function prevenirSalidaBajaMasiva(evento) {
+  evento.preventDefault();
+  evento.returnValue = "";
+}
+
+async function iniciarBajaMasivaAlumnos() {
+  if (operacionBajaEnCurso || cargandoUsuariosInactivos || !seleccionBajaMasiva.size) return;
+  if (!window.Swal) {
+    mostrarMensaje("No se pudo abrir la confirmación de baja masiva.", "error");
+    return;
+  }
+  const items = Array.from(seleccionBajaMasiva, (correo) => ({
+    correo, usuario: candidatosBajaMasiva.get(correo)
+  })).filter((item) => item.usuario && esCandidatoBajaMasiva(item.usuario));
+  if (!items.length || items.length !== seleccionBajaMasiva.size) return;
+
+  operacionBajaEnCurso = true;
+  actualizarControlesBajaMasiva();
+  let ejecucionIniciada = false;
+  try {
+    const uidEsperado = (await obtenerUsuarioFirebaseActual()).uid;
+    const loteId = crearIdSolicitudBajaGlobal();
+    const solicitar = (datos) => solicitarBajaMasiva({ loteId, ...datos }, uidEsperado);
+    abrirProgresoMasivo("Prevalidando estudiantes");
+    const estado = await solicitar({ accion: "estado_backend" });
+    if (estado.capacidades?.bajaMasivaAlumnos !== true) {
+      throw new Error("La baja masiva requiere actualizar la implementación del backend de Apps Script. La baja individual sigue disponible.");
+    }
+
+    const aptos = [];
+    const bloqueados = [];
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      mostrarProgresoMasivo("Prevalidando estudiantes", item, i + 1, items.length);
+      const respuesta = await solicitar({
+        accion: "prevalidar_baja_masiva_alumno", correoObjetivo: item.correo
+      });
+      if (respuesta.correo !== item.correo || typeof respuesta.apto !== "boolean" ||
+          (respuesta.apto && !respuesta.ticket)) {
+        throw new Error("El backend no confirmó correctamente la prevalidación. No se realizó ninguna baja.");
+      }
+      if (respuesta.apto) aptos.push({ ...item, ticket: respuesta.ticket,
+        resumen: respuesta.resumen, advertencias: respuesta.advertencias });
+      else bloqueados.push({ ...item, motivo: respuesta.motivo || "Baja bloqueada." });
+    }
+
+    const detalleBloqueados = bloqueados.length
+      ? "<p><strong>Bloqueados: " + bloqueados.length + "</strong>. No se eliminarán.</p>" +
+        listaBajaMasiva(bloqueados, (item) => "<small>" + escaparHtml(item.motivo) + "</small>")
+      : "";
+    if (!aptos.length) {
+      await Swal.fire({ title: "No hay estudiantes habilitados para eliminar",
+        html: detalleBloqueados, icon: "info", confirmButtonText: "Aceptar" });
+      mostrarMensaje("No se realizó ninguna baja: todos los estudiantes están bloqueados.", "error");
+      return;
+    }
+
+    const revision = await Swal.fire({
+      title: "Revisar baja global masiva",
+      icon: "warning",
+      html: "<p><strong>Se podrán eliminar " + aptos.length + " de " + items.length +
+        " estudiantes seleccionados.</strong></p>" +
+        "<p>Se eliminarán las cuentas, perfiles, registros individuales de asistencia e inscripciones de S.I.M.E. de estos estudiantes. " +
+        "Los informes pedagógicos se archivarán y sus archivos se conservarán.</p>" +
+        listaBajaMasiva(aptos, resumenPrevalidacionMasiva) + detalleBloqueados,
+      showCancelButton: true, confirmButtonText: "Continuar con " + aptos.length,
+      cancelButtonText: "Cancelar", confirmButtonColor: "#b42318",
+      reverseButtons: true, focusCancel: true, allowOutsideClick: false
+    });
+    if (!revision.isConfirmed) { mostrarMensaje("Baja masiva cancelada. No se eliminó ningún estudiante."); return; }
+
+    const frase = "ELIMINAR " + aptos.length + (aptos.length === 1 ? " ESTUDIANTE" : " ESTUDIANTES");
+    const confirmacion = await Swal.fire({
+      title: "Confirmación definitiva",
+      icon: "warning",
+      html: "<p>Solo se eliminarán los " + aptos.length + " estudiantes habilitados en la revisión anterior.</p>" +
+        "<p>Escribí exactamente:</p><p><strong>" + frase + "</strong></p>",
+      input: "text", inputPlaceholder: frase, showCancelButton: true,
+      confirmButtonText: "Eliminar definitivamente", cancelButtonText: "Cancelar",
+      confirmButtonColor: "#b42318", reverseButtons: true, focusCancel: true,
+      allowOutsideClick: false, inputAttributes: { autocomplete: "off", spellcheck: "false" },
+      inputValidator: (valor) => String(valor || "").trim() === frase
+        ? undefined : "La frase de confirmación no coincide."
+    });
+    if (!confirmacion.isConfirmed) { mostrarMensaje("Baja masiva cancelada. No se eliminó ningún estudiante."); return; }
+
+    abrirProgresoMasivo("Autorizando selección");
+    const autorizacion = await solicitar({
+      accion: "confirmar_baja_masiva_alumnos",
+      seleccion: aptos.map(({ correo, ticket }) => ({ correo, ticket })),
+      confirmacion: String(confirmacion.value || "").trim()
+    });
+    const correosAutorizados = Array.isArray(autorizacion.correos)
+      ? new Set(autorizacion.correos) : new Set();
+    if (!autorizacion.grupo || autorizacion.cantidad !== aptos.length ||
+        correosAutorizados.size !== aptos.length ||
+        !aptos.every(({ correo }) => correosAutorizados.has(correo))) {
+      throw new Error("El backend no confirmó exactamente la selección revisada. No se realizó ninguna baja.");
+    }
+
+    const completados = [];
+    let noConfirmado = null;
+    let pendientes = [];
+    ejecucionIniciada = true;
+    window.addEventListener("beforeunload", prevenirSalidaBajaMasiva);
+    try {
+      for (let i = 0; i < aptos.length; i++) {
+        const item = aptos[i];
+        mostrarProgresoMasivo("Ejecutando baja global", item, i + 1, aptos.length);
+        try {
+          const respuesta = await solicitar({ accion: "ejecutar_baja_masiva_alumno",
+            correoObjetivo: item.correo, grupo: autorizacion.grupo, ticket: item.ticket });
+          if (respuesta.correo !== item.correo || respuesta.resultado?.correo !== item.correo ||
+              respuesta.resultado?.completada !== true || respuesta.resultado?.ok !== true) {
+            throw new Error("El backend no confirmó la finalización de esta baja.");
+          }
+          completados.push(item);
+        } catch (error) {
+          noConfirmado = { ...item, motivo: String(error?.message || error) };
+          pendientes = aptos.slice(i + 1);
+          break; // Nunca ejecutar ni reintentar automáticamente tras un error o timeout.
+        }
+      }
+    } finally {
+      window.removeEventListener("beforeunload", prevenirSalidaBajaMasiva);
+    }
+
+    const html = "<p><strong>" + completados.length + " eliminados correctamente" +
+      " · " + bloqueados.length + " bloqueados · " + (noConfirmado ? 1 : 0) +
+      " sin confirmar · " + pendientes.length + " pendientes</strong></p>" +
+      (completados.length ? "<p>Eliminados:</p>" + listaBajaMasiva(completados, () => "") : "") +
+      (noConfirmado ? "<p><strong>La ejecución se detuvo. No se confirmó la baja de:</strong></p>" +
+        listaBajaMasiva([noConfirmado], (item) => "<small>" + escaparHtml(item.motivo) + "</small>") +
+        "<p>Puede haber modificaciones parciales. No elimines manualmente el perfil. Revisá el registro de Apps Script antes de reintentar.</p>" : "") +
+      (pendientes.length ? "<p>Pendientes (no se intentaron):</p>" + listaBajaMasiva(pendientes, () => "") : "") +
+      detalleBloqueados;
+    await Swal.fire({ title: noConfirmado ? "Baja masiva interrumpida" : "Baja masiva finalizada",
+      icon: noConfirmado || bloqueados.length ? "warning" : "success", html,
+      confirmButtonText: "Aceptar", allowOutsideClick: false });
+    await cargarUsuariosInactivos();
+    mostrarMensaje(completados.length + " estudiantes eliminados; " +
+      bloqueados.length + " bloqueados; " + (noConfirmado ? 1 : 0) +
+      " sin confirmar; " + pendientes.length + " pendientes.", noConfirmado ? "error" : "ok");
+  } catch (error) {
+    const motivo = String(error?.message || error);
+    await Swal.fire({ title: "No se pudo completar la baja masiva", icon: "error",
+      text: motivo + (ejecucionIniciada
+        ? " Revisá el estado de los usuarios y el registro de Apps Script antes de reintentar."
+        : " No se inició ninguna eliminación."),
+      confirmButtonText: "Aceptar", allowOutsideClick: false });
+    if (ejecucionIniciada) await cargarUsuariosInactivos();
+    mostrarMensaje(motivo, "error");
+  } finally {
+    operacionBajaEnCurso = false;
+    actualizarControlesBajaMasiva();
+  }
+}
+
+btnBajaMasiva?.addEventListener("click", iniciarBajaMasivaAlumnos);
