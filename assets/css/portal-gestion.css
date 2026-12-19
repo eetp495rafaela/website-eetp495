@@ -2060,7 +2060,7 @@ body {
 
 .tabla-documentacion-gestion {
   width: 100%;
-  min-width: 900px;
+  min-width: 820px;
   border-collapse: collapse;
 }
 
@@ -2159,7 +2159,7 @@ body {
 
 @media (max-width: 760px) {
   .tabla-documentacion-gestion {
-    min-width: 820px;
+    min-width: 760px;
   }
 }
 /* =====================================================
@@ -4192,4 +4192,30 @@ body {
     min-width: 0;
     white-space: normal;
   }
+}
+
+
+/* Documentación Académica de Gestión: mantener contraste en ambos temas. */
+html[data-public-theme="dark"] body.portal-gestion-2027 .tabla-documentacion-gestion-contenedor,
+html[data-public-theme="dark"] body.portal-gestion-2027 .tabla-documentacion-gestion {
+  background: #192e48;
+  border-color: #405975;
+}
+
+html[data-public-theme="dark"] body.portal-gestion-2027 .tabla-documentacion-gestion thead {
+  background: #274365;
+}
+
+html[data-public-theme="dark"] body.portal-gestion-2027 .tabla-documentacion-gestion th {
+  color: #eff6ff;
+  border-color: #4c637d;
+}
+
+html[data-public-theme="dark"] body.portal-gestion-2027 .tabla-documentacion-gestion td {
+  color: #dceafa;
+  border-color: #405975;
+}
+
+html[data-public-theme="dark"] body.portal-gestion-2027 .tabla-documentacion-gestion tbody tr:hover {
+  background: #223b59;
 }
