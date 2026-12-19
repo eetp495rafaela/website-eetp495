@@ -829,7 +829,11 @@ El titular aprobó 15 convocados por grupo y área de Taller en una toma de asis
 - **Validación:** revisión de los selectores de tema y contraste definidos para el modal; publicación pendiente de Pages.
 
 
-## Pendiente de consulta con Dirección — Ciclo lectivo en programas de examen
+## 2026-12-19 — Consulta de programas de examen por curso y ciclo lectivo
 
-- Se propone agregar a la tabla de Documentación Académica del Portal Alumno una columna **Ciclo lectivo**, para distinguir programas del mismo curso y espacio curricular publicados en años diferentes.
-- **Estado:** consultar con Dirección y esperar sus indicaciones. No implementar hasta definir si se incorpora y cómo debe presentarse.
+- Se habilitó la consulta de **Programas de Examen** de cualquier curso y ciclo lectivo para estudiantes regulares y con **Cursada Completa**, manteniendo las restricciones existentes para Planes Anuales y Material de Estudio.
+- El backend incluye el ciclo lectivo en los documentos disponibles y autoriza la descarga de los programas que se muestran.
+- En las tablas de Soporte, Gestión y Docentes se quitó la columna Curso porque ya existe el filtro; se agregó el ciclo lectivo como dato visible para Plan Anual y Programa de Examen. Para Material de Estudio se conserva Título / Tema.
+- En Alumnos se conserva la columna contextual existente y el filtro por curso; los programas muestran su ciclo lectivo, y el Material de Estudio conserva su título o tema.
+- Los encabezados cambian según el tipo seleccionado. Se ajustaron los anchos de tabla y los estilos de Gestión para mantener la lectura en pantallas pequeñas y en modo claro y oscuro.
+- **Estado:** cambios del portal en la rama `feature/ciclo-en-documentacion-academica`; publicación del Apps Script pendiente. Después de actualizar el backend, integrar y publicar el portal para que permisos, datos y visualización queden coordinados.
