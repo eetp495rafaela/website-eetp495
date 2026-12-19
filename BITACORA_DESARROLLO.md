@@ -836,4 +836,4 @@ El titular aprobó 15 convocados por grupo y área de Taller en una toma de asis
 - En las tablas de Soporte, Gestión y Docentes se quitó la columna Curso porque ya existe el filtro; se agregó el ciclo lectivo como dato visible para Plan Anual y Programa de Examen. Para Material de Estudio se conserva Título / Tema.
 - En Alumnos se conserva la columna contextual existente y el filtro por curso; los programas muestran su ciclo lectivo, y el Material de Estudio conserva su título o tema.
 - Los encabezados cambian según el tipo seleccionado. Se ajustaron los anchos de tabla y los estilos de Gestión para mantener la lectura en pantallas pequeñas y en modo claro y oscuro.
-- **Estado:** cambios del portal en la rama `feature/ciclo-en-documentacion-academica`; publicación del Apps Script pendiente. Después de actualizar el backend, integrar y publicar el portal para que permisos, datos y visualización queden coordinados.
+- **Estado:** Apps Script actualizado por el usuario. Portal integrado en `main` mediante el PR #56 (commit `dbb8362c`); pendiente confirmar la propagación del despliegue automático de GitHub Pages.
