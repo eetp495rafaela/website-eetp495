@@ -836,4 +836,11 @@ El titular aprobó 15 convocados por grupo y área de Taller en una toma de asis
 - En las tablas de Soporte, Gestión y Docentes se quitó la columna Curso porque ya existe el filtro; se agregó el ciclo lectivo como dato visible para Plan Anual y Programa de Examen. Para Material de Estudio se conserva Título / Tema.
 - En Alumnos se conserva la columna contextual existente y el filtro por curso; los programas muestran su ciclo lectivo, y el Material de Estudio conserva su título o tema.
 - Los encabezados cambian según el tipo seleccionado. Se ajustaron los anchos de tabla y los estilos de Gestión para mantener la lectura en pantallas pequeñas y en modo claro y oscuro.
-- **Estado:** Apps Script actualizado por el usuario. Portal integrado en `main` mediante el PR #56 (commit `dbb8362c`); pendiente confirmar la propagación del despliegue automático de GitHub Pages.
+- **Estado:** Apps Script actualizado por el usuario. Portal integrado en `main` mediante el PR #56 (commit `dbb8362c`); el usuario confirmó que la sección se ve correctamente en producción.
+
+## 2026-12-19 — Decisión sobre listas de estudiantes y compañeros
+
+- Se revisó el comportamiento de **Listas de Estudiantes** en Docentes y **Mis compañeros** en Alumnos después de una promoción de curso.
+- La prueba confirmó que al reasignar a un estudiante de 3° C a 4° C, el Portal Alumno muestra compañeros del nuevo curso y docentes correspondientes al ciclo institucional vigente.
+- **Decisión:** conservar el comportamiento actual sin agregar un filtro de ciclo lectivo. Se completarán los movimientos de promoción y repitencia al activar el ciclo 2027; las cuentas de estudiantes que dejen la institución se darán de baja. Revisar el resultado durante la puesta en marcha de 2027 si hiciera falta.
+- **Estado:** sin cambios funcionales; queda registrada la decisión para seguimiento.
