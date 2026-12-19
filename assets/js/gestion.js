@@ -5697,8 +5697,43 @@ function renderizarTarjetaDocumentacionGestion(documento) {
   `;
 }
 
+function actualizarEncabezadoCicloTemaDocumentacionGestion() {
+  const encabezado = document.getElementById(
+    "encabezadoCicloTemaDocumentacionGestion",
+  );
+  if (!encabezado) return;
+
+  const tipo = String(filtroTipoDocumentacionGestion?.value || "")
+    .trim()
+    .toUpperCase();
+
+  encabezado.textContent =
+    tipo === "PLAN_ANUAL" || tipo === "PROGRAMA_EXAMEN"
+      ? "Ciclo Lectivo"
+      : tipo === "MATERIAL_ESTUDIO"
+        ? "Título / Tema"
+        : "Ciclo Lectivo / Título / Tema";
+}
+
+function obtenerCicloOTituloDocumentacionGestion(documento) {
+  const tipo = String(documento?.tipoDocumento || "")
+    .trim()
+    .toUpperCase();
+
+  if (tipo === "PLAN_ANUAL" || tipo === "PROGRAMA_EXAMEN") {
+    return String(documento?.cicloLectivo || "").trim() || "—";
+  }
+
+  if (tipo === "MATERIAL_ESTUDIO") {
+    return String(documento?.tituloMaterial || "").trim() || "—";
+  }
+
+  return "—";
+}
+
 function renderizarDocumentacionGestion(documentos) {
   if (!vistaDocumentacionGestion) return;
+  actualizarEncabezadoCicloTemaDocumentacionGestion();
 
   if (!documentos.length) {
     vistaDocumentacionGestion.innerHTML = `
@@ -5718,9 +5753,9 @@ function renderizarDocumentacionGestion(documentos) {
       <table class="tabla-documentacion-gestion">
         <thead>
           <tr>
-            <th>Curso</th>
             <th>Tipo</th>
             <th>Espacio Curricular</th>
+            <th id="encabezadoCicloTemaDocumentacionGestion">Ciclo Lectivo / Título / Tema</th>
             <th>Fecha de carga</th>
             <th>Acciones</th>
           </tr>
@@ -5734,10 +5769,6 @@ function renderizarDocumentacionGestion(documentos) {
               return `
                 <tr>
                   <td>
-                    ${escaparHtmlGestion(documento.curso || "-")}
-                  </td>
-
-                  <td>
                     ${escaparHtmlGestion(
                       obtenerEtiquetaTipoDocumentoGestion(
                         documento.tipoDocumento,
@@ -5749,6 +5780,12 @@ function renderizarDocumentacionGestion(documentos) {
                     <strong>
                       ${escaparHtmlGestion(documento.espacioCurricular || "-")}
                     </strong>
+                  </td>
+
+                  <td>
+                    ${escaparHtmlGestion(
+                      obtenerCicloOTituloDocumentacionGestion(documento),
+                    )}
                   </td>
 
                   <td>
