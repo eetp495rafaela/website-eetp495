@@ -5733,7 +5733,6 @@ function obtenerCicloOTituloDocumentacionGestion(documento) {
 
 function renderizarDocumentacionGestion(documentos) {
   if (!vistaDocumentacionGestion) return;
-  actualizarEncabezadoCicloTemaDocumentacionGestion();
 
   if (!documentos.length) {
     vistaDocumentacionGestion.innerHTML = `
@@ -5824,6 +5823,8 @@ function renderizarDocumentacionGestion(documentos) {
       </table>
     </div>
   `;
+
+  actualizarEncabezadoCicloTemaDocumentacionGestion();
 
   mostrarMensajeDocumentacionGestion(
     `${documentosOrdenados.length} documento(s) mostrado(s).`,
