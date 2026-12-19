@@ -827,3 +827,9 @@ El titular aprobó 15 convocados por grupo y área de Taller en una toma de asis
 - Se mantuvieron colores de alto contraste para el botón de cierre y los textos secundarios en ambos temas.
 - Se renovó la versión de caché de `tema-portales-2027.css` en Soporte.
 - **Validación:** revisión de los selectores de tema y contraste definidos para el modal; publicación pendiente de Pages.
+
+
+## Pendiente de consulta con Dirección — Ciclo lectivo en programas de examen
+
+- Se propone agregar a la tabla de Documentación Académica del Portal Alumno una columna **Ciclo lectivo**, para distinguir programas del mismo curso y espacio curricular publicados en años diferentes.
+- **Estado:** consultar con Dirección y esperar sus indicaciones. No implementar hasta definir si se incorpora y cómo debe presentarse.
