@@ -28,6 +28,9 @@ const auth = getAuth(app);
 const cuerpoTablaDocumentacionAdmin = document.getElementById(
   "cuerpoTablaDocumentacionAdmin",
 );
+const encabezadoTituloDocumentacionAdmin = document.getElementById(
+  "encabezadoTituloDocumentacionAdmin",
+);
 
 const mensajeDocumentacionAdmin = document.getElementById(
   "mensajeDocumentacionAdmin",
@@ -128,6 +131,37 @@ function obtenerEtiquetaTipoDocumento(tipoDocumento) {
   return etiquetas[tipoDocumento] || "Sin tipo";
 }
 
+function actualizarEncabezadoTituloDocumentacionAdmin() {
+  if (!encabezadoTituloDocumentacionAdmin) return;
+
+  const tipo = String(filtroTipoDocumentacion?.value || "")
+    .trim()
+    .toUpperCase();
+
+  encabezadoTituloDocumentacionAdmin.textContent =
+    tipo === "PLAN_ANUAL" || tipo === "PROGRAMA_EXAMEN"
+      ? "Ciclo Lectivo"
+      : tipo === "MATERIAL_ESTUDIO"
+        ? "Título / Tema"
+        : "Ciclo Lectivo / Título / Tema";
+}
+
+function obtenerCicloOTituloDocumentacionAdmin(documento) {
+  const tipo = String(documento?.tipoDocumento || "")
+    .trim()
+    .toUpperCase();
+
+  if (tipo === "PLAN_ANUAL" || tipo === "PROGRAMA_EXAMEN") {
+    return String(documento?.cicloLectivo || "").trim() || "—";
+  }
+
+  if (tipo === "MATERIAL_ESTUDIO") {
+    return String(documento?.tituloMaterial || "").trim() || "—";
+  }
+
+  return "—";
+}
+
 function formatearFechaCarga(fechaTexto) {
   const fecha = String(fechaTexto || "").trim();
 
@@ -226,6 +260,7 @@ function aplicarFiltrosDocumentacion() {
 
 function mostrarDocumentosEnTabla(documentos) {
   if (!cuerpoTablaDocumentacionAdmin) return;
+  actualizarEncabezadoTituloDocumentacionAdmin();
   const documentosOrdenados = [...documentos].sort((a, b) => {
     const obtenerAnio = (documento) => {
       const anioGuardado = Number(documento.cursoAnio || 0);
@@ -263,7 +298,7 @@ function mostrarDocumentosEnTabla(documentos) {
   if (!Array.isArray(documentos) || !documentos.length) {
     cuerpoTablaDocumentacionAdmin.innerHTML = `
       <tr>
-        <td colspan="6" class="tabla-vacia">
+        <td colspan="5" class="tabla-vacia">
           No hay documentación académica cargada.
         </td>
       </tr>
@@ -276,10 +311,7 @@ function mostrarDocumentosEnTabla(documentos) {
     .map((documento) => {
       const idDocumento = escaparHtml(documento.id);
       const driveUrl = escaparHtml(documento.driveUrl || "");
-      const tituloMaterial =
-        documento.tipoDocumento === "MATERIAL_ESTUDIO"
-          ? String(documento.tituloMaterial || "").trim()
-          : "—";
+      const cicloOTitulo = obtenerCicloOTituloDocumentacionAdmin(documento);
       const origenDocumento = escaparHtml(
         documento.origen || "DOCUMENTACION_ACADEMICA",
       );
@@ -301,10 +333,9 @@ function mostrarDocumentosEnTabla(documentos) {
 
       return `
         <tr>
-          <td>${escaparHtml(documento.curso)}</td>
           <td>${tipoVisible}</td>
           <td>${escaparHtml(documento.espacioCurricular)}</td>
-          <td>${escaparHtml(tituloMaterial)}</td>
+          <td>${escaparHtml(cicloOTitulo)}</td>
           <td>${escaparHtml(formatearFechaCarga(documento.fechaCarga))}</td>
           <td>
             <div class="acciones-documentacion-admin">

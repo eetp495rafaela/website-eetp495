@@ -28,6 +28,9 @@ const auth = getAuth(app);
 const cuerpoTablaDocumentacionAlumno = document.getElementById(
   "cuerpoTablaDocumentacionAlumno",
 );
+const encabezadoCicloTemaDocumentacionAlumno = document.getElementById(
+  "encabezadoCicloTemaDocumentacionAlumno",
+);
 
 const mensajeDocumentacionAlumno = document.getElementById(
   "mensajeDocumentacionAlumno",
@@ -198,6 +201,39 @@ function obtenerEtiquetaTipoDocumento(tipoDocumento) {
   };
 
   return etiquetas[tipoDocumento] || "Sin tipo";
+}
+
+function actualizarEncabezadoCicloTemaDocumentacionAlumno() {
+  if (!encabezadoCicloTemaDocumentacionAlumno) return;
+
+  const tipo = String(filtroTipoDocumentacionAlumno?.value || "")
+    .trim()
+    .toUpperCase();
+
+  encabezadoCicloTemaDocumentacionAlumno.textContent =
+    esCursadaCompletaAlumno ||
+    tipo === "PLAN_ANUAL" ||
+    tipo === "PROGRAMA_EXAMEN"
+      ? "Ciclo Lectivo"
+      : tipo === "MATERIAL_ESTUDIO"
+        ? "Título / Tema"
+        : "Ciclo Lectivo / Título / Tema";
+}
+
+function obtenerCicloOTituloDocumentoAlumno(documento) {
+  const tipo = String(documento?.tipoDocumento || "")
+    .trim()
+    .toUpperCase();
+
+  if (tipo === "PLAN_ANUAL" || tipo === "PROGRAMA_EXAMEN") {
+    return String(documento?.cicloLectivo || "").trim() || "—";
+  }
+
+  if (tipo === "MATERIAL_ESTUDIO") {
+    return String(documento?.tituloMaterial || "").trim() || "—";
+  }
+
+  return "—";
 }
 
 function obtenerCursoVisibleDocumento(documento) {
@@ -443,6 +479,7 @@ function obtenerMensajeSinDocumentos() {
 
 function mostrarDocumentosEnTabla(documentos) {
   if (!cuerpoTablaDocumentacionAlumno) return;
+  actualizarEncabezadoCicloTemaDocumentacionAlumno();
 
   if (!Array.isArray(documentos) || !documentos.length) {
     cuerpoTablaDocumentacionAlumno.innerHTML = `
@@ -459,10 +496,7 @@ function mostrarDocumentosEnTabla(documentos) {
   cuerpoTablaDocumentacionAlumno.innerHTML = documentos
     .map((documento) => {
       const idDocumento = escaparHtml(documento.id);
-      const tituloMaterial =
-        documento.tipoDocumento === "MATERIAL_ESTUDIO"
-          ? String(documento.tituloMaterial || "").trim()
-          : "—";
+      const cicloOTitulo = obtenerCicloOTituloDocumentoAlumno(documento);
 
       const primeraColumna = esCursadaCompletaAlumno
         ? obtenerCursoVisibleDocumento(documento)
@@ -472,7 +506,7 @@ function mostrarDocumentosEnTabla(documentos) {
         <tr>
           <td>${escaparHtml(primeraColumna)}</td>
           <td>${escaparHtml(documento.espacioCurricular)}</td>
-          <td>${escaparHtml(tituloMaterial)}</td>
+          <td>${escaparHtml(cicloOTitulo)}</td>
           <td>${escaparHtml(formatearFechaCarga(documento.fechaCarga))}</td>
           <td>
             <button

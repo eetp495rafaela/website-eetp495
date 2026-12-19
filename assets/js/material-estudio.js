@@ -77,6 +77,9 @@ const btnSubirDocumentoAcademico = document.getElementById(
 const cuerpoTablaDocumentosDocente = document.getElementById(
   "cuerpoTablaDocumentosDocente",
 );
+const encabezadoTituloTemaDocumentosDocente = document.getElementById(
+  "encabezadoTituloTemaDocumentosDocente",
+);
 
 const btnVerDocumentosDocente = document.getElementById(
   "btnVerDocumentosDocente",
@@ -494,6 +497,37 @@ function obtenerEtiquetaTipoDocumento(tipoDocumento) {
   return etiquetas[tipoDocumento] || "Sin tipo";
 }
 
+function actualizarEncabezadoTituloTemaDocumentosDocente() {
+  if (!encabezadoTituloTemaDocumentosDocente) return;
+
+  const tipo = String(filtroTipoDocumentosDocente?.value || "")
+    .trim()
+    .toUpperCase();
+
+  encabezadoTituloTemaDocumentosDocente.textContent =
+    tipo === "PLAN_ANUAL" || tipo === "PROGRAMA_EXAMEN"
+      ? "Ciclo Lectivo"
+      : tipo === "MATERIAL_ESTUDIO"
+        ? "Título / Tema"
+        : "Ciclo Lectivo / Título / Tema";
+}
+
+function obtenerCicloOTituloDocumentosDocente(documento) {
+  const tipo = String(documento?.tipoDocumento || "")
+    .trim()
+    .toUpperCase();
+
+  if (tipo === "PLAN_ANUAL" || tipo === "PROGRAMA_EXAMEN") {
+    return String(documento?.cicloLectivo || "").trim() || "—";
+  }
+
+  if (tipo === "MATERIAL_ESTUDIO") {
+    return String(documento?.tituloMaterial || "").trim() || "—";
+  }
+
+  return "—";
+}
+
 function formatearFechaCarga(fechaTexto) {
   const fecha = String(fechaTexto || "").trim();
 
@@ -682,11 +716,12 @@ function mostrarDocumentosEnTabla(
   mensajeVacio = "No hay documentación cargada para tus cursos y espacios curriculares asignados.",
 ) {
   if (!cuerpoTablaDocumentosDocente) return;
+  actualizarEncabezadoTituloTemaDocumentosDocente();
 
   if (!Array.isArray(documentos) || !documentos.length) {
     cuerpoTablaDocumentosDocente.innerHTML = `
       <tr>
-        <td colspan="6" class="tabla-documentos-vacia">
+        <td colspan="5" class="tabla-documentos-vacia">
           ${escaparHtml(mensajeVacio)}
         </td>
       </tr>
@@ -698,19 +733,15 @@ function mostrarDocumentosEnTabla(
   cuerpoTablaDocumentosDocente.innerHTML = documentos
     .map((documento) => {
       const idDocumento = escaparHtml(documento.id);
-      const tituloMaterial =
-        documento.tipoDocumento === "MATERIAL_ESTUDIO"
-          ? String(documento.tituloMaterial || "").trim()
-          : "—";
+      const cicloOTitulo = obtenerCicloOTituloDocumentosDocente(documento);
 
       return `
         <tr>
-          <td>${escaparHtml(documento.curso)}</td>
           <td>${escaparHtml(
             obtenerEtiquetaTipoDocumento(documento.tipoDocumento),
           )}</td>
           <td>${escaparHtml(documento.espacioCurricular)}</td>
-          <td>${escaparHtml(tituloMaterial)}</td>
+          <td>${escaparHtml(cicloOTitulo)}</td>
           <td>${escaparHtml(formatearFechaCarga(documento.fechaCarga))}</td>
           <td>
             <div style="display: flex; gap: 8px; flex-wrap: wrap;">
@@ -948,7 +979,7 @@ async function cargarDocumentosDisponibles() {
 
   cuerpoTablaDocumentosDocente.innerHTML = `
     <tr>
-      <td colspan="6" class="tabla-documentos-vacia">
+      <td colspan="5" class="tabla-documentos-vacia">
         Cargando documentación disponible...
       </td>
     </tr>
@@ -1022,7 +1053,7 @@ if (btnAbrirDocumentacionAcademica) {
       if (cuerpoTablaDocumentosDocente) {
         cuerpoTablaDocumentosDocente.innerHTML = `
           <tr>
-            <td colspan="6" class="tabla-documentos-vacia">
+            <td colspan="5" class="tabla-documentos-vacia">
               Todavía no se consultó la documentación cargada. Presioná
               “Ver documentación cargada” para mostrarla.
             </td>
@@ -1066,7 +1097,7 @@ if (btnVerDocumentosDocente) {
       if (cuerpoTablaDocumentosDocente) {
         cuerpoTablaDocumentosDocente.innerHTML = `
           <tr>
-            <td colspan="6" class="tabla-documentos-vacia">
+            <td colspan="5" class="tabla-documentos-vacia">
               No se pudo cargar la documentación disponible.
             </td>
           </tr>
