@@ -865,3 +865,4 @@ El titular aprobó 15 convocados por grupo y área de Taller en una toma de asis
 - No se modifica la decisión del 19/12 sobre Listas de Estudiantes y Mis compañeros, no se activa 2027 y no se cambia Apps Script.
 - **Validación:** pruebas automatizadas con perfiles ficticios y simulación de Firestore; revisión estática de estilos responsive y modos claro/oscuro. No se hicieron escrituras sobre estudiantes reales ni pruebas contra Firestore de producción. Se requiere publicar primero la nueva regla de Firestore de esta rama y después integrar el portal a `main`. Validación visual e integración real pendientes de confirmación del responsable.
 
+- **Publicación de reglas:** el responsable confirmó el 20/12/2026 que realizó el respaldo de las reglas vigentes y publicó las reglas actualizadas de Firestore. Queda habilitada la integración del PR #61 y el despliegue del portal; la confirmación funcional en producción sigue pendiente. No se requiere modificar Apps Script.
