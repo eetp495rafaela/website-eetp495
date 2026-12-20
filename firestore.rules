@@ -2458,6 +2458,31 @@ function cambioTrimRec(nuevo, anterior, t, claves) {
 }
 
 
+// Auditoría privada de promociones, repitencias y sus reversiones.
+// No se guarda el historial en usuarios: Mis compañeros puede leer esos perfiles.
+match /movimientos_ciclo_estudiantes/{clave} {
+  function auditoriaMovimientoValida() {
+    let d = request.resource.data;
+    return clave.matches("^[a-f0-9]{64}$")
+      && d.keys().hasOnly(["cicloOrigen", "cicloDestino", "historialMovimientosCiclo"])
+      && d.keys().hasAll(["cicloOrigen", "cicloDestino", "historialMovimientosCiclo"])
+      && d.cicloOrigen is int
+      && d.cicloOrigen >= 2020
+      && d.cicloDestino == d.cicloOrigen + 1
+      && d.cicloOrigen ==
+        get(/databases/$(database)/documents/configuracion_institucional/ciclo_lectivo).data.cicloVigente
+      && d.historialMovimientosCiclo is map
+      && d.historialMovimientosCiclo.size() > 0;
+  }
+
+  allow get, list: if esSoporte();
+  allow create: if esSoporte() && auditoriaMovimientoValida();
+  allow update: if esSoporte() && auditoriaMovimientoValida()
+    && request.resource.data.cicloOrigen == resource.data.cicloOrigen
+    && request.resource.data.cicloDestino == resource.data.cicloDestino;
+  allow delete: if false;
+}
+
 match /migraciones_ciclo/{documentoId} {
 
       function estadoMigracionValido() {
