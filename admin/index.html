@@ -21,7 +21,7 @@
       type="image/webp"
     />
     <link
-      href="../assets/css/portal-admin.css?v=baja-masiva-20261219"
+      href="../assets/css/portal-admin.css?v=reversion-ciclo-20261220"
       rel="stylesheet"
     />
     <link
@@ -2305,6 +2305,44 @@
                 </table>
               </div>
               <p class="mensaje-formulario" id="mensajeCambioCicloAdmin"></p>
+              <div class="separador-cambio-ciclo-admin"></div>
+              <div class="encabezado-listado encabezado-finalizacion-ciclo-admin">
+                <div class="descripcion-finalizacion-ciclo-admin">
+                  <h3>Movimientos realizados</h3>
+                  <p>Revertí una promoción o repitencia antes de activar el nuevo ciclo lectivo. Para movimientos anteriores sin registro de origen, indicá el curso y grupo reales.</p>
+                </div>
+                <button class="btn-accion" id="btnVerMovimientosCicloAdmin" type="button">
+                  <i class="fa-solid fa-list-check" aria-hidden="true"></i>
+                  Ver movimientos realizados
+                </button>
+              </div>
+              <div class="filtros-reversion-ciclo" id="filtrosMovimientosCicloAdmin" hidden>
+                <div class="campo-filtro">
+                  <label for="buscarMovimientoCicloAdmin">Buscar estudiante</label>
+                  <input type="search" id="buscarMovimientoCicloAdmin" placeholder="Apellido, nombre o correo" autocomplete="off"/>
+                </div>
+                <div class="campo-filtro">
+                  <label for="cursoDestinoMovimientoCicloAdmin">Curso de destino</label>
+                  <select id="cursoDestinoMovimientoCicloAdmin"><option value="">Todos los cursos</option></select>
+                </div>
+              </div>
+              <div class="tabla-contenedor tabla-reversion-ciclo-admin">
+                <table class="tabla-usuarios">
+                  <thead>
+                    <tr>
+                      <th>Estudiante</th>
+                      <th>Origen</th>
+                      <th>Destino</th>
+                      <th>Movimiento</th>
+                      <th>Acción</th>
+                    </tr>
+                  </thead>
+                  <tbody id="cuerpoMovimientosCicloAdmin">
+                    <tr><td colspan="5" class="tabla-vacia">Presioná “Ver movimientos realizados” para consultar las matrículas del ciclo siguiente.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <p class="mensaje-formulario" id="mensajeMovimientosCicloAdmin" role="status" aria-live="polite"></p>
               <div class="separador-cambio-ciclo-admin"></div>
               <div
                 class="encabezado-listado encabezado-finalizacion-ciclo-admin"
@@ -5032,7 +5070,7 @@
       type="module"
     ></script>
     <script
-      src="../assets/js/cambio-ciclo-estudiantes-admin.js?v=ciclo-matricula-20261218-1"
+      src="../assets/js/cambio-ciclo-estudiantes-admin.js?v=reversion-ciclo-20261220"
       type="module"
     ></script>
     <script

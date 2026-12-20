@@ -1,5 +1,15 @@
 import { obtenerCicloVigente } from "./ciclo-lectivo.js";
 import { obtenerCicloSiguiente } from "./ciclo-lectivo-core.mjs";
+import {
+  identificarReversion,
+  esOrigenManualValido,
+} from "./cambio-ciclo-movimientos-core.mjs";
+import {
+  COLECCION_MOVIMIENTOS,
+  claveAuditoriaMovimiento,
+  aplicarMovimientosCambioCiclo,
+  revertirMovimientoCambioCiclo,
+} from "./cambio-ciclo-movimientos-firestore.mjs";
 
 import {
   getApp,
@@ -16,8 +26,10 @@ import {
   collection,
   doc,
   getDocs,
+  getDocsFromServer,
   getFirestore,
   query,
+  runTransaction,
   serverTimestamp,
   where,
   writeBatch,
@@ -82,6 +94,19 @@ const btnMarcarEgresadosAdmin = document.getElementById(
 const mensajeCursadaCompletaAdmin = document.getElementById(
   "mensajeCursadaCompletaAdmin",
 );
+
+const btnVerMovimientos = document.getElementById("btnVerMovimientosCicloAdmin");
+const filtrosMovimientos = document.getElementById("filtrosMovimientosCicloAdmin");
+const buscarMovimiento = document.getElementById("buscarMovimientoCicloAdmin");
+const cursoDestinoMovimiento = document.getElementById("cursoDestinoMovimientoCicloAdmin");
+const cuerpoMovimientos = document.getElementById("cuerpoMovimientosCicloAdmin");
+const mensajeMovimientos = document.getElementById("mensajeMovimientosCicloAdmin");
+let movimientosRealizados = [];
+let cursosReversion = [];
+let cicloMovimientosRealizados = null;
+let consultandoMovimientos = false;
+let reversionEnCurso = false;
+let cambioCicloEnCurso = false;
 
 let usuarioActual = null;
 let cursosActivos = [];
@@ -299,8 +324,8 @@ async function cargarCursosCambioCiclo() {
 
     cursosActivos = resultado.docs
       .map((documento) => ({
-        id: documento.id,
         ...documento.data(),
+        id: documento.id,
       }))
       .sort(ordenarCursos);
 
@@ -540,8 +565,8 @@ async function cargarEstudiantesCambioCiclo() {
 
     estudiantesCursoActual = resultado.docs
       .map((documento) => ({
-        id: documento.id,
         ...documento.data(),
+        id: documento.id,
       }))
       .filter(
         (estudiante) =>
@@ -729,6 +754,7 @@ function resumenMovimientosHtml(movimientos) {
 }
 
 async function confirmarCambioCiclo() {
+  if (cambioCicloEnCurso || reversionEnCurso) return;
   if (!usuarioActual) {
     mostrarMensaje(
       mensajeCambioCicloAdmin,
@@ -749,7 +775,11 @@ async function confirmarCambioCiclo() {
     return;
   }
 
-  const confirmado = await confirmarConSweetAlert({
+  cambioCicloEnCurso = true;
+  actualizarControlesReversion();
+  let confirmado = false;
+  try {
+    confirmado = await confirmarConSweetAlert({
     icon: "warning",
     title: "Confirmar cambio de ciclo",
     html: resumenMovimientosHtml(movimientos),
@@ -757,9 +787,16 @@ async function confirmarCambioCiclo() {
     confirmButtonText: "Sí, confirmar cambios",
     cancelButtonText: "Cancelar",
     reverseButtons: true,
-  });
+    });
+  } catch (error) {
+    mostrarMensaje(mensajeCambioCicloAdmin, error?.message || "No se pudo abrir la confirmación.", "error");
+  }
 
-  if (!confirmado) return;
+  if (!confirmado) {
+    cambioCicloEnCurso = false;
+    actualizarControlesReversion();
+    return;
+  }
 
   btnConfirmarCambioCicloAdmin.disabled = true;
   btnConfirmarCambioCicloAdmin.innerHTML = `
@@ -779,44 +816,20 @@ async function confirmarCambioCiclo() {
       );
     }
 
-    if (movimientos.length > 450) {
+    if (movimientos.length > 225) {
       throw new Error(
         "La cantidad de estudiantes supera el máximo previsto para una operación.",
       );
     }
 
-    const lote = writeBatch(db);
     const correoSoporte = normalizarCorreo(usuarioActual.email);
-
-    movimientos.forEach((item) => {
-      const referencia = doc(db, "usuarios", item.estudiante.id);
-
-      if (item.valorDestino === "__CURSADA_COMPLETA__") {
-        lote.update(referencia, {
-          estado: "ACTIVO",
-          tipoVinculo: "CURSADA_COMPLETA",
-          cicloLectivo: cicloSiguiente,
-          actualizadoEn: serverTimestamp(),
-          actualizadoPor: correoSoporte,
-        });
-
-        return;
-      }
-
-      lote.update(referencia, {
-        estado: "ACTIVO",
-        tipoVinculo: "CURSANDO",
-        cicloLectivo: cicloSiguiente,
-        cursoId: item.cursoDestino.id,
-        cursoAnio: Number(item.cursoDestino.anio),
-        cursoDivision: String(item.cursoDestino.division || ""),
-        cursoNombre: nombreCurso(item.cursoDestino),
-        actualizadoEn: serverTimestamp(),
-        actualizadoPor: correoSoporte,
-      });
+    await aplicarMovimientosCambioCiclo({
+      db,
+      movimientos: movimientos.map(item => ({ ...item, idMovimiento: crearIdMovimientoCiclo() })),
+      ciclo: cicloVigente,
+      actor: correoSoporte,
+      sdk: { doc, runTransaction, serverTimestamp },
     });
-
-    await lote.commit();
 
     await confirmarConSweetAlert({
       icon: "success",
@@ -826,6 +839,7 @@ async function confirmarCambioCiclo() {
     });
 
     await cargarEstudiantesCambioCiclo();
+    if (cicloMovimientosRealizados !== null) await cargarMovimientosRealizados();
   } catch (error) {
     console.error("Error al confirmar el cambio de ciclo:", error);
 
@@ -835,6 +849,8 @@ async function confirmarCambioCiclo() {
       "error",
     );
   } finally {
+    cambioCicloEnCurso = false;
+    actualizarControlesReversion();
     btnConfirmarCambioCicloAdmin.innerHTML = `
       <i class="fa-solid fa-circle-check"></i>
       Confirmar cambios
@@ -966,8 +982,8 @@ async function cargarCursadaCompleta() {
 
     estudiantesCursadaCompleta = resultado.docs
       .map((documento) => ({
-        id: documento.id,
         ...documento.data(),
+        id: documento.id,
       }))
       .filter(
         (estudiante) =>
@@ -1220,3 +1236,222 @@ if (btnMarcarEgresadosAdmin) {
 onAuthStateChanged(auth, (usuario) => {
   usuarioActual = usuario || null;
 });
+
+/* =====================================================
+   REVERSIÓN DE PROMOCIÓN / REPITENCIA ANTES DEL CAMBIO DE CICLO
+===================================================== */
+function crearIdMovimientoCiclo() {
+  return window.crypto.randomUUID();
+}
+
+function actualizarControlesReversion() {
+  const ocupado = reversionEnCurso || consultandoMovimientos || cambioCicloEnCurso;
+  if (btnVerMovimientos) btnVerMovimientos.disabled = ocupado;
+  if (buscarMovimiento) buscarMovimiento.disabled = ocupado;
+  if (cursoDestinoMovimiento) cursoDestinoMovimiento.disabled = ocupado;
+  cuerpoMovimientos?.querySelectorAll("[data-revertir-movimiento]").forEach(boton => {
+    boton.disabled = ocupado || boton.dataset.bloqueado === "true";
+  });
+}
+
+function normalizarBusquedaMovimiento(valor) {
+  return String(valor || "").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+}
+
+function nombreEstudianteMovimiento(perfil) {
+  return perfil.nombreCompleto || perfil.correo || perfil.id;
+}
+
+function etiquetaMatriculaMovimiento(datos) {
+  return datos?.cursoNombre || (datos?.cursoAnio && datos?.cursoDivision
+    ? `${datos.cursoAnio}° ${datos.cursoDivision}` : "Sin curso");
+}
+
+function etiquetaGrupoMovimiento(valor) {
+  return valor || "Sin grupo asignado";
+}
+
+function renderizarMovimientosRealizados() {
+  if (!cuerpoMovimientos) return;
+  const texto = normalizarBusquedaMovimiento(buscarMovimiento?.value);
+  const destino = cursoDestinoMovimiento?.value || "";
+  const visibles = movimientosRealizados.filter(({perfil}) =>
+    (!destino || perfil.cursoId === destino) &&
+    (!texto || normalizarBusquedaMovimiento(`${nombreEstudianteMovimiento(perfil)} ${perfil.correo || perfil.id}`).includes(texto))
+  );
+  cuerpoMovimientos.innerHTML = visibles.length ? visibles.map(({perfil,candidato,motivo}) => {
+    const movimiento = candidato?.movimiento;
+    const registrado = candidato?.modo === "REGISTRADO";
+    const origen = registrado
+      ? `<strong>${escaparHtml(etiquetaMatriculaMovimiento(movimiento.origen))}</strong><br><small>${escaparHtml(movimiento.origen.cicloLectivo)} · ${escaparHtml(etiquetaGrupoMovimiento(movimiento.origen.grupoTaller))}</small>`
+      : '<span class="texto-secundario">Origen sin registrar</span>';
+    const badge = registrado
+      ? `<span class="movimiento-cambio-ciclo ${movimiento.tipo === "PROMOCION" ? "promocion" : "repitencia"}">${movimiento.tipo === "PROMOCION" ? "PROMOCIÓN" : "REPITENCIA"}</span>`
+      : `<span class="texto-secundario">${motivo ? "Requiere revisión" : "Sin registro"}</span>`;
+    return `<tr>
+      <td><strong>${escaparHtml(nombreEstudianteMovimiento(perfil))}</strong><br><small>${escaparHtml(perfil.correo || perfil.id)}</small></td>
+      <td>${origen}</td>
+      <td><strong>${escaparHtml(etiquetaMatriculaMovimiento(perfil))}</strong><br><small>${escaparHtml(perfil.cicloLectivo)}</small></td>
+      <td>${badge}${motivo ? `<br><small>${escaparHtml(motivo)}</small>` : ""}</td>
+      <td><button type="button" class="btn-tabla btn-revertir-ciclo" data-revertir-movimiento="${escaparHtml(perfil.id)}" data-bloqueado="${String(!candidato)}" ${candidato ? "" : "disabled"}>
+        <i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Revertir movimiento
+      </button></td>
+    </tr>`;
+  }).join("") : '<tr><td colspan="5" class="tabla-vacia">No hay movimientos que coincidan con la consulta.</td></tr>';
+  cuerpoMovimientos.querySelectorAll("[data-revertir-movimiento]").forEach(boton => {
+    boton.addEventListener("click", () => confirmarReversionMovimiento(boton.dataset.revertirMovimiento));
+  });
+  actualizarControlesReversion();
+  if (cicloMovimientosRealizados !== null) mostrarMensaje(mensajeMovimientos,
+    `${visibles.length} de ${movimientosRealizados.length} matrículas asignadas a ${obtenerCicloSiguiente(cicloMovimientosRealizados)}. Solo revertí movimientos que hayas verificado.`);
+}
+
+async function cargarMovimientosRealizados() {
+  if (!btnVerMovimientos || !cuerpoMovimientos || consultandoMovimientos || reversionEnCurso) return;
+  if (!usuarioActual) {
+    mostrarMensaje(mensajeMovimientos,"Esperando validación de la sesión.","error");
+    return;
+  }
+  consultandoMovimientos = true;
+  actualizarControlesReversion();
+  mostrarMensaje(mensajeMovimientos,"Consultando movimientos...");
+  const textoAnterior = btnVerMovimientos.innerHTML;
+  btnVerMovimientos.textContent = "Consultando...";
+  try {
+    const ciclo = await obtenerCicloVigente(db);
+    const siguiente = obtenerCicloSiguiente(ciclo);
+    const [usuarios,cursos,auditorias] = await Promise.all([
+      getDocsFromServer(query(collection(db,"usuarios"),where("cicloLectivo","==",siguiente),where("rol","==","ALUMNO"))),
+      getDocsFromServer(query(collection(db,"cursos"),where("estado","==","ACTIVO"))),
+      getDocsFromServer(query(collection(db,COLECCION_MOVIMIENTOS),where("cicloOrigen","==",ciclo))),
+    ]);
+    // Si el ciclo se activó durante la consulta, no mostrar candidatos obsoletos.
+    if (await obtenerCicloVigente(db) !== ciclo) throw new Error("El ciclo lectivo cambió. Volvé a consultar.");
+    cursosReversion = cursos.docs.map(d=>({...d.data(),id:d.id})).sort(ordenarCursos);
+    cicloMovimientosRealizados = ciclo;
+    const auditoriaPorClave = new Map(auditorias.docs.map(d=>[d.id,d.data()]));
+    const candidatos = usuarios.docs.map(d=>({...d.data(),id:d.id}))
+      .filter(p=>p.estado === "ACTIVO" && p.tipoVinculo === "CURSANDO" && p.cursoId);
+    movimientosRealizados = (await Promise.all(candidatos.map(async perfil=>{
+      const audit = auditoriaPorClave.get(await claveAuditoriaMovimiento(perfil.id,ciclo));
+      return {...perfil,historialMovimientosCiclo:audit?.historialMovimientosCiclo};
+    }))).map(perfil=>{
+        try {
+          const candidato = identificarReversion(perfil,ciclo);
+          if (!candidato) return {perfil,candidato:null,motivo:"La ficha no cumple los requisitos."};
+          const origenDisponible = candidato.modo === "REGISTRADO"
+            ? cursosReversion.some(c=>c.id===candidato.movimiento.origen.cursoId)
+            : cursosReversion.some(c=>esOrigenManualValido(c,candidato.actual.cursoAnio));
+          if (!origenDisponible) return {perfil,candidato:null,motivo:"No hay un curso de origen activo válido."};
+          return {perfil,candidato};
+        } catch (error) {
+          return {perfil,candidato:null,motivo:error.message};
+        }
+      }).sort((a,b)=>nombreEstudianteMovimiento(a.perfil).localeCompare(nombreEstudianteMovimiento(b.perfil),"es",{sensitivity:"base"}));
+    if (cursoDestinoMovimiento) {
+      const anterior = cursoDestinoMovimiento.value;
+      cursoDestinoMovimiento.innerHTML = '<option value="">Todos los cursos</option>' +
+        cursosReversion.map(c=>`<option value="${escaparHtml(c.id)}">${escaparHtml(nombreCurso(c))}</option>`).join("");
+      if (cursosReversion.some(c=>c.id === anterior)) cursoDestinoMovimiento.value = anterior;
+    }
+    if (filtrosMovimientos) filtrosMovimientos.hidden = false;
+    renderizarMovimientosRealizados();
+  } catch (error) {
+    movimientosRealizados = [];
+    cicloMovimientosRealizados = null;
+    if (filtrosMovimientos) filtrosMovimientos.hidden = true;
+    cuerpoMovimientos.innerHTML = '<tr><td colspan="5" class="tabla-vacia">No se pudieron consultar los movimientos.</td></tr>';
+    mostrarMensaje(mensajeMovimientos,error?.message || "No se pudieron consultar los movimientos.","error");
+  } finally {
+    consultandoMovimientos = false;
+    btnVerMovimientos.innerHTML = textoAnterior;
+    actualizarControlesReversion();
+  }
+}
+
+async function confirmarReversionMovimiento(idEstudiante) {
+  if (reversionEnCurso || consultandoMovimientos || cambioCicloEnCurso || !usuarioActual || !window.Swal?.fire) return;
+  const item = movimientosRealizados.find(x=>x.perfil.id === idEstudiante);
+  if (!item?.candidato || cicloMovimientosRealizados === null) return;
+  const {perfil,candidato} = item;
+  const ciclo = cicloMovimientosRealizados;
+  const actor = normalizarCorreo(usuarioActual.email);
+  let cursoOrigenId = candidato.movimiento?.origen.cursoId;
+  let grupoManual;
+  let confirmadoManual = false;
+  let aplicado = false;
+  reversionEnCurso = true;
+  actualizarControlesReversion();
+  try {
+    if (candidato.modo === "MANUAL") {
+      const opciones = cursosReversion.filter(c=>esOrigenManualValido(c,candidato.actual.cursoAnio));
+      const respuesta = await window.Swal.fire({
+        title:"Indicar origen del movimiento",
+        icon:"warning",
+        html:`<div class="formulario-reversion-manual">
+          <p><strong>${escaparHtml(nombreEstudianteMovimiento(perfil))}</strong> figura en ${escaparHtml(etiquetaMatriculaMovimiento(perfil))}, ciclo ${escaparHtml(candidato.actual.cicloLectivo)}.</p>
+          <p>No se guardó el curso anterior. Seleccioná el curso y grupo reales de ${escaparHtml(ciclo)}. No utilices esta acción para una asignación inicial.</p>
+          <label for="origenManualMovimiento">Curso de origen</label>
+          <select id="origenManualMovimiento" class="swal2-select"><option value="">Seleccionar curso</option>${opciones.map(c=>`<option value="${escaparHtml(c.id)}">${escaparHtml(nombreCurso(c))}</option>`).join("")}</select>
+          <label for="grupoManualMovimiento">Grupo de Taller de origen</label>
+          <select id="grupoManualMovimiento" class="swal2-select">
+            <option value="">Seleccionar grupo</option><option value="G1">G1</option><option value="G2">G2</option><option value="SIN_GRUPO">Sin grupo asignado</option>
+          </select>
+        </div>`,
+        showCancelButton:true,confirmButtonText:"Continuar",cancelButtonText:"Cancelar",
+        reverseButtons:true,focusCancel:true,allowOutsideClick:false,
+        preConfirm:()=>{
+          const origen = document.getElementById("origenManualMovimiento")?.value;
+          const g = document.getElementById("grupoManualMovimiento")?.value;
+          if (!opciones.some(c=>c.id===origen) || !["G1","G2","SIN_GRUPO"].includes(g)) {
+            window.Swal.showValidationMessage("Seleccioná el curso y grupo de origen.");
+            return false;
+          }
+          return {origen,grupo:g==="SIN_GRUPO"?null:g};
+        }
+      });
+      if (!respuesta.isConfirmed || !respuesta.value) return;
+      cursoOrigenId = respuesta.value.origen;
+      grupoManual = respuesta.value.grupo;
+    }
+    const curso = cursosReversion.find(c=>c.id === cursoOrigenId);
+    if (!curso) throw new Error("El curso de origen no está disponible.");
+    const origen = candidato.movimiento?.origen;
+    const grupoRestaurado = origen ? origen.grupoTaller : grupoManual;
+    const confirmado = await confirmarConSweetAlert({
+      title:"Revertir movimiento",
+      icon:"warning",
+      html:`<p><strong>${escaparHtml(nombreEstudianteMovimiento(perfil))}</strong></p>
+        <p>De <strong>${escaparHtml(etiquetaMatriculaMovimiento(perfil))} · ${escaparHtml(candidato.actual.cicloLectivo)}</strong></p>
+        <p>A <strong>${escaparHtml(origen ? etiquetaMatriculaMovimiento(origen) : nombreCurso(curso))} · ${escaparHtml(ciclo)}</strong> (${escaparHtml(etiquetaGrupoMovimiento(grupoRestaurado))})</p>
+        <p>Volverá a estar disponible para un nuevo movimiento. No se modificarán calificaciones, asistencias ni informes pedagógicos.</p>
+        ${candidato.modo==="MANUAL" ? "<p>Confirmá que este era efectivamente su curso y grupo de origen.</p>" : ""}`,
+      showCancelButton:true,confirmButtonText:"Sí, revertir movimiento",cancelButtonText:"Cancelar",
+      reverseButtons:true,focusCancel:true,allowOutsideClick:false,confirmButtonColor:"#b42318",
+    });
+    if (!confirmado) return;
+    confirmadoManual = candidato.modo === "MANUAL";
+    if (!auth.currentUser || normalizarCorreo(auth.currentUser.email) !== actor) throw new Error("La sesión cambió. Volvé a consultar.");
+    mostrarMensaje(mensajeMovimientos,"Revirtiendo movimiento...");
+    await revertirMovimientoCambioCiclo({
+      db,estudianteId:idEstudiante,esperado:candidato,cursoOrigenId,grupoManual,confirmadoManual,
+      id:crearIdMovimientoCiclo(),ciclo,actor,sdk:{doc,runTransaction,serverTimestamp},
+    });
+    aplicado = true;
+    await window.Swal.fire({title:"Movimiento revertido",icon:"success",
+      text:"El estudiante volvió al ciclo vigente. Podés cargar nuevamente su curso de origen para preparar otro movimiento.",
+      confirmButtonText:"Aceptar"});
+  } catch (error) {
+    mostrarMensaje(mensajeMovimientos,error?.message || "No se pudo revertir el movimiento.","error");
+    await window.Swal.fire({title:"No se pudo revertir",icon:"error",
+      text:error?.message || "Volvé a consultar los movimientos.",confirmButtonText:"Aceptar"});
+  } finally {
+    reversionEnCurso = false;
+    actualizarControlesReversion();
+    if (aplicado) await cargarMovimientosRealizados();
+  }
+}
+
+btnVerMovimientos?.addEventListener("click",cargarMovimientosRealizados);
+buscarMovimiento?.addEventListener("input",renderizarMovimientosRealizados);
+cursoDestinoMovimiento?.addEventListener("change",renderizarMovimientosRealizados);

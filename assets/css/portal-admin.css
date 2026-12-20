@@ -5769,3 +5769,43 @@ body.portal-soporte-2027 #configuracion .panel-usuarios-inactivos .btn-baja-masi
     min-width: 0;
   }
 }
+
+/* Reversión individual de movimientos interanuales. */
+.filtros-reversion-ciclo[hidden] { display: none !important; }
+.filtros-reversion-ciclo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: end;
+  margin-top: 18px;
+}
+.filtros-reversion-ciclo .campo-filtro { min-width: 0; }
+.filtros-reversion-ciclo input, .filtros-reversion-ciclo select {
+  width: 100%; min-width: 0; min-height: 44px;
+}
+.tabla-reversion-ciclo-admin { margin-top: 18px; max-width: 100%; }
+.tabla-reversion-ciclo-admin .tabla-usuarios { min-width: 760px; }
+.tabla-reversion-ciclo-admin td small { overflow-wrap: anywhere; }
+body.portal-soporte-2027 #estudiantes .tabla-reversion-ciclo-admin .btn-revertir-ciclo {
+  background: #b42318;
+  color: #fff;
+}
+body.portal-soporte-2027 #estudiantes .tabla-reversion-ciclo-admin .btn-revertir-ciclo:hover:not(:disabled) {
+  background: #921a12;
+}
+.btn-revertir-ciclo:disabled { cursor: not-allowed; opacity: .55; }
+.formulario-reversion-manual { text-align: left; }
+.formulario-reversion-manual label { display: block; margin: 12px 0 4px; font-weight: 700; }
+.formulario-reversion-manual .swal2-select {
+  display: block; width: 100%; max-width: 100%; min-width: 0; margin: 4px 0 12px;
+}
+html[data-public-theme="dark"] body.portal-soporte-2027 .tabla-reversion-ciclo-admin .movimiento-cambio-ciclo.promocion {
+  background: #143d2e; color: #b7f3d4;
+}
+html[data-public-theme="dark"] body.portal-soporte-2027 .tabla-reversion-ciclo-admin .movimiento-cambio-ciclo.repitencia {
+  background: #493712; color: #ffe3a0;
+}
+@media (max-width: 760px) {
+  .filtros-reversion-ciclo { grid-template-columns: minmax(0,1fr); gap: 12px; }
+  #btnVerMovimientosCicloAdmin { width: 100%; white-space: normal; }
+}
