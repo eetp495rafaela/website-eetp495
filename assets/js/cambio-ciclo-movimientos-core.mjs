@@ -177,7 +177,8 @@ export function prepararReversion({perfil,esperado,ciclo,cursoOrigen,cursoDestin
 
 // Una reversión masiva nunca redefine un origen que ya está registrado.
 // Los orígenes heredados solo se pueden confirmar en común si todos son compatibles.
-export const MAX_REVERSION_MASIVA = 225;
+export const MAX_REVERSION_MASIVA = 150;
+export const MAX_APLICACION_MOVIMIENTOS = 150;
 export function analizarReversionMasiva(candidatos,cursos) {
   if (!Array.isArray(candidatos) || candidatos.length < 2) error("Seleccioná al menos dos movimientos.");
   if (candidatos.length > MAX_REVERSION_MASIVA) error(`Seleccioná hasta ${MAX_REVERSION_MASIVA} movimientos por operación.`);
