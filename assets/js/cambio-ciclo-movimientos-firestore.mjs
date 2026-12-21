@@ -2,7 +2,7 @@
 import { interpretarConfiguracion, obtenerCicloSiguiente } from "./ciclo-lectivo-core.mjs";
 import { prepararAplicacion, prepararReversion, analizarReversionMasiva, identificarReversion, MAX_REVERSION_MASIVA, MAX_APLICACION_MOVIMIENTOS } from "./cambio-ciclo-movimientos-core.mjs?v=resumen-gestion-20261221";
 
-import { COLECCION_RESUMEN_MOVIMIENTOS, resumenAplicado, resumenRevertido, mismoResumen, esResumenIngreso } from "./resumen-movimientos-gestion-core.mjs?v=ingresantes-20261221";
+import { COLECCION_RESUMEN_MOVIMIENTOS, resumenAplicado, resumenRevertido, mismoResumen, esResumenIngreso } from "./resumen-movimientos-gestion-core.mjs?v=ingresos-escuela-20261221";
 
 export const COLECCION_MOVIMIENTOS = "movimientos_ciclo_estudiantes";
 // Identificador por estudiante y ciclo, sin guardar correo ni nombre del alumno en la auditoría.
@@ -76,7 +76,7 @@ export async function revertirMovimientoCambioCiclo({db,estudianteId,esperado,cu
       tx.get(doc(db,"cursos",esperado.actual.cursoId)),tx.get(auditRef),tx.get(resumenRef),
     ]);
     comprobarCiclo(config,ciclo);
-    if(esResumenIngreso(resumen.data(),obtenerCicloSiguiente(ciclo))) throw new Error("Un ingresante no tiene promoción ni repitencia para revertir.");
+    if(esResumenIngreso(resumen.data(),obtenerCicloSiguiente(ciclo))) throw new Error("Una primera matrícula no tiene promoción ni repitencia para revertir.");
     const datos=prepararReversion({
       perfil:conAuditoria(perfil.exists()?perfil.data():null,auditoria.exists()?auditoria.data():null),esperado,ciclo,
       cursoOrigen:cursoDesdeSnapshot(origen,cursoOrigenId),
@@ -117,7 +117,7 @@ export async function revertirMovimientosCambioCiclo({db,movimientos,cursoOrigen
       const auditRef=doc(db,COLECCION_MOVIMIENTOS,claves.get(m.estudianteId));
       const resumenRef=doc(db,COLECCION_RESUMEN_MOVIMIENTOS,claves.get(m.estudianteId));
       const [perfil,auditoria,resumen]=await Promise.all([tx.get(ref),tx.get(auditRef),tx.get(resumenRef)]);
-      if(esResumenIngreso(resumen.data(),obtenerCicloSiguiente(ciclo))) throw new Error("La selección incluye un ingresante sin promoción ni repitencia para revertir.");
+      if(esResumenIngreso(resumen.data(),obtenerCicloSiguiente(ciclo))) throw new Error("La selección incluye una primera matrícula sin promoción ni repitencia para revertir.");
       return {m,ref,auditRef,perfil,auditoria,resumenRef};
     }));
     const parches=perfiles.map(({m,ref,auditRef,perfil,auditoria,resumenRef})=>{
