@@ -1,4 +1,5 @@
 import { obtenerCicloVigente } from "./ciclo-lectivo.js";
+import { alumnosListaPorCiclo, hayMatriculaSiguienteAsignada, cicloMatriculaLista, claveCursoLista } from "./listas-estudiantes-ciclo-core.mjs?v=20261221";
 
 import {
   initializeApp,
@@ -76,29 +77,11 @@ function obtenerNombreAlumno(alumno) {
 }
 
 function obtenerClaveCurso(curso) {
-  const cursoId = String(curso.cursoId || "").trim();
-
-  if (cursoId) {
-    return `ID_${cursoId}`;
-  }
-
-  const anio = Number(curso.cursoAnio || 0);
-  const division = normalizarTextoListas(curso.cursoDivision);
-
-  return `${anio}_${division}`;
+  return claveCursoLista(curso);
 }
 
 function obtenerClaveCursoAlumno(alumno) {
-  const cursoId = String(alumno.cursoId || "").trim();
-
-  if (cursoId) {
-    return `ID_${cursoId}`;
-  }
-
-  const anio = Number(alumno.cursoAnio || 0);
-  const division = normalizarTextoListas(alumno.cursoDivision);
-
-  return `${anio}_${division}`;
+  return claveCursoLista(alumno);
 }
 
 function obtenerNombreCurso(curso) {
@@ -119,21 +102,19 @@ function mostrarMensajeListasEstudiantes(texto, tipo = "") {
   `;
 }
 
-async function obtenerCursosAsignadosDocente(correoDocente) {
-  const cicloInstitucional = await obtenerCicloVigente(db);
-
+async function obtenerCursosAsignadosDocente(correoDocente,cicloConsulta,cicloInstitucional) {
   const cursosPorClave = new Map();
 
   const consultasAsignaciones = [
     query(
       collection(db, "asignaciones_docentes"),
-      where("cicloLectivo", "==", cicloInstitucional),
+      where("cicloLectivo", "==", cicloConsulta),
       where("docenteCorreo", "==", correoDocente),
       where("estado", "==", "ACTIVA"),
     ),
     query(
       collection(db, "asignaciones_docentes"),
-      where("cicloLectivo", "==", cicloInstitucional),
+      where("cicloLectivo", "==", cicloConsulta),
       where("docenteCorreo", "==", correoDocente),
       where("estado", "==", "ACTIVO"),
     ),
@@ -195,6 +176,7 @@ async function obtenerCursosAsignadosDocente(correoDocente) {
 
     const vigente =
       estado === "ACTIVO" &&
+      cicloMatriculaLista(reemplazo,cicloInstitucional) === cicloConsulta &&
       (tipoHorario === "TALLER" || tipoHorario === "EDUCACION_FISICA") &&
       fechaDesde &&
       fechaHasta &&
@@ -305,12 +287,13 @@ function renderizarListasEstudiantes(
   cursosAsignados,
   alumnos,
   preceptorasPorCurso,
+  cicloConsulta,
 ) {
   if (!vistaListasEstudiantesDocente) return;
 
   if (!cursosAsignados.length) {
     mostrarMensajeListasEstudiantes(
-      "No tenés cursos asignados para consultar listas de estudiantes.",
+      `No tenés cursos asignados para consultar listas de estudiantes del ciclo lectivo ${cicloConsulta}.`,
       "error",
     );
     return;
@@ -410,6 +393,7 @@ ${
     .join("");
 
   vistaListasEstudiantesDocente.innerHTML = `
+    <p class="mensaje-formulario"><strong>Ciclo lectivo ${escaparHtmlListas(cicloConsulta)}</strong></p>
     <div class="grilla-listas-estudiantes-docente">
       ${htmlColumnas}
     </div>
@@ -451,6 +435,7 @@ async function cargarListasEstudiantesDocente() {
     return;
   }
 
+  listasEstudiantesDocenteActuales = new Map();
   mostrarMensajeListasEstudiantes("Cargando listas de estudiantes...");
 
   try {
@@ -458,16 +443,34 @@ async function cargarListasEstudiantesDocente() {
       usuarioListasDocenteActual.email,
     );
 
-    const cursosAsignados = await obtenerCursosAsignadosDocente(correoDocente);
+    const cicloVigente = await obtenerCicloVigente(db);
     const alumnosCursando = await obtenerAlumnosCursando();
+    let cicloConsulta = cicloVigente;
+    let cursosAsignados;
+    // Solo consultar las asignaciones del siguiente ciclo si ya existen
+    // matrículas de ese ciclo. Si al menos una corresponde a un curso
+    // propio, todas las listas utilizan exclusivamente ese ciclo.
+    if (cicloVigente < 2100 && alumnosListaPorCiclo(alumnosCursando,cicloVigente+1,cicloVigente).length) {
+      const cursosSiguientes = await obtenerCursosAsignadosDocente(correoDocente,cicloVigente+1,cicloVigente);
+      if (hayMatriculaSiguienteAsignada(alumnosCursando,cursosSiguientes,cicloVigente)) {
+        cicloConsulta = cicloVigente + 1;
+        cursosAsignados = cursosSiguientes;
+      }
+      // Si no hay un curso propio con matrícula siguiente, continúa la
+      // consulta vigente. No se reutilizan asignaciones de un ciclo en otro.
+    }
+    if (!cursosAsignados) cursosAsignados = await obtenerCursosAsignadosDocente(correoDocente,cicloVigente,cicloVigente);
+    const alumnosDelCiclo = alumnosListaPorCiclo(alumnosCursando,cicloConsulta,cicloVigente);
     const preceptorasPorCurso = await obtenerPreceptorasActivas();
-
-    console.log("Preceptoras por curso:", preceptorasPorCurso);
+    if (await obtenerCicloVigente(db) !== cicloVigente) {
+      throw new Error("El ciclo institucional cambió durante la consulta. Volvé a cargar las listas.");
+    }
 
     renderizarListasEstudiantes(
       cursosAsignados,
-      alumnosCursando,
+      alumnosDelCiclo,
       preceptorasPorCurso,
+      cicloConsulta,
     );
   } catch (error) {
     console.error("Error al cargar listas de estudiantes:", error);
