@@ -2483,6 +2483,33 @@ match /movimientos_ciclo_estudiantes/{clave} {
   allow delete: if false;
 }
 
+// Vista mínima para Gestión; los detalles y responsables de la auditoría siguen privados.
+match /resumen_movimientos_ciclo_estudiantes/{clave} {
+  function resumenMovimientoValido() {
+    let d = request.resource.data;
+    return clave.matches("^[a-f0-9]{64}$")
+      && d.cicloDestino is int
+      && d.cicloDestino >= 2021 && d.cicloDestino <= 2100
+      && d.cicloDestino ==
+        get(/databases/$(database)/documents/configuracion_institucional/ciclo_lectivo).data.cicloVigente + 1
+      && (
+        (d.estado == "APLICADO"
+          && d.keys().hasOnly(["cicloDestino","estado","tipo","cursoId"])
+          && d.keys().hasAll(["cicloDestino","estado","tipo","cursoId"])
+          && d.tipo in ["PROMOCION","REPITENCIA"]
+          && d.cursoId is string && d.cursoId.size() > 0 && d.cursoId.size() <= 200)
+        || (d.estado == "REVERTIDO"
+          && d.keys().hasOnly(["cicloDestino","estado"])
+          && d.keys().hasAll(["cicloDestino","estado"]))
+      );
+  }
+  allow get, list: if esSoporte() || esGestionInstitucional();
+  allow create: if esSoporte() && resumenMovimientoValido();
+  allow update: if esSoporte() && resumenMovimientoValido()
+    && request.resource.data.cicloDestino == resource.data.cicloDestino;
+  allow delete: if false;
+}
+
 match /migraciones_ciclo/{documentoId} {
 
       function estadoMigracionValido() {
