@@ -3,13 +3,16 @@ import { obtenerCicloSiguiente } from "./ciclo-lectivo-core.mjs";
 import {
   identificarReversion,
   esOrigenManualValido,
-} from "./cambio-ciclo-movimientos-core.mjs";
+  analizarReversionMasiva,
+  MAX_REVERSION_MASIVA,
+} from "./cambio-ciclo-movimientos-core.mjs?v=reversion-masiva-20261221";
 import {
   COLECCION_MOVIMIENTOS,
   claveAuditoriaMovimiento,
   aplicarMovimientosCambioCiclo,
   revertirMovimientoCambioCiclo,
-} from "./cambio-ciclo-movimientos-firestore.mjs";
+  revertirMovimientosCambioCiclo,
+} from "./cambio-ciclo-movimientos-firestore.mjs?v=reversion-masiva-20261221";
 
 import {
   getApp,
@@ -100,6 +103,12 @@ const filtrosMovimientos = document.getElementById("filtrosMovimientosCicloAdmin
 const buscarMovimiento = document.getElementById("buscarMovimientoCicloAdmin");
 const cursoDestinoMovimiento = document.getElementById("cursoDestinoMovimientoCicloAdmin");
 const cuerpoMovimientos = document.getElementById("cuerpoMovimientosCicloAdmin");
+const grupoActualMovimiento = document.getElementById("grupoActualMovimientoCicloAdmin");
+const barraReversionMasiva = document.getElementById("barraReversionMasivaCicloAdmin");
+const btnRevertirSeleccionados = document.getElementById("btnRevertirSeleccionadosCicloAdmin");
+const seleccionarTodosMovimientos = document.getElementById("seleccionarTodosMovimientosCicloAdmin");
+const cantidadReversionMasiva = document.getElementById("cantidadReversionMasivaCicloAdmin");
+const estadoReversionMasiva = document.getElementById("estadoReversionMasivaCicloAdmin");
 const mensajeMovimientos = document.getElementById("mensajeMovimientosCicloAdmin");
 let movimientosRealizados = [];
 let cursosReversion = [];
@@ -1249,9 +1258,14 @@ function actualizarControlesReversion() {
   if (btnVerMovimientos) btnVerMovimientos.disabled = ocupado;
   if (buscarMovimiento) buscarMovimiento.disabled = ocupado;
   if (cursoDestinoMovimiento) cursoDestinoMovimiento.disabled = ocupado;
+  if (grupoActualMovimiento) grupoActualMovimiento.disabled = ocupado;
+  cuerpoMovimientos?.querySelectorAll("[data-seleccionar-reversion]").forEach(check=>{
+    check.disabled = ocupado || check.dataset.bloqueado === "true";
+  });
   cuerpoMovimientos?.querySelectorAll("[data-revertir-movimiento]").forEach(boton => {
     boton.disabled = ocupado || boton.dataset.bloqueado === "true";
   });
+  actualizarSeleccionReversionMasiva();
 }
 
 function normalizarBusquedaMovimiento(valor) {
@@ -1275,8 +1289,10 @@ function renderizarMovimientosRealizados() {
   if (!cuerpoMovimientos) return;
   const texto = normalizarBusquedaMovimiento(buscarMovimiento?.value);
   const destino = cursoDestinoMovimiento?.value || "";
+  const grupoActual = grupoActualMovimiento?.value || "";
   const visibles = movimientosRealizados.filter(({perfil}) =>
     (!destino || perfil.cursoId === destino) &&
+    (!grupoActual || (perfil.grupoTaller || "SIN_GRUPO") === grupoActual) &&
     (!texto || normalizarBusquedaMovimiento(`${nombreEstudianteMovimiento(perfil)} ${perfil.correo || perfil.id}`).includes(texto))
   );
   cuerpoMovimientos.innerHTML = visibles.length ? visibles.map(({perfil,candidato,motivo}) => {
@@ -1289,15 +1305,19 @@ function renderizarMovimientosRealizados() {
       ? `<span class="movimiento-cambio-ciclo ${movimiento.tipo === "PROMOCION" ? "promocion" : "repitencia"}">${movimiento.tipo === "PROMOCION" ? "PROMOCIÓN" : "REPITENCIA"}</span>`
       : `<span class="texto-secundario">${motivo ? "Requiere revisión" : "Sin registro"}</span>`;
     return `<tr>
+      <td class="col-seleccion-reversion"><input type="checkbox" data-seleccionar-reversion="${escaparHtml(perfil.id)}" data-bloqueado="${String(!candidato)}" aria-label="Seleccionar ${escaparHtml(nombreEstudianteMovimiento(perfil))}" ${candidato ? "" : "disabled"}></td>
       <td><strong>${escaparHtml(nombreEstudianteMovimiento(perfil))}</strong><br><small>${escaparHtml(perfil.correo || perfil.id)}</small></td>
       <td>${origen}</td>
-      <td><strong>${escaparHtml(etiquetaMatriculaMovimiento(perfil))}</strong><br><small>${escaparHtml(perfil.cicloLectivo)}</small></td>
+      <td><strong>${escaparHtml(etiquetaMatriculaMovimiento(perfil))}</strong><br><small>${escaparHtml(perfil.cicloLectivo)} · ${escaparHtml(etiquetaGrupoMovimiento(perfil.grupoTaller))}</small></td>
       <td>${badge}${motivo ? `<br><small>${escaparHtml(motivo)}</small>` : ""}</td>
       <td><button type="button" class="btn-tabla btn-revertir-ciclo" data-revertir-movimiento="${escaparHtml(perfil.id)}" data-bloqueado="${String(!candidato)}" ${candidato ? "" : "disabled"}>
         <i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Revertir movimiento
       </button></td>
     </tr>`;
-  }).join("") : '<tr><td colspan="5" class="tabla-vacia">No hay movimientos que coincidan con la consulta.</td></tr>';
+  }).join("") : '<tr><td colspan="6" class="tabla-vacia">No hay movimientos que coincidan con la consulta.</td></tr>';
+  cuerpoMovimientos.querySelectorAll("[data-seleccionar-reversion]").forEach(check => {
+    check.addEventListener("change",actualizarSeleccionReversionMasiva);
+  });
   cuerpoMovimientos.querySelectorAll("[data-revertir-movimiento]").forEach(boton => {
     boton.addEventListener("click", () => confirmarReversionMovimiento(boton.dataset.revertirMovimiento));
   });
@@ -1313,6 +1333,7 @@ async function cargarMovimientosRealizados() {
     return;
   }
   consultandoMovimientos = true;
+  if (barraReversionMasiva) barraReversionMasiva.hidden = true;
   actualizarControlesReversion();
   mostrarMensaje(mensajeMovimientos,"Consultando movimientos...");
   const textoAnterior = btnVerMovimientos.innerHTML;
@@ -1355,12 +1376,14 @@ async function cargarMovimientosRealizados() {
       if (cursosReversion.some(c=>c.id === anterior)) cursoDestinoMovimiento.value = anterior;
     }
     if (filtrosMovimientos) filtrosMovimientos.hidden = false;
+    if (barraReversionMasiva) barraReversionMasiva.hidden = false;
     renderizarMovimientosRealizados();
   } catch (error) {
     movimientosRealizados = [];
     cicloMovimientosRealizados = null;
     if (filtrosMovimientos) filtrosMovimientos.hidden = true;
-    cuerpoMovimientos.innerHTML = '<tr><td colspan="5" class="tabla-vacia">No se pudieron consultar los movimientos.</td></tr>';
+    if (barraReversionMasiva) barraReversionMasiva.hidden = true;
+    cuerpoMovimientos.innerHTML = '<tr><td colspan="6" class="tabla-vacia">No se pudieron consultar los movimientos.</td></tr>';
     mostrarMensaje(mensajeMovimientos,error?.message || "No se pudieron consultar los movimientos.","error");
   } finally {
     consultandoMovimientos = false;
@@ -1455,3 +1478,132 @@ async function confirmarReversionMovimiento(idEstudiante) {
 btnVerMovimientos?.addEventListener("click",cargarMovimientosRealizados);
 buscarMovimiento?.addEventListener("input",renderizarMovimientosRealizados);
 cursoDestinoMovimiento?.addEventListener("change",renderizarMovimientosRealizados);
+
+/* Selección y confirmación masiva. Los filtros regeneran la tabla y
+   descartan la selección anterior: nunca se incluyen filas ocultas. */
+function checksReversionMasiva() {
+  return Array.from(cuerpoMovimientos?.querySelectorAll('[data-seleccionar-reversion][data-bloqueado="false"]') || []);
+}
+function seleccionReversionMasiva() {
+  const ids=new Set(checksReversionMasiva().filter(c=>c.checked).map(c=>c.dataset.seleccionarReversion));
+  return movimientosRealizados.filter(item=>item.candidato && ids.has(item.perfil.id));
+}
+function actualizarSeleccionReversionMasiva() {
+  const checks=checksReversionMasiva();
+  const seleccion=seleccionReversionMasiva();
+  const ocupado=reversionEnCurso || consultandoMovimientos || cambioCicloEnCurso;
+  if (seleccionarTodosMovimientos) {
+    seleccionarTodosMovimientos.checked=checks.length>0 && checks.every(c=>c.checked);
+    seleccionarTodosMovimientos.indeterminate=checks.some(c=>c.checked) && !seleccionarTodosMovimientos.checked;
+    seleccionarTodosMovimientos.disabled=ocupado || !checks.length;
+  }
+  if (cantidadReversionMasiva) cantidadReversionMasiva.textContent=`${seleccion.length} ${seleccion.length===1?"seleccionado":"seleccionados"}`;
+  let valido=false;
+  let estado="Seleccioná al menos dos movimientos del mismo curso y grupo de origen.";
+  if (seleccion.length>=2) {
+    try {
+      const comun=analizarReversionMasiva(seleccion.map(m=>m.candidato),cursosReversion);
+      valido=true;
+      estado=comun.origen
+        ? `Regresarán a ${etiquetaMatriculaMovimiento(comun.origen)} · ${etiquetaGrupoMovimiento(comun.origen.grupoTaller)}.${comun.manuales?" Confirmá el origen de los movimientos sin registro.":""}`
+        : "Indicá una sola vez el curso y grupo de origen de toda la selección.";
+    } catch (error) { estado=error.message; }
+  }
+  if (estadoReversionMasiva) estadoReversionMasiva.textContent=estado;
+  if (btnRevertirSeleccionados) btnRevertirSeleccionados.disabled=ocupado || !valido || cicloMovimientosRealizados===null;
+}
+function listadoConfirmacionMasiva(seleccion) {
+  return `<ul class="lista-reversion-masiva">${seleccion.map(({perfil,candidato})=>
+    `<li><strong>${escaparHtml(nombreEstudianteMovimiento(perfil))}</strong><small>${escaparHtml(etiquetaMatriculaMovimiento(candidato.actual))} · ${escaparHtml(etiquetaGrupoMovimiento(candidato.actual.grupoTaller))}${candidato.modo==="MANUAL"?" · Origen sin registrar":""}</small></li>`
+  ).join("")}</ul>`;
+}
+
+async function confirmarReversionMasiva() {
+  if (reversionEnCurso || consultandoMovimientos || cambioCicloEnCurso || !usuarioActual || !window.Swal?.fire) return;
+  const seleccion=seleccionReversionMasiva();
+  const ciclo=cicloMovimientosRealizados;
+  if (ciclo===null || seleccion.length<2 || seleccion.length>MAX_REVERSION_MASIVA) return;
+  const actor=normalizarCorreo(usuarioActual.email);
+  let recargar=false;
+  reversionEnCurso=true;
+  actualizarControlesReversion();
+  try {
+    const comun=analizarReversionMasiva(seleccion.map(m=>m.candidato),cursosReversion);
+    let cursoOrigenId=comun.origen?.cursoId;
+    let grupoOrigen=comun.origen?.grupoTaller;
+    if (!comun.origen) {
+      const respuesta=await window.Swal.fire({
+        title:"Indicar origen común",
+        icon:"warning",
+        html:`<div class="formulario-reversion-manual">
+          <p>Los ${seleccion.length} estudiantes seleccionados no tienen el origen registrado. Indicá el curso y grupo de origen real que comparten en ${escaparHtml(ciclo)}. No incluyas asignaciones iniciales.</p>
+          <label for="origenReversionMasiva">Curso de origen</label>
+          <select id="origenReversionMasiva" class="swal2-select"><option value="">Seleccionar curso</option>${comun.opciones.map(c=>`<option value="${escaparHtml(c.id)}">${escaparHtml(nombreCurso(c))}</option>`).join("")}</select>
+          <label for="grupoReversionMasiva">Grupo de Taller de origen</label>
+          <select id="grupoReversionMasiva" class="swal2-select"><option value="">Seleccionar grupo</option><option value="G1">G1</option><option value="G2">G2</option><option value="SIN_GRUPO">Sin grupo asignado</option></select>
+        </div>`,
+        showCancelButton:true,confirmButtonText:"Continuar",cancelButtonText:"Cancelar",
+        reverseButtons:true,focusCancel:true,allowOutsideClick:false,
+        preConfirm:()=>{
+          const origen=document.getElementById("origenReversionMasiva")?.value;
+          const g=document.getElementById("grupoReversionMasiva")?.value;
+          if (!comun.opciones.some(c=>c.id===origen) || !["G1","G2","SIN_GRUPO"].includes(g)) {
+            window.Swal.showValidationMessage("Seleccioná el curso y grupo reales de origen.");
+            return false;
+          }
+          return {origen,grupo:g==="SIN_GRUPO"?null:g};
+        }
+      });
+      if (!respuesta.isConfirmed || !respuesta.value) return;
+      cursoOrigenId=respuesta.value.origen;
+      grupoOrigen=respuesta.value.grupo;
+    }
+    const curso=comun.opciones.find(c=>c.id===cursoOrigenId);
+    if (!curso) throw new Error("El curso de origen no está disponible.");
+    const confirmado=await window.Swal.fire({
+      title:`Revertir ${seleccion.length} movimientos`,
+      icon:"warning",
+      html:`<div class="formulario-reversion-manual">
+        <p>Todos los estudiantes de la lista regresarán a <strong>${escaparHtml(nombreCurso(curso))} · ${escaparHtml(ciclo)} · ${escaparHtml(etiquetaGrupoMovimiento(grupoOrigen))}</strong>.</p>
+        ${listadoConfirmacionMasiva(seleccion)}
+        ${comun.manuales?`<label class="confirmacion-origen-masivo"><input type="checkbox" id="confirmarOrigenMasivo"> Confirmo que los ${comun.manuales} movimientos sin registro pertenecían realmente a ese curso y grupo de origen y no son asignaciones iniciales.</label>`:""}
+        <p>Volverán a estar disponibles para un nuevo movimiento. No se modificarán calificaciones, asistencias ni informes pedagógicos.</p>
+      </div>`,
+      showCancelButton:true,confirmButtonText:`Sí, revertir ${seleccion.length} movimientos`,
+      cancelButtonText:"Cancelar",reverseButtons:true,focusCancel:true,allowOutsideClick:false,confirmButtonColor:"#b42318",
+      preConfirm:()=>{
+        if (comun.manuales && !document.getElementById("confirmarOrigenMasivo")?.checked) {
+          window.Swal.showValidationMessage("Confirmá el origen real de los movimientos sin registro.");
+          return false;
+        }
+        return true;
+      }
+    });
+    if (!confirmado.isConfirmed) return;
+    if (!auth.currentUser || normalizarCorreo(auth.currentUser.email)!==actor) throw new Error("La sesión cambió. Volvé a consultar.");
+    mostrarMensaje(mensajeMovimientos,`Revirtiendo ${seleccion.length} movimientos...`);
+    recargar=true;
+    const cantidad=await revertirMovimientosCambioCiclo({
+      db,movimientos:seleccion.map(({perfil,candidato})=>({estudianteId:perfil.id,esperado:candidato,id:crearIdMovimientoCiclo()})),
+      cursoOrigenId,grupoOrigen,confirmadoManual:comun.manuales>0,ciclo,actor,sdk:{doc,runTransaction,serverTimestamp}
+    });
+    await window.Swal.fire({title:"Movimientos revertidos",icon:"success",
+      text:`Se revirtieron ${cantidad} movimientos correctamente. Los estudiantes volvieron al ciclo vigente.`,confirmButtonText:"Aceptar"});
+  } catch (error) {
+    mostrarMensaje(mensajeMovimientos,error?.message || "No se pudo confirmar la reversión masiva.","error");
+    await window.Swal.fire({title:"No se pudo confirmar la reversión masiva",icon:"error",
+      text:`${error?.message || "Error de comunicación."} Volvé a consultar los movimientos antes de reintentar.`,confirmButtonText:"Aceptar"});
+  } finally {
+    reversionEnCurso=false;
+    actualizarControlesReversion();
+    if (recargar) await cargarMovimientosRealizados();
+  }
+}
+
+grupoActualMovimiento?.addEventListener("change",renderizarMovimientosRealizados);
+seleccionarTodosMovimientos?.addEventListener("change",()=>{
+  if (reversionEnCurso || consultandoMovimientos || cambioCicloEnCurso) return;
+  checksReversionMasiva().forEach(c=>{c.checked=seleccionarTodosMovimientos.checked;});
+  actualizarSeleccionReversionMasiva();
+});
+btnRevertirSeleccionados?.addEventListener("click",confirmarReversionMasiva);
