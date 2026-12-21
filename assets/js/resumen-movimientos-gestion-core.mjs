@@ -8,11 +8,18 @@ export function resumenAplicado(movimiento) {
   return {cicloDestino:movimiento.destino.cicloLectivo,estado:"APLICADO",tipo:movimiento.tipo,cursoId:movimiento.destino.cursoId};
 }
 export function resumenRevertido(cicloDestino) { return {cicloDestino,estado:"REVERTIDO"}; }
+export function esResumenIngreso(resumen,ciclo) {
+  return resumen?.estado==="APLICADO" && resumen.tipo==="INGRESANTE" && resumen.cicloDestino===Number(ciclo);
+}
 export function tipoMovimientoVisible(perfil,ciclo,resumen) {
   if (perfil?.estado!=="ACTIVO" || perfil.tipoVinculo!=="CURSANDO" ||
       Number(perfil.cicloLectivo)!==Number(ciclo) || resumen?.estado!=="APLICADO" ||
-      resumen.cicloDestino!==Number(ciclo) || resumen.cursoId!==perfil.cursoId ||
-      !["PROMOCION","REPITENCIA"].includes(resumen.tipo)) return "SIN REGISTRO";
+      resumen.cicloDestino!==Number(ciclo)) return "SIN REGISTRO";
+  // El ingreso es al primer año, no a una división inamovible.
+  if (esResumenIngreso(resumen,ciclo)) {
+    return Number(perfil.cursoAnio)===1 && Boolean(perfil.cursoId) ? "INGRESANTE" : "SIN REGISTRO";
+  }
+  if (resumen.cursoId!==perfil.cursoId || !["PROMOCION","REPITENCIA"].includes(resumen.tipo)) return "SIN REGISTRO";
   return resumen.tipo;
 }
 export function mismoResumen(a,b) {
