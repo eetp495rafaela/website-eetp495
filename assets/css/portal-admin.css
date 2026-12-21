@@ -5809,3 +5809,38 @@ html[data-public-theme="dark"] body.portal-soporte-2027 .tabla-reversion-ciclo-a
   .filtros-reversion-ciclo { grid-template-columns: minmax(0,1fr); gap: 12px; }
   #btnVerMovimientosCicloAdmin { width: 100%; white-space: normal; }
 }
+
+
+/* Reversión masiva; los filtros y acciones siguen dentro de su panel. */
+.filtros-reversion-ciclo { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.barra-reversion-masiva[hidden] { display: none !important; }
+.barra-reversion-masiva {
+  display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 12px; margin-top: 18px;
+}
+.barra-reversion-masiva > div { flex: 1 1 280px; min-width: 0; }
+.barra-reversion-masiva p { margin: 5px 0 0; overflow-wrap: anywhere; }
+body.portal-soporte-2027 #estudiantes .btn-reversion-masiva {
+  background: #b42318; color: #fff; border-color: #b42318;
+  white-space: normal; min-width: 0;
+}
+body.portal-soporte-2027 #estudiantes .btn-reversion-masiva:hover:not(:disabled) { background: #921a12; }
+body.portal-soporte-2027 #estudiantes .btn-reversion-masiva:disabled { opacity: .55; cursor: not-allowed; }
+.tabla-reversion-ciclo-admin .tabla-usuarios { min-width: 800px; }
+.tabla-reversion-ciclo-admin .col-seleccion-reversion { width: 44px; min-width: 44px; text-align: center; padding-inline: 8px; }
+.col-seleccion-reversion input[type="checkbox"] { width: 18px; height: 18px; margin: 0; vertical-align: middle; cursor: pointer; }
+.col-seleccion-reversion input:disabled { cursor: not-allowed; }
+.lista-reversion-masiva {
+  max-height: 220px; overflow-y: auto; text-align: left;
+  padding: 0 0 0 1.35rem; margin: .7rem 0;
+  overflow-wrap: anywhere;
+}
+.lista-reversion-masiva li { margin: .45rem 0; }
+.lista-reversion-masiva small { display: block; }
+@media (max-width: 920px) { .filtros-reversion-ciclo { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  .filtros-reversion-ciclo { grid-template-columns: minmax(0, 1fr); }
+  .barra-reversion-masiva { flex-direction: column; align-items: stretch; }
+  .barra-reversion-masiva > div { flex: none; }
+  .barra-reversion-masiva .btn-reversion-masiva { width: 100%; }
+}
