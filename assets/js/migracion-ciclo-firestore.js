@@ -1,3 +1,6 @@
+import { revisarPreparacionMatricula } from "./preparacion-matricula-core.mjs";
+import { claveAuditoriaMovimiento } from "./cambio-ciclo-movimientos-firestore.mjs?v=matricula-20261221";
+import { COLECCION_RESUMEN_MOVIMIENTOS } from "./resumen-movimientos-gestion-core.mjs?v=matricula-20261221";
 import {
   doc,
   collection,
@@ -244,7 +247,22 @@ export async function ejecutarMigracionFirestore({
 }
 
 
-export async function activarCicloFirestore(db, origen, destino) {
+// Lecturas desde servidor. No modifica usuarios ni registros históricos.
+export async function consultarPreparacionMatricula(db,origen,destino) {
+  if(destino!==origen+1)throw Error("Ciclos incorrectos.");
+  const [u,c,r]=await Promise.all([
+    getDocsFromServer(query(collection(db,"usuarios"),where("rol","==","ALUMNO"))),
+    getDocsFromServer(collection(db,"cursos")),
+    getDocsFromServer(query(collection(db,COLECCION_RESUMEN_MOVIMIENTOS),where("cicloDestino","==",destino)))
+  ]);
+  const perfiles=u.docs.map(d=>({...d.data(),id:d.id}));
+  const cursos=c.docs.map(d=>({...d.data(),id:d.id}));
+  const porClave=new Map(r.docs.map(d=>[d.id,d.data()]));
+  const resumenes=new Map(await Promise.all(perfiles.map(async p=>[p.id,porClave.get(await claveAuditoriaMovimiento(p.id,origen))])));
+  return revisarPreparacionMatricula(perfiles,cursos,resumenes,origen);
+}
+
+export async function activarCicloFirestore(db, origen, destino, {sinRegistroConfirmados=[]}={}) {
   if (!Number.isInteger(origen) || destino !== origen + 1) {
     throw new Error("Ciclos lectivos incorrectos.");
   }
@@ -278,6 +296,10 @@ export async function activarCicloFirestore(db, origen, destino) {
     }
   }
 
+  const matricula=await consultarPreparacionMatricula(db,origen,destino);
+  if(matricula.bloqueantes)throw Error("Hay matrículas pendientes, sin curso o inconsistentes. Revisalas antes de activar.");
+  const confirmados=new Set(sinRegistroConfirmados);
+  if(matricula.sinRegistro.some(p=>!confirmados.has(p.id)))throw Error("Hay matrículas sin movimiento que requieren revisión explícita. Volvé a consultar.");
   await runTransaction(db, async tx => {
     const refCiclo = referenciaCiclo(db);
     const refEstado = referenciaMigracion(db, destino);
