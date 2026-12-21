@@ -1,3 +1,5 @@
+import { hayMovimientosDeSalida } from "./matricula-proteccion-registro.mjs";
+import { cicloMatricula } from "./matricula-estudiantes-core.mjs";
 import { prepararBaseRecuperatorios, gestionarRecuperatorios, certificarMatriculaRecuperatorios } from "./recuperatorios-ui.mjs?v=rec-09";
 import { cursantes } from "./recuperatorios-core.mjs?v=rec-09";
 import { obtenerCicloVigente } from "./ciclo-lectivo.js";
@@ -19,6 +21,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  getDocsFromServer,
   setDoc,
   updateDoc,
   deleteDoc,
@@ -332,13 +335,17 @@ async function obtenerAsignacionesTaller(cursoId, cicloLectivo) {
   return unicas;
 }
 
-async function obtenerEstudiantesCurso(cursoId) {
+async function obtenerEstudiantesCurso(cursoId,cicloLectivo) {
+  const vigente=await obtenerCicloVigente(db);
+  if(cicloLectivo!==vigente)throw Error("Sólo se puede actualizar la nómina del ciclo vigente.");
+  if(await hayMovimientosDeSalida(db,vigente,{collection,query,where,getDocsFromServer}))throw Error("La transición al ciclo siguiente ya comenzó. Se conserva el Registro de Calificaciones del ciclo de origen; no se reconstruirá su nómina.");
+
   const consulta = query(
     collection(db, "usuarios"),
     where("cursoId", "==", cursoId),
   );
 
-  const resultado = await getDocs(consulta);
+  const resultado = await getDocsFromServer(consulta);
 
   const estudiantes = resultado.docs
     .map((documento) => ({
@@ -351,7 +358,7 @@ async function obtenerEstudiantesCurso(cursoId) {
       return (
         estado === "ACTIVO" &&
         usuarioTieneRolAlumno(usuario) &&
-        usuarioEstaCursando(usuario)
+        usuarioEstaCursando(usuario) && cicloMatricula(usuario,vigente)===cicloLectivo
       );
     })
     .sort((a, b) =>
@@ -565,7 +572,7 @@ async function sincronizarRegistroCalificacionesExistente({
 
   const [asignaciones, estudiantes] = await Promise.all([
     obtenerAsignacionesTaller(cursoId, cicloLectivo),
-    obtenerEstudiantesCurso(cursoId),
+    obtenerEstudiantesCurso(cursoId,cicloLectivo),
   ]);
 
   const reemplazos = await obtenerMapasReemplazos(
@@ -766,7 +773,7 @@ async function inicializarRegistroCalificaciones(evento) {
 
     const [asignaciones, estudiantes] = await Promise.all([
       obtenerAsignacionesTaller(cursoId, cicloLectivo),
-      obtenerEstudiantesCurso(cursoId),
+      obtenerEstudiantesCurso(cursoId,cicloLectivo),
     ]);
 
     const reemplazos = await obtenerMapasReemplazos(
