@@ -1,7 +1,9 @@
+import { hayMovimientosDeSalida } from "./matricula-proteccion-registro.mjs";
+import { cicloMatricula, activoCursando, datosMatricula, evaluarAsignacion, revisarIdentidades, clasificarIngreso } from "./matricula-estudiantes-core.mjs";
 import { validarPeriodos as validarPeriodosRecuperatorios } from "./recuperatorios-core.mjs";
 import { obtenerCicloVigente } from "./ciclo-lectivo.js";
-import { trasladarEstudianteEnCiclo } from "./movilidad-estudiantes-admin.mjs";
-import { tipoIngresoDisponible, asignarIngresante, editarIngresoAnticipado } from "./ingreso-estudiante-admin.mjs?v=ingresos-escuela-20261221";
+import { cambiarSeccionEstudiante } from "./cambio-seccion-estudiantes.mjs?v=matricula-20261221";
+import { tipoIngresoDisponible, asignarIngresante, asignarMatriculaInicial } from "./ingreso-estudiante-admin.mjs?v=matricula-20261221";
 
 import {
   getApps,
@@ -648,12 +650,13 @@ async function sincronizarAlumnosRegistroCalificacionesCursoActual(cursoId, cicl
     return { actualizado: false, motivo: "SIN_REGISTRO" };
   }
 
+  if(await hayMovimientosDeSalida(db,cicloLectivo,{collection,query,where,getDocsFromServer})) return {actualizado:false,motivo:"TRANSICION"};
   const consultaEstudiantes = query(
     collection(db, "usuarios"),
     where("cursoId", "==", idCurso),
   );
 
-  const resultadoEstudiantes = await getDocs(consultaEstudiantes);
+  const resultadoEstudiantes = await getDocsFromServer(consultaEstudiantes);
 
   const estudiantes = resultadoEstudiantes.docs
     .map((documento) => ({
@@ -661,11 +664,15 @@ async function sincronizarAlumnosRegistroCalificacionesCursoActual(cursoId, cicl
       ...documento.data(),
     }))
     .filter(usuarioEsAlumnoCursandoParaCalificaciones)
-    .filter(usuario => cicloIngreso === null ||
-      (usuario.cicloLectivo == null || usuario.cicloLectivo === "" ? cicloLectivo : Number(usuario.cicloLectivo)) === cicloIngreso);
+    .filter(usuario => cicloMatricula(usuario,cicloLectivo) === cicloLectivo);
 
+  const alumnos=crearMapaAlumnosCalificacionesDesdeUsuarios(estudiantes);
+  const anterior=registro.data();
+  const certificada=Array.isArray(anterior.alumnosObligatorios)&&Array.isArray(anterior.alumnosExceptuados);
   await updateDoc(referenciaRegistro, {
-    alumnos: crearMapaAlumnosCalificacionesDesdeUsuarios(estudiantes),
+    alumnos,
+    ...(certificada?{alumnosObligatorios:Object.keys(alumnos).filter(id=>["G1","G2"].includes(alumnos[id].grupoTaller)),
+      alumnosExceptuados:Object.keys(alumnos).filter(id=>!["G1","G2"].includes(alumnos[id].grupoTaller))}:{}),
     actualizadoEn: serverTimestamp(),
     actualizadoPor: normalizarCorreo(usuarioSoporte.email),
   });
@@ -1608,6 +1615,7 @@ async function abrirModalAsignarCursoEstudiante(estudiante) {
   } — ${estudiante.correo || ""}`;
 
   asignarCursoEstudianteAnio.value = estudiante.cursoAnio || "";
+  asignarCursoEstudianteAnio.disabled = Boolean(estudiante.cursoId);
 
   asignarCursoEstudianteDivision.value = estudiante.cursoDivision || "";
 
@@ -1638,6 +1646,11 @@ async function abrirModalAsignarCursoEstudiante(estudiante) {
         : []),
     ]);
 
+    if(estudiante.cursoId) {
+      ciclosDisponibles.clear();
+      const fijo=cicloMatricula(estudiante,cicloVigente);
+      if(fijo!==null)ciclosDisponibles.add(fijo);
+    }
     asignarCursoEstudianteCiclo.replaceChildren(
       ...Array.from(ciclosDisponibles)
         .sort((a, b) => a - b)
@@ -1648,6 +1661,10 @@ async function abrirModalAsignarCursoEstudiante(estudiante) {
         ? cicloGuardado
         : cicloVigente,
     );
+    if(estudiante.cursoId && !ciclosDisponibles.size) {
+      mensajeAsignarCursoEstudiante.textContent="La matrícula tiene un ciclo inválido y requiere revisión.";
+      return;
+    }
     asignarCursoEstudianteCiclo.disabled = false;
     actualizarOpcionMovimientoIngreso();
   } catch (error) {
@@ -1776,48 +1793,28 @@ formAsignarCursoEstudiante.addEventListener("submit", async (event) => {
 
     let avisoSincronizacionCalificaciones = "";
     if (estudiante.cursoId) {
-      const ingresoEditado=await editarIngresoAnticipado({db,estudiante,curso,anio,division,grupoTaller,
-        cicloDestino:cicloLectivoAsignacion,sdk:{doc,runTransaction,serverTimestamp}});
-      if (ingresoEditado.actualizado) {
-        avisoSincronizacionCalificaciones="<p>Ingreso actualizado. No se modificaron las calificaciones del ciclo vigente.</p>";
-      } else {
-        const resultado = await trasladarEstudianteEnCiclo({
-          db, estudiante, curso, anio, division, grupoTaller,
-          actor: normalizarCorreo(usuarioSoporte.email),
-          sdk: { doc, runTransaction, serverTimestamp },
-        });
-        if (resultado.trasladado) {
-          avisoSincronizacionCalificaciones = "<p>Calificaciones trasladadas y nóminas actualizadas. Las asistencias históricas permanecen en sus clases originales.</p>";
-        } else if (resultado.actualizado) {
-          avisoSincronizacionCalificaciones = "<p>Grupo actualizado. Se conservan las calificaciones y asistencias anteriores.</p>";
-        }
-
-        await updateDoc(doc(db, "usuarios", estudiante.correo), {
-          cicloLectivo: cicloLectivoAsignacion,
-          actualizadoEn: serverTimestamp(),
-        });
-      }
+      const resultado = await cambiarSeccionEstudiante({
+        db, estudiante, curso, anio, division, grupoTaller,
+        cicloDestino:cicloLectivoAsignacion,cicloEsperado:cicloVigenteAsignacion,actor:normalizarCorreo(usuarioSoporte.email),
+        sdk:{doc,runTransaction,serverTimestamp}
+      });
+      if(resultado.trasladado) avisoSincronizacionCalificaciones="<p>Calificaciones trasladadas; asistencias históricas conservadas.</p>";
+      else if(resultado.actualizado) avisoSincronizacionCalificaciones="<p>Cambio de sección/grupo registrado. Se conserva el movimiento de ingreso al ciclo.</p>";
     } else {
       if (marcarIngreso) {
         await asignarIngresante({db,estudianteId:estudiante.correo,cursoId:curso.id,division,grupoTaller,anio,tipo:tipoIngreso,
-          cicloDestino:cicloLectivoAsignacion,sdk:{doc,runTransaction,serverTimestamp}});
+          cicloDestino:cicloLectivoAsignacion,cicloEsperado:cicloVigenteAsignacion,sdk:{doc,runTransaction,serverTimestamp}});
       } else {
-        await updateDoc(doc(db, "usuarios", estudiante.correo), {
-          cursoId: curso.id,
-          cicloLectivo: cicloLectivoAsignacion,
-          cursoAnio: anio,
-          cursoDivision: division,
-          cursoNombre: curso.nombre || `${anio}º ${division}`,
-          grupoTaller: grupoTaller || null,
-          actualizadoEn: serverTimestamp(),
-        });
+        await asignarMatriculaInicial({db,estudianteId:estudiante.correo,cursoId:curso.id,division,grupoTaller,anio,
+          cicloDestino:cicloLectivoAsignacion,cicloEsperado:cicloVigenteAsignacion,sdk:{doc,runTransaction,serverTimestamp}});
       }
 
       try {
-        const sincronizacion = marcarIngreso && cicloLectivoAsignacion !== cicloVigenteAsignacion
+        const sincronizacion = cicloLectivoAsignacion !== cicloVigenteAsignacion
           ? {actualizado:false}
-          : await sincronizarAlumnosRegistroCalificacionesCursoActual(curso.id,marcarIngreso?cicloLectivoAsignacion:null);
+          : await sincronizarAlumnosRegistroCalificacionesCursoActual(curso.id,cicloLectivoAsignacion);
 
+        if (sincronizacion.motivo==="TRANSICION") avisoSincronizacionCalificaciones="<p>Se conservó la nómina de calificaciones del ciclo de origen durante la transición.</p>";
         if (sincronizacion.actualizado) {
           avisoSincronizacionCalificaciones =
             "<p>El Registro de Calificaciones de Taller también quedó actualizado.</p>";
@@ -5613,9 +5610,7 @@ async function revisarAsignacionesCursosAlumnos(asignaciones) {
       const usuario = documentoUsuario.data();
 
       if (
-        String(usuario.rol || "")
-          .trim()
-          .toUpperCase() !== "ALUMNO"
+        !activoCursando(usuario)
       ) {
         return {
           ...asignacion,
@@ -5648,6 +5643,7 @@ async function revisarAsignacionesCursosAlumnos(asignaciones) {
           curso.nombre || `${asignacion.anio}º ${asignacion.division}`,
         cicloLectivo: Number(usuario.cicloLectivo) || null,
         yaTeniaCurso: Boolean(usuario.cursoId),
+        perfil: usuario,
         estadoRevision: "CORRECTO",
       };
     }),
@@ -5668,65 +5664,68 @@ async function revisarAsignacionesCursosAlumnos(asignaciones) {
   };
 }
 
-async function importarAsignacionesCursosAlumnos(asignaciones) {
-  if (!asignaciones.length) {
-    return 0;
+// La elección se toma una vez por archivo, no por estudiante.
+async function elegirCicloMatriculaImportacion(vigente) {
+  const r=await Swal.fire({title:"Ciclo lectivo de matrícula",icon:"question",
+    input:"select",inputOptions:{[vigente]:`${vigente} (vigente)`,[vigente+1]:`${vigente+1} (siguiente)`},
+    inputPlaceholder:"Seleccioná el ciclo",showCancelButton:true,confirmButtonText:"Continuar",
+    inputValidator:v=>[vigente,vigente+1].includes(Number(v))?undefined:"Seleccioná el ciclo de destino.",
+    text:"Las primeras matrículas se registrarán como INGRESANTE (1°) o DE OTRA ESCUELA (2° a 6°). Confirmá que sean incorporaciones reales. Las matrículas anteriores no se cambiarán de año."});
+  return r.isConfirmed?Number(r.value):null;
+}
+async function ejecutarImportacionSegura(filas,operacion) {
+  const resultados=[];
+  // Cada usuario es atómico; hasta 5 operaciones independientes a la vez.
+  for(let i=0;i<filas.length;i+=5) {
+    const lote=await Promise.all(filas.slice(i,i+5).map(async fila=>{
+      try {return {fila,ok:true,...await operacion(fila)};}
+      catch(error){return {fila,ok:false,error:error.message||"No se pudo guardar"};}
+    }));
+    resultados.push(...lote);
   }
-
-  const cicloLectivoActual = await obtenerCicloVigente(db);
-  const TAMANIO_LOTE = 450;
-  let cantidadActualizada = 0;
-
-  for (let inicio = 0; inicio < asignaciones.length; inicio += TAMANIO_LOTE) {
-    const grupoAsignaciones = asignaciones.slice(inicio, inicio + TAMANIO_LOTE);
-
-    const lote = writeBatch(db);
-
-    grupoAsignaciones.forEach((asignacion) => {
-      const referenciaUsuario = doc(db, "usuarios", asignacion.correo);
-
-      lote.update(referenciaUsuario, {
-        cursoId: asignacion.cursoId,
-        cursoAnio: asignacion.anio,
-        cursoDivision: asignacion.division,
-        cursoNombre: asignacion.cursoNombre,
-        grupoTaller: asignacion.grupoTaller || null,
-        cicloLectivo: Number(asignacion.cicloLectivo) || cicloLectivoActual,
-        actualizadoEn: serverTimestamp(),
-      });
-    });
-
-    await lote.commit();
-
-    cantidadActualizada += grupoAsignaciones.length;
-  }
-
-  /*
-   * Si ya existe el Registro de Calificaciones del ciclo actual, una
-   * importación de cursos/grupos debe reflejarse allí sin obligar a
-   * reinicializarlo manualmente. Se sincroniza una sola vez por curso,
-   * no una vez por estudiante, para evitar lecturas/escrituras innecesarias.
-   */
-  const cursosAfectados = [
-    ...new Set(
-      asignaciones
-        .map((asignacion) => String(asignacion.cursoId || "").trim())
-        .filter(Boolean),
-    ),
-  ];
-
-  for (const cursoId of cursosAfectados) {
+  return resultados;
+}
+async function mostrarResultadoImportacion(resultados, titulo) {
+  const ok=resultados.filter(x=>x.ok), errores=resultados.filter(x=>!x.ok);
+  const detalle=errores.slice(0,25).map(x=>`<li>${escaparHtml(x.fila.correo)}: ${escaparHtml(x.error)}</li>`).join("");
+  await Swal.fire({title:titulo,icon:errores.length?"warning":"success",html:
+    `<p>Operaciones completadas: <strong>${ok.length}</strong>. Pendientes/error: <strong>${errores.length}</strong>.</p>`+
+    (resultados.avisos?.length?`<p>Nóminas de Taller conservadas o pendientes: ${resultados.avisos.map(escaparHtml).join(", ")}. Revisá el Registro de Calificaciones cuando corresponda.</p>`:"")+
+    (errores.length?`<p>La importación puede reintentarse sin sobrescribir matrículas registradas. ${errores.length>25?"Se muestran los primeros 25 errores.":""}</p><ul style="text-align:left">${detalle}</ul>`:""),
+    confirmButtonText:"Aceptar"});
+}
+async function sincronizarCursosImportados(resultados,ciclo,vigente) {
+  if(ciclo!==vigente)return;
+  const ids=[...new Set(resultados.filter(x=>x.ok&&x.inicial).map(x=>x.fila.cursoId).filter(Boolean))];
+  resultados.avisos=[];
+  for(const id of ids) {
     try {
-      await sincronizarAlumnosRegistroCalificacionesCursoActual(cursoId);
-    } catch (errorSincronizacion) {
-      console.warn(
-        `No se pudo sincronizar automáticamente el Registro de Calificaciones del curso ${cursoId}:`,
-        errorSincronizacion,
-      );
+      const r=await sincronizarAlumnosRegistroCalificacionesCursoActual(id,ciclo);
+      if(r.motivo==="TRANSICION")resultados.avisos.push(id);
     }
+    catch(error){resultados.avisos.push(id);console.warn("Matrícula guardada; nómina de Taller pendiente de sincronización.",error);}
   }
-
-  return cantidadActualizada;
+}
+async function importarAsignacionesCursosAlumnos(asignaciones,ciclo,vigente) {
+  const resultados=await ejecutarImportacionSegura(asignaciones,async a=>{
+    const curso={id:a.cursoId,anio:a.anio,division:a.division,nombre:a.cursoNombre,estado:"ACTIVO"};
+    const destino=datosMatricula(curso,ciclo,a.grupoTaller);
+    const decision=evaluarAsignacion(a.perfil,destino,vigente,{permitirCambios:true});
+    if(decision==="SIN_CAMBIOS")return {sinCambios:true};
+    if(decision==="INICIAL") {
+      await asignarIngresante({db,estudianteId:a.correo,cursoId:a.cursoId,division:a.division,anio:a.anio,grupoTaller:a.grupoTaller,
+        cicloDestino:ciclo,cicloEsperado:vigente,tipo:clasificarIngreso(a.anio),sdk:{doc,runTransaction,serverTimestamp}});
+      return {inicial:true};
+    }
+    if(decision==="CAMBIO") {
+      await cambiarSeccionEstudiante({db,estudiante:{...a.perfil,correo:a.correo},curso,anio:a.anio,division:a.division,grupoTaller:a.grupoTaller,
+        cicloDestino:ciclo,cicloEsperado:vigente,actor:normalizarCorreo(usuarioSoporte.email),sdk:{doc,runTransaction,serverTimestamp}});
+      return {cambio:true};
+    }
+    throw Error("Matrícula no compatible. Usá Cambio de Ciclo o revisá la ficha.");
+  });
+  await sincronizarCursosImportados(resultados,ciclo,vigente);
+  return resultados;
 }
 
 if (archivoImportacionCursosAlumnos) {
@@ -5834,78 +5833,31 @@ if (archivoImportacionCursosAlumnos) {
         return;
       }
 
-      const asignacionesNuevas = revisionCursos.correctas.filter(
-        (item) => !item.yaTeniaCurso,
-      );
-
-      const asignacionesActualizar = revisionCursos.correctas.filter(
-        (item) => item.yaTeniaCurso,
-      );
-
-      const confirmacionAsignaciones = await Swal.fire({
-        title: "¿Asignar cursos a estudiantes?",
-        html: `
-    <p>Se actualizarán <strong>${revisionCursos.correctas.length}</strong> estudiante(s).</p>
-
-    <p><strong>Sin curso previo:</strong> ${asignacionesNuevas.length}</p>
-    <p><strong>Con curso a actualizar:</strong> ${asignacionesActualizar.length}</p>
-
-    ${
-      revisionCursos.correosInexistentes.length ||
-      revisionCursos.noSonAlumnos.length ||
-      revisionCursos.cursosInexistentes.length ||
-      revisionCursos.correosRepetidos.length
-        ? `
-          <hr style="margin:16px 0;">
-          <p><strong>Se omitirán los registros con problemas:</strong></p>
-          <p>Correos inexistentes: ${revisionCursos.correosInexistentes.length}</p>
-          <p>No son alumnos: ${revisionCursos.noSonAlumnos.length}</p>
-          <p>Cursos inexistentes o inactivos: ${revisionCursos.cursosInexistentes.length}</p>
-          <p>Correos repetidos: ${revisionCursos.correosRepetidos.length}</p>
-        `
-        : ""
-    }
-
-    <p style="margin-top:16px;">
-      Los datos del Excel reemplazarán cualquier curso o grupo cargado previamente.
-    </p>
-  `,
-        icon: "warning",
-        showCancelButton: true,
-        confirmButtonText: `Sí, asignar ${revisionCursos.correctas.length}`,
-        cancelButtonText: "Cancelar",
-        confirmButtonColor: "#198754",
-      });
-
-      if (!confirmacionAsignaciones.isConfirmed) {
+      if(revisionCursos.correosRepetidos.length) {
+        await Swal.fire({title:"Correos repetidos",text:"Corregí el archivo antes de importarlo. No se realizaron escrituras.",icon:"warning"});
         return;
       }
-
+      const vigente=await obtenerCicloVigente(db), ciclo=await elegirCicloMatriculaImportacion(vigente);
+      if(ciclo===null)return;
+      const conDecision=revisionCursos.correctas.map(a=>({...a,decision:evaluarAsignacion(a.perfil,
+        datosMatricula({id:a.cursoId,anio:a.anio,division:a.division,nombre:a.cursoNombre,estado:"ACTIVO"},ciclo,a.grupoTaller),vigente,{permitirCambios:true})}));
+      const aplicar=conDecision.filter(a=>["INICIAL","CAMBIO"].includes(a.decision));
+      const revisar=conDecision.filter(a=>a.decision==="REVISAR");
+      const noCambian=conDecision.filter(a=>a.decision==="SIN_CAMBIOS");
+      const omitidos=revisionCursos.correosInexistentes.length+revisionCursos.noSonAlumnos.length+revisionCursos.cursosInexistentes.length;
+      const detalle=revisar.slice(0,12).map(a=>`<li>${escaparHtml(a.correo)} — matrícula de otro año/ciclo o incompleta</li>`).join("");
+      const confirmar=await Swal.fire({title:`Asignar matrículas · ${ciclo}`,icon:"warning",showCancelButton:true,
+        html:`<p>Primeras matrículas: <strong>${aplicar.filter(a=>a.decision==="INICIAL").length}</strong>.</p>
+          <p>Cambios de sección/grupo del mismo año y ciclo: <strong>${aplicar.filter(a=>a.decision==="CAMBIO").length}</strong>.</p>
+          <p>Sin cambios: ${noCambian.length}. Omitidos por datos inválidos: ${omitidos}. Matrículas protegidas: ${revisar.length}.</p>
+          ${detalle?`<ul style="text-align:left">${detalle}</ul>`:""}
+          <p>Los movimientos académicos anteriores no se reemplazan. Confirmá que las primeras matrículas sean ingresos reales.</p>`,
+        confirmButtonText:`Aplicar ${aplicar.length} operaciones`,cancelButtonText:"Cancelar"});
+      if(!confirmar.isConfirmed||!aplicar.length)return;
       try {
-        Swal.fire({
-          title: "Asignando cursos...",
-          text: "Por favor, esperá un momento.",
-          allowOutsideClick: false,
-          allowEscapeKey: false,
-          didOpen: () => {
-            Swal.showLoading();
-          },
-        });
-
-        const cantidadActualizada = await importarAsignacionesCursosAlumnos(
-          revisionCursos.correctas,
-        );
-
-        await Swal.fire({
-          title: "Asignación completada",
-          html: `
-      <p>Se actualizaron correctamente <strong>${cantidadActualizada}</strong> estudiante(s).</p>
-      <p>El curso y el grupo de Taller ya quedaron registrados.</p>
-    `,
-          icon: "success",
-          confirmButtonText: "Aceptar",
-        });
-
+        Swal.fire({title:"Asignando matrículas…",allowOutsideClick:false,allowEscapeKey:false,didOpen:()=>Swal.showLoading()});
+        const resultados=await importarAsignacionesCursosAlumnos(aplicar,ciclo,vigente);
+        await mostrarResultadoImportacion(resultados,"Asignación de matrículas");
         await cargarEstudiantes();
       } catch (error) {
         console.error("Error al importar asignaciones de cursos:", error);
@@ -6069,7 +6021,9 @@ function validarFilasImportacionUsuarios(filas) {
       const estaCursando = situacionRevista === "CURSANDO";
       const tieneAlgunDatoCurso = anioTexto || division || grupoTaller;
 
-      if (estaCursando || tieneAlgunDatoCurso) {
+      if (!["CURSANDO","CURSADA_COMPLETA"].includes(situacionRevista)) erroresFila.push("situación de revista incompatible con ALUMNO");
+      if (!estaCursando && tieneAlgunDatoCurso) erroresFila.push("una Cursada Completa no se asigna a curso");
+      if (tieneAlgunDatoCurso) {
         if (!Number.isInteger(anio) || anio < 1 || anio > 6) {
           erroresFila.push("para ALUMNO, ANIO debe ser un número entre 1 y 6");
         }
@@ -6197,7 +6151,7 @@ function prepararActualizacionUsuarioExistente(usuario) {
     cambios.correo = usuario.correo;
   }
 
-  if (!estadoActual) {
+  if (!estadoActual && usuario.rol !== "ALUMNO") {
     cambios.estado = "ACTIVO";
   }
 
@@ -6224,36 +6178,20 @@ function prepararActualizacionUsuarioExistente(usuario) {
     cambios.roles = [rolEfectivo];
   }
 
-  if (usuario.tipoVinculo && tipoVinculoActual !== usuario.tipoVinculo) {
+  if (usuario.rol !== "ALUMNO" && usuario.tipoVinculo && tipoVinculoActual !== usuario.tipoVinculo) {
     cambios.tipoVinculo = usuario.tipoVinculo;
   }
 
   // Una fecha vacía en el archivo maestro no borra una fecha ya existente.
   // Si el archivo trae una fecha, se considera el dato vigente.
   if (
-    usuario.fechaFinAcceso &&
+    usuario.fechaFinAcceso && (usuario.rol!=="ALUMNO" || !fechaFinActual) &&
     fechaFinActual !== normalizarTextoComparacion(usuario.fechaFinAcceso)
   ) {
     cambios.fechaFinAcceso = usuario.fechaFinAcceso;
   }
 
-  if (usuario.rol === "ALUMNO" && usuario.cursoId) {
-    const camposAcademicos = {
-      cursoId: usuario.cursoId,
-      cursoAnio: usuario.anio,
-      cursoDivision: usuario.division,
-      cursoNombre: usuario.cursoNombre || null,
-      grupoTaller: usuario.grupoTaller || null,
-    };
-
-    Object.entries(camposAcademicos).forEach(([campo, valor]) => {
-      const actualCampo = actual[campo] ?? null;
-
-      if (String(actualCampo ?? "") !== String(valor ?? "")) {
-        cambios[campo] = valor;
-      }
-    });
-  }
+  // La planilla maestra jamás sobreescribe una matrícula o revista académica existente.
 
   if (Object.keys(cambios).length) {
     cambios.actualizadoEn = serverTimestamp();
@@ -6280,33 +6218,19 @@ async function revisarUsuariosExistentes(usuarios) {
       usuarios.findIndex((item) => item.correo === usuario.correo) === indice,
   );
 
-  const resultados = await Promise.all(
-    usuariosSinDuplicados.map(async (usuario) => {
-      const referenciaUsuario = doc(db, "usuarios", usuario.correo);
-      const documentoUsuario = await getDoc(referenciaUsuario);
-      const datosExistentes = documentoUsuario.exists()
-        ? documentoUsuario.data()
-        : null;
-
-      const rolExistente = normalizarTextoComparacion(
-        datosExistentes?.rol,
-      ).toUpperCase();
-
-      return {
-        ...usuario,
-        existe: documentoUsuario.exists(),
-        datosExistentes,
-        conflictoRol: Boolean(
-          documentoUsuario.exists() &&
-            rolExistente &&
-            usuario.rol &&
-            rolExistente !== usuario.rol,
-        ),
-      };
-    }),
-  );
+  const listado=await getDocsFromServer(collection(db,"usuarios"));
+  const perfiles=listado.docs.map(d=>({id:d.id,...d.data()}));
+  const porCorreo=new Map(listado.docs.map(d=>[d.id,d.data()]));
+  const conflictosIdentidad=revisarIdentidades(usuarios,perfiles);
+  const resultados=usuariosSinDuplicados.map(usuario=>{
+    const datosExistentes=porCorreo.get(usuario.correo)||null;
+    const rolExistente=normalizarTextoComparacion(datosExistentes?.rol).toUpperCase();
+    return {...usuario,existe:Boolean(datosExistentes),datosExistentes,
+      conflictoRol:Boolean(datosExistentes&&rolExistente&&rolExistente!==usuario.rol)};
+  });
 
   return {
+    conflictosIdentidad,
     nuevos: resultados.filter((usuario) => !usuario.existe),
     existentes: resultados.filter(
       (usuario) => usuario.existe && !usuario.conflictoRol,
@@ -6316,89 +6240,40 @@ async function revisarUsuariosExistentes(usuarios) {
   };
 }
 
-async function actualizarUsuariosExistentes(usuarios) {
-  const preparados = usuarios
-    .map((usuario) => ({
-      usuario,
-      cambios: prepararActualizacionUsuarioExistente(usuario),
-    }))
-    .filter((item) => Object.keys(item.cambios).length > 0);
-
-  if (!preparados.length) {
-    return 0;
-  }
-
-  const TAMANIO_LOTE = 450;
-  let cantidadActualizada = 0;
-
-  for (let inicio = 0; inicio < preparados.length; inicio += TAMANIO_LOTE) {
-    const grupo = preparados.slice(inicio, inicio + TAMANIO_LOTE);
-    const lote = writeBatch(db);
-
-    grupo.forEach(({ usuario, cambios }) => {
-      lote.update(doc(db, "usuarios", usuario.correo), cambios);
-    });
-
-    await lote.commit();
-    cantidadActualizada += grupo.length;
-  }
-
-  return cantidadActualizada;
+function perfilUsuarioNuevo(usuario) {
+  return {correo:usuario.correo,nombreCompleto:usuario.nombreCompleto,dni:usuario.dni||null,
+    rol:usuario.rol,roles:[usuario.rol],estado:"ACTIVO",tipoVinculo:usuario.tipoVinculo,
+    fechaFinAcceso:usuario.fechaFinAcceso||null,fechaAlta:serverTimestamp(),actualizadoEn:serverTimestamp(),
+    creadoPor:normalizarCorreo(usuarioSoporte.email)};
 }
-
-async function importarUsuariosNuevos(usuarios) {
-  if (!usuarios.length) {
-    return 0;
-  }
-
-  const cicloLectivoActual = await obtenerCicloVigente(db);
-  const TAMANIO_LOTE = 450;
-  let cantidadImportada = 0;
-
-  for (let inicio = 0; inicio < usuarios.length; inicio += TAMANIO_LOTE) {
-    const grupoUsuarios = usuarios.slice(inicio, inicio + TAMANIO_LOTE);
-
-    const lote = writeBatch(db);
-
-    grupoUsuarios.forEach((usuario) => {
-      const referencia = doc(db, "usuarios", usuario.correo);
-
-      const datosUsuario = {
-        correo: usuario.correo,
-        nombreCompleto: usuario.nombreCompleto,
-        dni: usuario.dni || null,
-        rol: usuario.rol,
-        roles: [usuario.rol],
-        estado: "ACTIVO",
-        tipoVinculo: usuario.tipoVinculo,
-        fechaFinAcceso: usuario.fechaFinAcceso || null,
-        fechaAlta: serverTimestamp(),
-        actualizadoEn: serverTimestamp(),
-        creadoPor: normalizarCorreo(usuarioSoporte.email),
-      };
-
-      if (usuario.rol === "ALUMNO") {
-        datosUsuario.cicloLectivo = cicloLectivoActual;
-        datosUsuario.cursoId = usuario.cursoId || null;
-        datosUsuario.cursoAnio = usuario.cursoId ? usuario.anio : null;
-        datosUsuario.cursoDivision = usuario.cursoId ? usuario.division : null;
-        datosUsuario.cursoNombre = usuario.cursoId
-          ? usuario.cursoNombre || null
-          : null;
-        datosUsuario.grupoTaller = usuario.cursoId
-          ? usuario.grupoTaller || null
-          : null;
+async function importarUsuariosMaestro(usuarios,ciclo,vigente) {
+  const resultados=await ejecutarImportacionSegura(usuarios,async u=>{
+    const ref=doc(db,"usuarios",u.correo);
+    if(!u.existe && u.rol==="ALUMNO" && u.cursoId) {
+      await asignarIngresante({db,estudianteId:u.correo,cursoId:u.cursoId,division:u.division,anio:u.anio,grupoTaller:u.grupoTaller,
+        cicloDestino:ciclo,cicloEsperado:vigente,tipo:clasificarIngreso(u.anio),nuevoPerfil:perfilUsuarioNuevo(u),sdk:{doc,runTransaction,serverTimestamp}});
+      return {nuevo:true,inicial:true};
+    }
+    if(u.existe && u.decision==="INICIAL") {
+      await asignarIngresante({db,estudianteId:u.correo,cursoId:u.cursoId,division:u.division,anio:u.anio,grupoTaller:u.grupoTaller,
+        cicloDestino:ciclo,cicloEsperado:vigente,tipo:clasificarIngreso(u.anio),complemento:{nombreCompleto:u.nombreCompleto,dni:u.dni},sdk:{doc,runTransaction,serverTimestamp}});
+      return {inicial:true};
+    }
+    return runTransaction(db,async tx=>{
+      const snap=await tx.get(ref);
+      if(!u.existe) {
+        if(snap.exists())throw Error("El usuario fue creado durante la revisión. Volvé a importar.");
+        tx.set(ref,perfilUsuarioNuevo(u));
+        return {nuevo:true};
       }
-
-      lote.set(referencia, datosUsuario);
+      if(!snap.exists() || String(snap.data().rol||"").toUpperCase()!==String(u.datosExistentes.rol||"").toUpperCase()) throw Error("El usuario cambió. Volvé a consultar.");
+      const cambios=prepararActualizacionUsuarioExistente({...u,datosExistentes:snap.data()});
+      if(Object.keys(cambios).length)tx.update(ref,cambios);
+      return {sinCambios:!Object.keys(cambios).length};
     });
-
-    await lote.commit();
-
-    cantidadImportada += grupoUsuarios.length;
-  }
-
-  return cantidadImportada;
+  });
+  await sincronizarCursosImportados(resultados,ciclo,vigente);
+  return resultados;
 }
 
 archivoImportacionUsuarios.addEventListener("change", async () => {
@@ -6530,41 +6405,12 @@ archivoImportacionUsuarios.addEventListener("change", async () => {
     const alumnosPreparados = usuariosPreparados.filter(
       (usuario) => usuario.rol === "ALUMNO" && usuario.cursoId,
     );
-    const alumnosConGrupo = alumnosPreparados.filter((usuario) =>
-      ["G1", "G2"].includes(usuario.grupoTaller),
-    ).length;
-    const alumnosSinGrupo = alumnosPreparados.length - alumnosConGrupo;
-
-    const confirmacionImportacion = await Swal.fire({
-      title: "Archivo maestro listo para importar",
-      html: `
-        <p><strong>Archivo:</strong> ${archivo.name}</p>
-        <p><strong>Usuarios encontrados:</strong> ${filas.length}</p>
-        <p><strong>Usuarios válidos:</strong> ${usuariosPreparados.length}</p>
-        <p><strong>Alumnos con curso:</strong> ${alumnosPreparados.length}</p>
-        <p><strong>Con grupo G1/G2:</strong> ${alumnosConGrupo}</p>
-        <p><strong>Sin grupo de Taller:</strong> ${alumnosSinGrupo}</p>
-        <p style="margin-top:14px;">
-          Para los alumnos se importarán también ANIO, DIVISION y GRUPO.
-          En docentes y personal esas tres columnas se ignoran.
-        </p>
-        <p>
-          En el próximo paso el sistema comprobará qué usuarios ya existen.
-        </p>
-      `,
-      icon: "question",
-      showCancelButton: true,
-      confirmButtonText: "Continuar con la importación",
-      cancelButtonText: "Cancelar",
-      confirmButtonColor: "#0d6efd",
-    });
-
-    if (!confirmacionImportacion.isConfirmed) {
-      return;
-    }
-
     const revision = await revisarUsuariosExistentes(usuariosPreparados);
 
+    if(revision.conflictosIdentidad.length) {
+      await Swal.fire({title:"Identidades repetidas",icon:"warning",html:`<p>No se modificó ningún usuario.</p><ul style="text-align:left">${revision.conflictosIdentidad.slice(0,20).map(x=>`<li>${escaparHtml(x)}</li>`).join("")}</ul>`});
+      return;
+    }
     if (revision.conflictosRol.length) {
       const detalleConflictos = revision.conflictosRol
         .slice(0, 8)
@@ -6602,98 +6448,32 @@ archivoImportacionUsuarios.addEventListener("change", async () => {
       return;
     }
 
-    const existentesActualizar = revision.existentes.filter(
-      (usuario) =>
-        Object.keys(prepararActualizacionUsuarioExistente(usuario)).length > 0,
-    );
-
-    const existentesSinCambios =
-      revision.existentes.length - existentesActualizar.length;
-
-    if (!revision.nuevos.length && !existentesActualizar.length) {
-      await Swal.fire({
-        title: "No hay cambios para importar",
-        text: "Todos los usuarios del archivo ya existen y sus datos coinciden con Firestore.",
-        icon: "info",
-        confirmButtonText: "Aceptar",
-      });
-
-      return;
-    }
-
-    const confirmacionFinal = await Swal.fire({
-      title: "¿Importar archivo maestro?",
-      html: `
-        <p>Se crearán <strong>${revision.nuevos.length}</strong> usuario(s) nuevo(s).</p>
-        <p>
-          Se completarán o actualizarán datos de
-          <strong>${existentesActualizar.length}</strong>
-          usuario(s) ya existente(s).
-        </p>
-        <p>
-          Sin cambios necesarios: <strong>${existentesSinCambios}</strong>.
-        </p>
-        <p style="margin-top:14px; text-align:left;">
-          <strong>Reglas para usuarios existentes:</strong><br>
-          • Nombre y DNI sólo se completan si estaban vacíos.<br>
-          • El rol existente no se reemplaza automáticamente.<br>
-          • La situación de revista se actualiza con el archivo.<br>
-          • Una FECHA_FINALIZACION informada se actualiza; una celda vacía no borra una fecha existente.<br>
-          • En ALUMNOS, ANIO, DIVISION y GRUPO del archivo son los datos académicos vigentes.
-        </p>
-        ${
-          revision.correosRepetidos.length
-            ? `
-              <p style="margin-top:14px;">
-                <strong>Atención:</strong> se detectaron
-                ${revision.correosRepetidos.length} correo(s) repetido(s) en el archivo.
-                Solo se tomará una vez cada correo.
-              </p>
-            `
-            : ""
-        }
-      `,
-      icon: "warning",
-      showCancelButton: true,
-      confirmButtonText: "Sí, importar",
-      cancelButtonText: "Cancelar",
-      confirmButtonColor: "#198754",
+    const vigente=await obtenerCicloVigente(db);
+    const ciclo=alumnosPreparados.length?await elegirCicloMatriculaImportacion(vigente):vigente;
+    if(ciclo===null)return;
+    const existentes=revision.existentes.map(u=>{
+      const decision=u.rol==="ALUMNO"&&u.cursoId && u.tipoVinculo==="CURSANDO" ? evaluarAsignacion(u.datosExistentes,
+        datosMatricula({id:u.cursoId,anio:u.anio,division:u.division,nombre:u.cursoNombre,estado:"ACTIVO"},ciclo,u.grupoTaller),vigente) : null;
+      return {...u,decision};
     });
-
-    if (!confirmacionFinal.isConfirmed) {
-      return;
-    }
-
+    const protegidos=existentes.filter(u=>u.decision==="REVISAR");
+    const iniciales=[...revision.nuevos.filter(u=>u.rol==="ALUMNO"&&u.cursoId),...existentes.filter(u=>u.decision==="INICIAL")];
+    const actualizaciones=existentes.filter(u=>u.decision==="INICIAL"||Object.keys(prepararActualizacionUsuarioExistente(u)).length);
+    const aplicar=[...revision.nuevos,...actualizaciones];
+    const detalle=protegidos.slice(0,12).map(u=>`<li>${escaparHtml(u.correo)}</li>`).join("");
+    const confirmar=await Swal.fire({title:"Importar archivo maestro",icon:"warning",showCancelButton:true,
+      html:`<p>Usuarios nuevos: <strong>${revision.nuevos.length}</strong>.</p>
+        <p>Usuarios existentes a completar/actualizar: ${actualizaciones.length}.</p>
+        <p>Matrículas iniciales del ciclo <strong>${ciclo}</strong>: ${iniciales.length} (${iniciales.filter(x=>x.anio===1).length} ingresantes, ${iniciales.filter(x=>x.anio!==1).length} de otra escuela).</p>
+        <p>Usuarios existentes con matrícula protegida: ${protegidos.length}. No cambiaremos su curso, ciclo, grupo ni situación de revista.</p>
+        ${detalle?`<ul style="text-align:left">${detalle}</ul>`:""}
+        <p>Los datos no académicos de los estudiantes se completan sin reemplazar su matrícula. Para cambiar sección o grupo usá Importar cursos o Asignar curso; para promover o repetir, Cambio de ciclo.</p>`,
+      confirmButtonText:"Importar",cancelButtonText:"Cancelar"});
+    if(!confirmar.isConfirmed || !aplicar.length)return;
     try {
-      Swal.fire({
-        title: "Importando archivo maestro...",
-        text: "Por favor, esperá un momento.",
-        allowOutsideClick: false,
-        allowEscapeKey: false,
-        didOpen: () => {
-          Swal.showLoading();
-        },
-      });
-
-      const cantidadActualizada =
-        await actualizarUsuariosExistentes(existentesActualizar);
-
-      const cantidadImportada = await importarUsuariosNuevos(revision.nuevos);
-
-      await Swal.fire({
-        title: "Importación completada",
-        html: `
-          <p>Usuarios nuevos creados: <strong>${cantidadImportada}</strong>.</p>
-          <p>Usuarios existentes actualizados: <strong>${cantidadActualizada}</strong>.</p>
-          <p>
-            Los alumnos nuevos y actualizados quedaron vinculados al curso,
-            división y grupo de Taller indicados en el archivo.
-          </p>
-        `,
-        icon: "success",
-        confirmButtonText: "Aceptar",
-      });
-
+      Swal.fire({title:"Importando archivo maestro…",allowOutsideClick:false,allowEscapeKey:false,didOpen:()=>Swal.showLoading()});
+      const resultados=await importarUsuariosMaestro(aplicar,ciclo,vigente);
+      await mostrarResultadoImportacion(resultados,"Importación de usuarios");
       await cargarUsuarios();
       await cargarEstudiantes();
     } catch (error) {
