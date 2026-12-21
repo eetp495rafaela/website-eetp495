@@ -2,7 +2,7 @@
 import { interpretarConfiguracion, obtenerCicloSiguiente } from "./ciclo-lectivo-core.mjs";
 import { prepararAplicacion, prepararReversion, analizarReversionMasiva, identificarReversion, MAX_REVERSION_MASIVA, MAX_APLICACION_MOVIMIENTOS } from "./cambio-ciclo-movimientos-core.mjs?v=resumen-gestion-20261221";
 
-import { COLECCION_RESUMEN_MOVIMIENTOS, resumenAplicado, resumenRevertido, mismoResumen } from "./resumen-movimientos-gestion-core.mjs?v=20261221";
+import { COLECCION_RESUMEN_MOVIMIENTOS, resumenAplicado, resumenRevertido, mismoResumen, esResumenIngreso } from "./resumen-movimientos-gestion-core.mjs?v=ingresantes-20261221";
 
 export const COLECCION_MOVIMIENTOS = "movimientos_ciclo_estudiantes";
 // Identificador por estudiante y ciclo, sin guardar correo ni nombre del alumno en la auditoría.
@@ -69,12 +69,14 @@ export async function revertirMovimientoCambioCiclo({db,estudianteId,esperado,cu
   return runTransaction(db,async tx=>{
     const ref=doc(db,"usuarios",estudianteId);
     const auditRef=doc(db,COLECCION_MOVIMIENTOS,clave);
-    const [config,perfil,origen,destino,auditoria] = await Promise.all([
+    const resumenRef=doc(db,COLECCION_RESUMEN_MOVIMIENTOS,clave);
+    const [config,perfil,origen,destino,auditoria,resumen] = await Promise.all([
       tx.get(refCiclo(doc,db)),tx.get(ref),
       tx.get(doc(db,"cursos",cursoOrigenId)),
-      tx.get(doc(db,"cursos",esperado.actual.cursoId)),tx.get(auditRef),
+      tx.get(doc(db,"cursos",esperado.actual.cursoId)),tx.get(auditRef),tx.get(resumenRef),
     ]);
     comprobarCiclo(config,ciclo);
+    if(esResumenIngreso(resumen.data(),obtenerCicloSiguiente(ciclo))) throw new Error("Un ingresante no tiene promoción ni repitencia para revertir.");
     const datos=prepararReversion({
       perfil:conAuditoria(perfil.exists()?perfil.data():null,auditoria.exists()?auditoria.data():null),esperado,ciclo,
       cursoOrigen:cursoDesdeSnapshot(origen,cursoOrigenId),
@@ -84,7 +86,7 @@ export async function revertirMovimientoCambioCiclo({db,estudianteId,esperado,cu
     const {historialMovimientosCiclo,...matricula}=datos;
     tx.update(ref,matricula);
     tx.set(auditRef,{cicloOrigen:ciclo,cicloDestino:obtenerCicloSiguiente(ciclo),historialMovimientosCiclo});
-    tx.set(doc(db,COLECCION_RESUMEN_MOVIMIENTOS,clave),resumenRevertido(obtenerCicloSiguiente(ciclo)));
+    tx.set(resumenRef,resumenRevertido(obtenerCicloSiguiente(ciclo)));
     return matricula;
   });
 }
@@ -113,8 +115,10 @@ export async function revertirMovimientosCambioCiclo({db,movimientos,cursoOrigen
     const perfiles=await Promise.all(movimientos.map(async m=>{
       const ref=doc(db,"usuarios",m.estudianteId);
       const auditRef=doc(db,COLECCION_MOVIMIENTOS,claves.get(m.estudianteId));
-      const [perfil,auditoria]=await Promise.all([tx.get(ref),tx.get(auditRef)]);
-      return {m,ref,auditRef,perfil,auditoria,resumenRef:doc(db,COLECCION_RESUMEN_MOVIMIENTOS,claves.get(m.estudianteId))};
+      const resumenRef=doc(db,COLECCION_RESUMEN_MOVIMIENTOS,claves.get(m.estudianteId));
+      const [perfil,auditoria,resumen]=await Promise.all([tx.get(ref),tx.get(auditRef),tx.get(resumenRef)]);
+      if(esResumenIngreso(resumen.data(),obtenerCicloSiguiente(ciclo))) throw new Error("La selección incluye un ingresante sin promoción ni repitencia para revertir.");
+      return {m,ref,auditRef,perfil,auditoria,resumenRef};
     }));
     const parches=perfiles.map(({m,ref,auditRef,perfil,auditoria,resumenRef})=>{
       const datos=prepararReversion({
@@ -150,7 +154,7 @@ export async function sincronizarResumenesMovimientos({db,estudiantes,ciclo,sdk}
     const pendientes=await Promise.all(claves.map(async ({id,clave})=>{
       const ref=doc(db,COLECCION_RESUMEN_MOVIMIENTOS,clave);
       const [perfil,auditoria,resumen]=await Promise.all([tx.get(doc(db,"usuarios",id)),tx.get(doc(db,COLECCION_MOVIMIENTOS,clave)),tx.get(ref)]);
-      if (!perfil.exists() || !auditoria.exists()) return null;
+      if (!perfil.exists() || !auditoria.exists() || esResumenIngreso(resumen.data(),obtenerCicloSiguiente(ciclo))) return null;
       const candidato=identificarReversion(conAuditoria(perfil.data(),auditoria.data()),ciclo);
       if (candidato?.modo!=="REGISTRADO") return null;
       const datos=resumenAplicado(candidato.movimiento);
