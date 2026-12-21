@@ -21,7 +21,7 @@
       type="image/webp"
     />
     <link
-      href="../assets/css/portal-admin.css?v=reversion-ciclo-20261220"
+      href="../assets/css/portal-admin.css?v=reversion-masiva-20261221"
       rel="stylesheet"
     />
     <link
@@ -2309,7 +2309,7 @@
               <div class="encabezado-listado encabezado-finalizacion-ciclo-admin">
                 <div class="descripcion-finalizacion-ciclo-admin">
                   <h3>Movimientos realizados</h3>
-                  <p>Revertí una promoción o repitencia antes de activar el nuevo ciclo lectivo. Para movimientos anteriores sin registro de origen, indicá el curso y grupo reales.</p>
+                  <p>Revertí promociones o repitencias antes de activar el nuevo ciclo lectivo. Podés seleccionar varios estudiantes para devolverlos al mismo curso y grupo de origen.</p>
                 </div>
                 <button class="btn-accion" id="btnVerMovimientosCicloAdmin" type="button">
                   <i class="fa-solid fa-list-check" aria-hidden="true"></i>
@@ -2325,11 +2325,30 @@
                   <label for="cursoDestinoMovimientoCicloAdmin">Curso de destino</label>
                   <select id="cursoDestinoMovimientoCicloAdmin"><option value="">Todos los cursos</option></select>
                 </div>
+                <div class="campo-filtro">
+                  <label for="grupoActualMovimientoCicloAdmin">Grupo actual</label>
+                  <select id="grupoActualMovimientoCicloAdmin">
+                    <option value="">Todos los grupos</option>
+                    <option value="G1">G1</option>
+                    <option value="G2">G2</option>
+                    <option value="SIN_GRUPO">Sin grupo asignado</option>
+                  </select>
+                </div>
+              </div>
+              <div id="barraReversionMasivaCicloAdmin" class="barra-reversion-masiva" hidden>
+                <div>
+                  <strong id="cantidadReversionMasivaCicloAdmin" aria-live="polite">0 seleccionados</strong>
+                  <p id="estadoReversionMasivaCicloAdmin" role="status">Seleccioná al menos dos movimientos del mismo curso y grupo de origen.</p>
+                </div>
+                <button class="btn-accion btn-reversion-masiva" id="btnRevertirSeleccionadosCicloAdmin" type="button" disabled>
+                  <i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Revertir seleccionados
+                </button>
               </div>
               <div class="tabla-contenedor tabla-reversion-ciclo-admin">
                 <table class="tabla-usuarios">
                   <thead>
                     <tr>
+                      <th class="col-seleccion-reversion"><input type="checkbox" id="seleccionarTodosMovimientosCicloAdmin" aria-label="Seleccionar todos los movimientos visibles" title="Seleccionar todos los movimientos visibles" disabled></th>
                       <th>Estudiante</th>
                       <th>Origen</th>
                       <th>Destino</th>
@@ -2338,7 +2357,7 @@
                     </tr>
                   </thead>
                   <tbody id="cuerpoMovimientosCicloAdmin">
-                    <tr><td colspan="5" class="tabla-vacia">Presioná “Ver movimientos realizados” para consultar las matrículas del ciclo siguiente.</td></tr>
+                    <tr><td colspan="6" class="tabla-vacia">Presioná “Ver movimientos realizados” para consultar las matrículas del ciclo siguiente.</td></tr>
                   </tbody>
                 </table>
               </div>
@@ -5070,7 +5089,7 @@
       type="module"
     ></script>
     <script
-      src="../assets/js/cambio-ciclo-estudiantes-admin.js?v=reversion-ciclo-20261220"
+      src="../assets/js/cambio-ciclo-estudiantes-admin.js?v=reversion-masiva-20261221"
       type="module"
     ></script>
     <script
