@@ -1,8 +1,9 @@
 import {
   activarCicloFirestore,
   consultarEstadoMigracion,
+  consultarPreparacionMatricula,
   ejecutarMigracionFirestore,
-} from "./migracion-ciclo-firestore.js";
+} from "./migracion-ciclo-firestore.js?v=matricula-20261221";
 
 import { obtenerCicloVigente } from "./ciclo-lectivo.js";
 
@@ -78,11 +79,26 @@ document.addEventListener("DOMContentLoaded", () => {
       const estado = await consultarEstadoMigracion(db, destino);
 
       if (estado?.estado === "PREPARADO") {
+        const matricula=await consultarPreparacionMatricula(db,origen,destino);
+        const escape=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+        const lista=(items)=>items.length?`<ul style="text-align:left;max-height:180px;overflow:auto">${items.map(p=>`<li>${escape(p.id)} · ${escape(p.curso)}</li>`).join("")}</ul>`:"";
+        const detalle=`<p>Promoción: <strong>${matricula.PROMOCION}</strong> · Repitencia: <strong>${matricula.REPITENCIA}</strong></p>
+          <p>Ingresantes: <strong>${matricula.INGRESANTE}</strong> · De otra escuela: <strong>${matricula.DE_OTRA_ESCUELA}</strong></p>
+          <p>Cursada completa: ${matricula.cursadaCompleta} · Egresados: ${matricula.egresados} · Bajas/inactivos: ${matricula.bajas}</p>
+          <p>Restan en ${origen}: <strong>${matricula.pendientes.length}</strong>.</p>${lista(matricula.pendientes)}
+          <p>Sin curso: <strong>${matricula.sinCurso.length}</strong> · Inconsistentes: <strong>${matricula.inconsistentes.length}</strong>.</p>${lista([...matricula.sinCurso,...matricula.inconsistentes])}
+          <p>Matrículas de ${destino} sin clasificación registrada: ${matricula.sinRegistro.length}.</p>${lista(matricula.sinRegistro)}`;
+        if(matricula.bloqueantes) {
+          await Swal.fire({title:"Hay matrículas pendientes de resolución",icon:"warning",html:detalle,confirmButtonText:"Revisar"});
+          informar("Activación bloqueada: revisá las matrículas. No se modificó el ciclo.");
+          return;
+        }
         const confirmacion = await Swal.fire({
           icon: "warning",
           title: `Activar ciclo lectivo ${destino}`,
           html: `
-            <p>El ciclo ${destino} está preparado.</p>
+            <p>El ciclo ${destino} está preparado.</p>${detalle}
+            ${matricula.sinRegistro.length?"<p>Al confirmar, dejás constancia de que revisaste las matrículas sin clasificación. No se inventarán movimientos.</p>":""}
             <p>Antes de activarlo, verificá:</p>
             <ul style="text-align:left">
               <li>Asignaciones docentes.</li>
@@ -110,7 +126,7 @@ document.addEventListener("DOMContentLoaded", () => {
           return;
         }
 
-        await activarCicloFirestore(db, origen, destino);
+        await activarCicloFirestore(db, origen, destino,{sinRegistroConfirmados:matricula.sinRegistro.map(p=>p.id)});
 
         await Swal.fire({
           icon: "success",
