@@ -2483,6 +2483,27 @@ match /movimientos_ciclo_estudiantes/{clave} {
   allow delete: if false;
 }
 
+// Auditoría privada de cambios dentro de una matrícula (no modifica ciclos cerrados).
+match /cambios_seccion_estudiantes/{clave} {
+  function cambiosValidos() {
+    let d = request.resource.data;
+    let vigente = get(/databases/$(database)/documents/configuracion_institucional/ciclo_lectivo).data.cicloVigente;
+    return clave.matches("^[a-f0-9]{64}$")
+      && d.keys().hasOnly(["cicloLectivo","movimientos"])
+      && d.cicloLectivo is int && d.cicloLectivo >= 2021 && d.cicloLectivo <= 2100
+      && d.cicloLectivo in [vigente,vigente+1]
+      && d.movimientos is map && d.movimientos.size() > 0;
+  }
+  allow get, list: if esSoporte();
+  allow create: if esSoporte() && cambiosValidos();
+  allow update: if esSoporte() && cambiosValidos()
+    && request.resource.data.cicloLectivo == resource.data.cicloLectivo
+    && request.resource.data.movimientos.diff(resource.data.movimientos).changedKeys().size() == 0
+    && request.resource.data.movimientos.diff(resource.data.movimientos).removedKeys().size() == 0
+    && request.resource.data.movimientos.diff(resource.data.movimientos).addedKeys().size() == 1;
+  allow delete: if false;
+}
+
 // Vista mínima para Gestión; los detalles y responsables de la auditoría siguen privados.
 match /resumen_movimientos_ciclo_estudiantes/{clave} {
   function resumenMovimientoValido() {
@@ -2525,11 +2546,39 @@ match /resumen_movimientos_ciclo_estudiantes/{clave} {
           && get(/databases/$(database)/documents/cursos/$(d.cursoId)).data.anio in [d.cursoAnio,string(d.cursoAnio)])
       );
   }
+  function resumenCambioValido() {
+    let d = request.resource.data;
+    let vigente = get(/databases/$(database)/documents/configuracion_institucional/ciclo_lectivo).data.cicloVigente;
+    let curso = get(/databases/$(database)/documents/cursos/$(d.cursoId)).data;
+    return clave.matches("^[a-f0-9]{64}$")
+      && d.keys().hasAll(["cicloDestino","estado","tipo","cursoId","ultimoMovimiento"])
+      && d.keys().hasOnly(["cicloDestino","estado","tipo","cursoId","cursoAnio","ultimoMovimiento"])
+      && d.cicloDestino is int && d.cicloDestino >= 2021 && d.cicloDestino <= 2100
+      && d.cicloDestino in [vigente,vigente+1] && d.estado == "APLICADO"
+      && d.ultimoMovimiento in ["CAMBIO_SECCION","CAMBIO_GRUPO"]
+      && d.tipo in ["PROMOCION","REPITENCIA","INGRESANTE","DE_OTRA_ESCUELA","SIN_REGISTRO"]
+      && d.cursoId is string && d.cursoId.size() > 0 && d.cursoId.size() <= 200
+      && curso.estado == "ACTIVO"
+      && (d.tipo != "INGRESANTE" || curso.anio in [1,"1"])
+      && ((d.tipo == "DE_OTRA_ESCUELA" && d.cursoAnio is int && d.cursoAnio >= 2 && d.cursoAnio <= 6
+          && curso.anio in [d.cursoAnio,string(d.cursoAnio)])
+        || (d.tipo != "DE_OTRA_ESCUELA" && !d.keys().hasAny(["cursoAnio"])));
+  }
+  function cambioConservaTipo() {
+    let previo = resource.data;
+    let nuevo = request.resource.data;
+    return nuevo.cicloDestino == previo.cicloDestino
+      && ((previo.estado == "APLICADO" && previo.tipo == nuevo.tipo)
+        || (previo.estado == "REVERTIDO" && nuevo.tipo == "SIN_REGISTRO"));
+  }
   allow get, list: if esSoporte() || esGestionInstitucional();
-  allow create: if esSoporte() && (resumenMovimientoValido() || resumenIngresoValido());
-  allow update: if esSoporte() && resumenMovimientoValido()
-    && !(resource.data.get("tipo","") in ["INGRESANTE","DE_OTRA_ESCUELA"])
-    && request.resource.data.cicloDestino == resource.data.cicloDestino;
+  allow create: if esSoporte() && (resumenMovimientoValido() || resumenIngresoValido() || resumenCambioValido());
+  allow update: if esSoporte() && (
+    (resumenMovimientoValido()
+      && !(resource.data.get("tipo","") in ["INGRESANTE","DE_OTRA_ESCUELA"])
+      && request.resource.data.cicloDestino == resource.data.cicloDestino)
+    || (resumenCambioValido() && cambioConservaTipo())
+  );
   allow delete: if false;
 }
 
