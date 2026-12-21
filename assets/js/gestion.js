@@ -1,6 +1,6 @@
 import { obtenerCicloVigente } from "./ciclo-lectivo.js";
-import { claveAuditoriaMovimiento } from "./cambio-ciclo-movimientos-firestore.mjs?v=ingresos-escuela-20261221";
-import { COLECCION_RESUMEN_MOVIMIENTOS, tipoMovimientoVisible, etiquetaMovimiento } from "./resumen-movimientos-gestion-core.mjs?v=ingresos-escuela-20261221";
+import { claveAuditoriaMovimiento } from "./cambio-ciclo-movimientos-firestore.mjs?v=matricula-20261221";
+import { COLECCION_RESUMEN_MOVIMIENTOS, tipoMovimientoVisible, etiquetaMovimiento, ultimoCambioVisible } from "./resumen-movimientos-gestion-core.mjs?v=matricula-20261221";
 import { cicloMatriculaGestion, opcionesCicloMatriculaGestion, coincideCicloMatriculaGestion, SIN_CICLO_GESTION } from "./matricula-ciclo-gestion-core.mjs?v=20261221";
 
 import {
@@ -3277,8 +3277,10 @@ async function cargarResumenesEstudiantesGestion() {
 function movimientoEstudianteGestion(estudiante) {
   if (estadoResumenesEstudiantesGestion==="CARGANDO") return "Consultando…";
   if (estadoResumenesEstudiantesGestion==="ERROR") return "No disponible";
-  const tipo=tipoMovimientoVisible(estudiante,cicloSeleccionadoEstudiantesGestion(),resumenesEstudiantesGestion.get(estudiante.id));
-  return etiquetaMovimiento(tipo);
+  const resumen=resumenesEstudiantesGestion.get(estudiante.id), ciclo=cicloSeleccionadoEstudiantesGestion();
+  const tipo=tipoMovimientoVisible(estudiante,ciclo,resumen);
+  const cambio=ultimoCambioVisible(estudiante,ciclo,resumen);
+  return cambio ? [tipo==="SIN REGISTRO"?null:etiquetaMovimiento(tipo),etiquetaMovimiento(cambio)].filter(Boolean).join(" · ") : etiquetaMovimiento(tipo);
 }
 
 function cargarCursosFiltroEstudiantesGestion(estudiantes) {
