@@ -1,4 +1,5 @@
 import { obtenerCicloVigente } from "./ciclo-lectivo.js";
+import { cicloMatriculaGestion, opcionesCicloMatriculaGestion, coincideCicloMatriculaGestion, SIN_CICLO_GESTION } from "./matricula-ciclo-gestion-core.mjs?v=20261221";
 
 import {
   initializeApp,
@@ -10,6 +11,7 @@ import {
   getFirestore,
   collection,
   getDocs,
+  getDocsFromServer,
   query,
   where,
   addDoc,
@@ -156,6 +158,8 @@ const mensajeEstudiantesGestion = document.getElementById(
 const buscarEstudianteGestion = document.getElementById(
   "buscarEstudianteGestion",
 );
+
+const filtroCicloEstudianteGestion = document.getElementById("filtroCicloEstudianteGestion");
 
 const filtroCursoEstudianteGestion = document.getElementById(
   "filtroCursoEstudianteGestion",
@@ -369,6 +373,9 @@ let horariosGestionConsultados = false;
 let asignacionesDocentesGestionCargadas = [];
 let horariosDocentesGestionCargados = [];
 let estudiantesGestionCargados = [];
+let cicloVigenteEstudiantesGestion = null;
+let consultaEstudiantesGestionLista = false;
+let cargandoEstudiantesGestion = false;
 
 // =========================
 // MESAS DE EXAMEN - GESTIÓN
@@ -3218,6 +3225,23 @@ function obtenerGrupoTallerEstudianteGestion(estudiante) {
   return String(estudiante.grupoTaller || "").trim() || "Sin grupo";
 }
 
+function cicloSeleccionadoEstudiantesGestion() {
+  return String(filtroCicloEstudianteGestion?.value || cicloVigenteEstudiantesGestion || "");
+}
+
+function cargarCiclosFiltroEstudiantesGestion(preferido) {
+  if (!filtroCicloEstudianteGestion) return;
+  const opciones=opcionesCicloMatriculaGestion(estudiantesGestionCargados,cicloVigenteEstudiantesGestion);
+  filtroCicloEstudianteGestion.innerHTML=opciones.map(ciclo=>
+    `<option value="${escaparHtmlGestion(ciclo)}">${ciclo===SIN_CICLO_GESTION?"Sin ciclo válido":escaparHtmlGestion(ciclo)}</option>`
+  ).join("");
+  filtroCicloEstudianteGestion.value=opciones.includes(preferido)?preferido:String(cicloVigenteEstudiantesGestion);
+}
+
+function estudiantesDelCicloGestion() {
+  return estudiantesGestionCargados.filter(e=>coincideCicloMatriculaGestion(e,cicloSeleccionadoEstudiantesGestion(),cicloVigenteEstudiantesGestion));
+}
+
 function cargarCursosFiltroEstudiantesGestion(estudiantes) {
   if (!filtroCursoEstudianteGestion) return;
 
@@ -3239,7 +3263,7 @@ function cargarCursosFiltroEstudiantesGestion(estudiantes) {
     ${cursos
       .map(
         (curso) => `
-          <option value="${curso}">${curso}</option>
+          <option value="${escaparHtmlGestion(curso)}">${escaparHtmlGestion(curso)}</option>
         `,
       )
       .join("")}
@@ -3494,6 +3518,9 @@ function renderizarEstudiantesGestion(estudiantes) {
             )}
           </td>
 
+          <td class="celda-ciclo-estudiante-gestion">
+            ${escaparHtmlGestion(cicloMatriculaGestion(estudiante,cicloVigenteEstudiantesGestion) ?? "Sin ciclo válido")}
+          </td>
           <td>
             <span
               class="estado-gestion ${
@@ -3521,6 +3548,7 @@ function renderizarEstudiantesGestion(estudiantes) {
             <th>Correo</th>
             <th>Curso</th>
             <th>Grupo de Taller</th>
+            <th>Ciclo lectivo</th>
             <th>Estado</th>
             <th>Acciones</th>
           </tr>
@@ -3540,6 +3568,7 @@ function renderizarEstudiantesGestion(estudiantes) {
 }
 
 function aplicarFiltrosEstudiantesGestion() {
+  if (!consultaEstudiantesGestionLista || cargandoEstudiantesGestion) return;
   const textoBusqueda = normalizarTextoGestion(buscarEstudianteGestion?.value);
 
   const cursoSeleccionado = String(
@@ -3550,7 +3579,7 @@ function aplicarFiltrosEstudiantesGestion() {
     .trim()
     .toUpperCase();
 
-  const estudiantesFiltrados = estudiantesGestionCargados.filter(
+  const estudiantesFiltrados = estudiantesDelCicloGestion().filter(
     (estudiante) => {
       const nombre = normalizarTextoGestion(estudiante.nombreCompleto);
       const correo = normalizarTextoGestion(estudiante.correo);
@@ -3579,8 +3608,13 @@ function aplicarFiltrosEstudiantesGestion() {
 }
 
 async function cargarEstudiantesGestion() {
-  if (!vistaEstudiantesGestion) return;
-
+  if (!vistaEstudiantesGestion || cargandoEstudiantesGestion) return;
+  const previo=cicloVigenteEstudiantesGestion;
+  const seleccionPrevia=cicloSeleccionadoEstudiantesGestion();
+  cargandoEstudiantesGestion=true;
+  consultaEstudiantesGestionLista=false;
+  estudiantesGestionCargados=[];
+  if (filtroCicloEstudianteGestion) filtroCicloEstudianteGestion.disabled=true;
   try {
     if (btnVerEstudiantesGestion) {
       btnVerEstudiantesGestion.disabled = true;
@@ -3603,13 +3637,16 @@ async function cargarEstudiantesGestion() {
       where("rol", "==", "ALUMNO"),
     );
 
-    const consulta = await getDocs(consultaEstudiantes);
+    const ciclo = await obtenerCicloVigente(db);
+    const consulta = await getDocsFromServer(consultaEstudiantes);
+    if (await obtenerCicloVigente(db)!==ciclo) throw new Error("El ciclo lectivo institucional cambió. Volvé a consultar.");
+    cicloVigenteEstudiantesGestion=ciclo;
 
     estudiantesGestionCargados = consulta.docs
       .map((documento) => ({
-        id: documento.id,
         correo: documento.id,
         ...documento.data(),
+        id: documento.id,
       }))
       .sort((a, b) =>
         String(a.nombreCompleto || "").localeCompare(
@@ -3618,18 +3655,10 @@ async function cargarEstudiantesGestion() {
         ),
       );
 
-    if (!estudiantesGestionCargados.length) {
-      vistaEstudiantesGestion.innerHTML = `
-        <p class="mensaje-gestion">
-          No hay estudiantes registrados para mostrar.
-        </p>
-      `;
-
-      mostrarMensajeEstudiantesGestion("No hay estudiantes registrados.");
-      return;
-    }
-
-    cargarCursosFiltroEstudiantesGestion(estudiantesGestionCargados);
+    cargarCiclosFiltroEstudiantesGestion(previo===ciclo?seleccionPrevia:String(ciclo));
+    cargarCursosFiltroEstudiantesGestion(estudiantesDelCicloGestion());
+    consultaEstudiantesGestionLista=true;
+    cargandoEstudiantesGestion=false;
     aplicarFiltrosEstudiantesGestion();
   } catch (error) {
     console.error("Error al cargar estudiantes en Portal Gestión:", error);
@@ -3654,6 +3683,8 @@ async function cargarEstudiantesGestion() {
       });
     }
   } finally {
+    cargandoEstudiantesGestion=false;
+    if (filtroCicloEstudianteGestion) filtroCicloEstudianteGestion.disabled=!consultaEstudiantesGestionLista;
     if (btnVerEstudiantesGestion) {
       btnVerEstudiantesGestion.disabled = false;
       btnVerEstudiantesGestion.innerHTML = `
@@ -6781,6 +6812,14 @@ if (buscarEstudianteGestion) {
     "input",
     aplicarFiltrosEstudiantesGestion,
   );
+}
+
+if (filtroCicloEstudianteGestion) {
+  filtroCicloEstudianteGestion.addEventListener("change",()=>{
+    if (!consultaEstudiantesGestionLista || cargandoEstudiantesGestion) return;
+    cargarCursosFiltroEstudiantesGestion(estudiantesDelCicloGestion());
+    aplicarFiltrosEstudiantesGestion();
+  });
 }
 
 if (filtroCursoEstudianteGestion) {

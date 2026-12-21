@@ -5,6 +5,11 @@ import { getAuth } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-aut
 import { collection, doc, getDocFromServer, getDocsFromServer, getFirestore, query, where }
   from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
 
+import { obtenerCicloVigente } from "./ciclo-lectivo.js";
+import { coincideCicloMatriculaGestion, SIN_CICLO_GESTION } from "./matricula-ciclo-gestion-core.mjs?v=20261221";
+
+const esGestion = Boolean(document.getElementById("btnGenerarListadoEstudiantesGestion"));
+
 const cfg = {
   apiKey:"AIzaSyAARktrOpu-Rz683q4RxTK2h1nmkUaUbuA",
   authDomain:"portal-institucional-eet-fa5c7.firebaseapp.com",
@@ -62,7 +67,7 @@ function filas(lista) {
         '</td><td class="dni">'+esc(dni(a.dni))+'</td><td class="correo">'+
         esc(a.correo||"")+'</td></tr>').join("")+'</tbody>').join("");
 }
-function htmlListado(cursos, alumnos, todos) {
+function htmlListado(cursos, alumnos, todos, ciclo=null) {
   const ordenados=ordenarCursos(cursos);
   const porCurso=new Map(ordenados.map(c=>[c.id,[]]));
   alumnos.forEach(a=>{const id=String(a.cursoId||"").trim();if(porCurso.has(id))porCurso.get(id).push(a)});
@@ -85,7 +90,7 @@ function htmlListado(cursos, alumnos, todos) {
       '<header><img src="' + esc(logo) + '" alt="Escudo E.E.T.P. N.º 495">' +
       '<div><h1>E.E.T.P. N.º 495 “Malvinas Argentinas”</h1>' +
       '<p>Listado de estudiantes · <strong>Curso: ' + esc(c.nombre || c.id) +
-      '</strong> · ' + cantidadCurso + ' estudiantes activos' +
+      '</strong>' + (ciclo===null ? '' : ' · Ciclo lectivo ' + esc(ciclo)) + ' · ' + cantidadCurso + ' estudiantes activos' +
       '<br>Generado el ' + esc(fecha) + '</p></div></header>' +
       '<div class="desplazamiento"><table>' +
       '<colgroup><col class="nombre"><col class="dni"><col class="correo"></colgroup>' +
@@ -167,6 +172,12 @@ async function alHacerClic() {
         text:"Tu perfil no puede generar este listado.",confirmButtonText:"Aceptar"});
       return;
     }
+    const cicloVigente = esGestion ? await obtenerCicloVigente(db) : null;
+    const ciclo = esGestion ? String(document.getElementById("filtroCicloEstudianteGestion")?.value || cicloVigente) : null;
+    if (ciclo===SIN_CICLO_GESTION) {
+      await window.Swal.fire({icon:"info",title:"Ciclo lectivo inválido",text:"Seleccioná un ciclo lectivo válido para generar el PDF.",confirmButtonText:"Aceptar"});
+      return;
+    }
     window.Swal.fire({title:"Listado de estudiantes",text:"Consultando cursos...",
       allowOutsideClick:false,allowEscapeKey:false,showConfirmButton:false,
       didOpen:()=>window.Swal.showLoading()});
@@ -182,7 +193,7 @@ async function alHacerClic() {
     const opciones={ [TODOS]:"TODOS LOS CURSOS",
       ...Object.fromEntries(cursos.map(c=>[c.id,String(c.nombre||c.id)])) };
     const respuesta=await window.Swal.fire({
-      title:"Listado de estudiantes",text:"Elegí un curso o todos los cursos.",
+      title:"Listado de estudiantes",text:ciclo===null ? "Elegí un curso o todos los cursos." : "Ciclo lectivo "+ciclo+". Elegí un curso o todos los cursos.",
       input:"select",inputOptions:opciones,inputPlaceholder:"Seleccionar curso",
       customClass:{input:"selector-curso-listado-pdf"},
       showCancelButton:true,confirmButtonText:"Generar PDF",cancelButtonText:"Cancelar",
@@ -212,10 +223,12 @@ async function alHacerClic() {
       const consulta=await getDocsFromServer(query(
         collection(db,"usuarios"),where("rol","==","ALUMNO")
       ));
+      if (esGestion && await obtenerCicloVigente(db)!==cicloVigente) throw new Error("Cambió el ciclo institucional; volvé a consultar.");
       const elegidos=todos?cursos:cursos.filter(c=>c.id===id);
       const ids=new Set(elegidos.map(c=>c.id));
       const alumnos=consulta.docs.map(d=>d.data()).filter(a=>
-        alumnoVigente(a) && ids.has(String(a.cursoId||"").trim()));
+        alumnoVigente(a) && ids.has(String(a.cursoId||"").trim()) &&
+        (!esGestion || coincideCicloMatriculaGestion(a,ciclo,cicloVigente)));
       if(!alumnos.length){
         if(!ventana.closed)ventana.close();
         await window.Swal.fire({icon:"info",title:"Sin estudiantes",
@@ -225,7 +238,7 @@ async function alHacerClic() {
       }
       if(!ventana.closed){
         ventana.document.open();
-        ventana.document.write(htmlListado(elegidos,alumnos,todos));
+        ventana.document.write(htmlListado(elegidos,alumnos,todos,ciclo));
         ventana.document.close();
         ventana.focus();
       }

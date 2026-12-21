@@ -21,7 +21,7 @@
       type="image/webp"
     />
     <link
-      href="../assets/css/portal-gestion.css?v=documentacion-ciclo-20261219"
+      href="../assets/css/portal-gestion.css?v=matricula-ciclo-20261221"
       rel="stylesheet"
     />
     <link
@@ -766,7 +766,7 @@
                   <div>
                     <h3>Información estudiantil</h3>
                     <p>
-                      Consulta de estudiantes registrados, curso actual, grupo
+                      Consulta de estudiantes registrados por ciclo lectivo, curso, grupo
                       de taller y estado de acceso al portal.
                     </p>
                   </div>
@@ -789,7 +789,7 @@
                     </button>
                   </div>
                 </div>
-                <div class="filtros-gestion">
+                <div class="filtros-gestion filtros-estudiantes-ciclo-gestion">
                   <div class="campo-filtro-gestion campo-busqueda-gestion">
                     <label for="buscarEstudianteGestion">
                       <i class="fa-solid fa-magnifying-glass"> </i>
@@ -801,6 +801,12 @@
                       placeholder="Nombre o correo..."
                       type="search"
                     />
+                  </div>
+                  <div class="campo-filtro-gestion">
+                    <label for="filtroCicloEstudianteGestion">Ciclo lectivo</label>
+                    <select id="filtroCicloEstudianteGestion" disabled>
+                      <option value="">Consultar estudiantes</option>
+                    </select>
                   </div>
                   <div class="campo-filtro-gestion">
                     <label for="filtroCursoEstudianteGestion"> Curso </label>
@@ -2209,7 +2215,7 @@
       type="module"
     ></script>
     <script
-      src="../assets/js/gestion.js?v=20261219-ciclo-documentos"
+      src="../assets/js/gestion.js?v=matricula-ciclo-20261221"
       type="module"
     ></script>
     <script
@@ -2217,7 +2223,7 @@
       defer
     ></script>
     <script
-      src="../assets/js/listado-estudiantes-pdf.js?v=20261102-nunito-selector"
+      src="../assets/js/listado-estudiantes-pdf.js?v=matricula-ciclo-20261221"
       type="module"
     ></script>
     <script
