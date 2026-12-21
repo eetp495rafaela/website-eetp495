@@ -88,3 +88,13 @@ test("heredados exigen origen explícito y casilla de confirmación final",async
  await h.context.confirmarReversionMasiva();
  assert.equal(h.escrituras[0].grupoOrigen,"G2");assert.equal(h.escrituras[0].confirmadoManual,true);
 });
+test("ingresantes figuran en el listado pero quedan fuera de selección y reversión",()=>{
+ const ingreso={...item("I","G1","BLOQUEADO"),ingresante:true,motivo:"No corresponde revertir un ingreso."};
+ const h=simular([ingreso,item("A"),item("B")]);
+ assert.match(h.context.cuerpoMovimientos.innerHTML,/INGRESANTE/);
+ assert.equal(h.checks().find(x=>x.dataset.seleccionarReversion==="I").disabled,true);
+ h.context.seleccionarTodosMovimientos.checked=true;
+ h.context.seleccionarTodosMovimientos.trigger("change");
+ assert.equal(h.context.cantidadReversionMasiva.textContent,"2 seleccionados");
+ assert.equal(h.checks().find(x=>x.dataset.seleccionarReversion==="I").checked,false);
+});
