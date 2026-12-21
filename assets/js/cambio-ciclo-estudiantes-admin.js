@@ -5,14 +5,18 @@ import {
   esOrigenManualValido,
   analizarReversionMasiva,
   MAX_REVERSION_MASIVA,
-} from "./cambio-ciclo-movimientos-core.mjs?v=reversion-masiva-20261221";
+  MAX_APLICACION_MOVIMIENTOS,
+} from "./cambio-ciclo-movimientos-core.mjs?v=resumen-gestion-20261221";
 import {
   COLECCION_MOVIMIENTOS,
   claveAuditoriaMovimiento,
   aplicarMovimientosCambioCiclo,
   revertirMovimientoCambioCiclo,
   revertirMovimientosCambioCiclo,
-} from "./cambio-ciclo-movimientos-firestore.mjs?v=reversion-masiva-20261221";
+  sincronizarResumenesMovimientos,
+} from "./cambio-ciclo-movimientos-firestore.mjs?v=resumen-gestion-20261221";
+
+import { COLECCION_RESUMEN_MOVIMIENTOS, resumenAplicado, mismoResumen } from "./resumen-movimientos-gestion-core.mjs?v=20261221";
 
 import {
   getApp,
@@ -825,9 +829,9 @@ async function confirmarCambioCiclo() {
       );
     }
 
-    if (movimientos.length > 225) {
+    if (movimientos.length > MAX_APLICACION_MOVIMIENTOS) {
       throw new Error(
-        "La cantidad de estudiantes supera el máximo previsto para una operación.",
+        `La cantidad de estudiantes supera el máximo de ${MAX_APLICACION_MOVIMIENTOS} por operación.`,
       );
     }
 
@@ -1378,6 +1382,33 @@ async function cargarMovimientosRealizados() {
     if (filtrosMovimientos) filtrosMovimientos.hidden = false;
     if (barraReversionMasiva) barraReversionMasiva.hidden = false;
     renderizarMovimientosRealizados();
+    // Reparación bajo confirmación de resúmenes de movimientos ya auditados.
+    // Un fallo aquí no invalida el listado ni bloquea la reversión.
+    try {
+      const resumenes=await getDocsFromServer(query(collection(db,COLECCION_RESUMEN_MOVIMIENTOS),where("cicloDestino","==",siguiente)));
+      const porClave=new Map(resumenes.docs.map(d=>[d.id,d.data()]));
+      const pendientes=(await Promise.all(movimientosRealizados.filter(x=>x.candidato?.modo==="REGISTRADO").map(async x=>{
+        const clave=await claveAuditoriaMovimiento(x.perfil.id,ciclo);
+        return mismoResumen(porClave.get(clave),resumenAplicado(x.candidato.movimiento)) ? null : x.perfil.id;
+      }))).filter(Boolean);
+      if (pendientes.length && window.Swal?.fire) {
+        const respuesta=await window.Swal.fire({
+          icon:"question",title:"Actualizar consulta de Gestión",
+          text:`${pendientes.length} movimientos registrados todavía no están sincronizados con Gestión. ¿Actualizar sus resúmenes? No cambia la matrícula ni la auditoría.`,
+          showCancelButton:true,confirmButtonText:"Actualizar",cancelButtonText:"Ahora no"
+        });
+        if (respuesta.isConfirmed) {
+          let total=0;
+          for(let i=0;i<pendientes.length;i+=150) {
+            total+=await sincronizarResumenesMovimientos({db,estudiantes:pendientes.slice(i,i+150),ciclo,sdk:{doc,runTransaction}});
+          }
+          await window.Swal.fire({icon:"success",title:"Consulta de Gestión actualizada",text:`${total} resúmenes sincronizados.`,confirmButtonText:"Aceptar"});
+        }
+      }
+    } catch(error) {
+      console.error("No se pudieron sincronizar los resúmenes de Gestión:",error);
+      mostrarMensaje(mensajeMovimientos,"No se pudieron sincronizar los resúmenes de Gestión. Podés volver a consultar para reintentar.","error");
+    }
   } catch (error) {
     movimientosRealizados = [];
     cicloMovimientosRealizados = null;
