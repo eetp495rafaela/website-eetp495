@@ -1,7 +1,7 @@
 import { validarPeriodos as validarPeriodosRecuperatorios } from "./recuperatorios-core.mjs";
 import { obtenerCicloVigente } from "./ciclo-lectivo.js";
 import { trasladarEstudianteEnCiclo } from "./movilidad-estudiantes-admin.mjs";
-import { puedeMarcarIngresante, asignarIngresante, editarIngresoAnticipado } from "./ingreso-estudiante-admin.mjs?v=ingresantes-20261221";
+import { tipoIngresoDisponible, asignarIngresante, editarIngresoAnticipado } from "./ingreso-estudiante-admin.mjs?v=ingresos-escuela-20261221";
 
 import {
   getApps,
@@ -1552,12 +1552,19 @@ function cerrarModalEditarCurso() {
 
 function actualizarOpcionMovimientoIngreso() {
   if (!campoMovimientoIngreso || !asignarMovimientoIngreso) return;
-  const disponible=puedeMarcarIngresante(estudianteEnAsignacion,Number(asignarCursoEstudianteAnio.value),Number(asignarCursoEstudianteCiclo.value),cicloVigenteAsignacion)
-    && !asignarCursoEstudianteCiclo.disabled;
+  const tipo=!asignarCursoEstudianteCiclo.disabled
+    ? tipoIngresoDisponible(estudianteEnAsignacion,Number(asignarCursoEstudianteAnio.value),Number(asignarCursoEstudianteCiclo.value),cicloVigenteAsignacion)
+    : null;
+  const disponible=Boolean(tipo);
   campoMovimientoIngreso.hidden=!disponible;
   campoMovimientoIngreso.style.display=disponible?"":"none";
   asignarMovimientoIngreso.disabled=!disponible;
-  if(!disponible) asignarMovimientoIngreso.value="";
+  for (const opcion of asignarMovimientoIngreso.options) {
+    if (!opcion.value) continue;
+    opcion.disabled=opcion.value!==tipo;
+    opcion.hidden=opcion.disabled;
+  }
+  if(!disponible || asignarMovimientoIngreso.value!==tipo) asignarMovimientoIngreso.value="";
 }
 asignarCursoEstudianteAnio.addEventListener("change",actualizarOpcionMovimientoIngreso);
 asignarCursoEstudianteCiclo.addEventListener("change",actualizarOpcionMovimientoIngreso);
@@ -1703,10 +1710,11 @@ formAsignarCursoEstudiante.addEventListener("submit", async (event) => {
     .trim()
     .toUpperCase();
   const cicloLectivoAsignacion = Number(asignarCursoEstudianteCiclo.value);
-  const marcarIngreso = asignarMovimientoIngreso?.value === "INGRESANTE";
+  const tipoIngreso = asignarMovimientoIngreso?.value || "";
+  const marcarIngreso = Boolean(tipoIngreso);
 
-  if (marcarIngreso && !puedeMarcarIngresante(estudiante,anio,cicloLectivoAsignacion,cicloVigenteAsignacion)) {
-    mensajeAsignarCursoEstudiante.textContent="INGRESANTE solo corresponde a una primera asignación en 1° año del ciclo vigente o siguiente.";
+  if (marcarIngreso && tipoIngresoDisponible(estudiante,anio,cicloLectivoAsignacion,cicloVigenteAsignacion)!==tipoIngreso) {
+    mensajeAsignarCursoEstudiante.textContent="Elegí el movimiento de primera matrícula correspondiente al año: INGRESANTE en 1°; DE OTRA ESCUELA de 2° a 6°.";
     mensajeAsignarCursoEstudiante.className="mensaje-formulario error";
     return;
   }
@@ -1791,7 +1799,7 @@ formAsignarCursoEstudiante.addEventListener("submit", async (event) => {
       }
     } else {
       if (marcarIngreso) {
-        await asignarIngresante({db,estudianteId:estudiante.correo,cursoId:curso.id,division,grupoTaller,
+        await asignarIngresante({db,estudianteId:estudiante.correo,cursoId:curso.id,division,grupoTaller,anio,tipo:tipoIngreso,
           cicloDestino:cicloLectivoAsignacion,sdk:{doc,runTransaction,serverTimestamp}});
       } else {
         await updateDoc(doc(db, "usuarios", estudiante.correo), {
@@ -1839,7 +1847,7 @@ formAsignarCursoEstudiante.addEventListener("submit", async (event) => {
       title: "Curso asignado",
       html: `
     <p><strong>${nombreEstudiante}</strong></p>
-    <p>${curso.nombre || `${anio}º ${division}`} · ${grupoTaller || "Exceptuado de Taller"} · Ciclo ${cicloLectivoAsignacion}${marcarIngreso ? " · INGRESANTE" : ""}</p>
+    <p>${curso.nombre || `${anio}º ${division}`} · ${grupoTaller || "Exceptuado de Taller"} · Ciclo ${cicloLectivoAsignacion}${marcarIngreso ? (tipoIngreso==="DE_OTRA_ESCUELA"?" · DE OTRA ESCUELA":" · INGRESANTE") : ""}</p>
     ${avisoSincronizacionCalificaciones}
   `,
       icon: "success",
