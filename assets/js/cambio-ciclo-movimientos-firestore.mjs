@@ -1,6 +1,6 @@
 // Operaciones atómicas. SDK inyectado para validar la misma ruta en las pruebas.
 import { interpretarConfiguracion, obtenerCicloSiguiente } from "./ciclo-lectivo-core.mjs";
-import { prepararAplicacion, prepararReversion } from "./cambio-ciclo-movimientos-core.mjs";
+import { prepararAplicacion, prepararReversion, analizarReversionMasiva, MAX_REVERSION_MASIVA } from "./cambio-ciclo-movimientos-core.mjs?v=reversion-masiva-20261221";
 
 export const COLECCION_MOVIMIENTOS = "movimientos_ciclo_estudiantes";
 // Identificador por estudiante y ciclo, sin guardar correo ni nombre del alumno en la auditoría.
@@ -82,5 +82,53 @@ export async function revertirMovimientoCambioCiclo({db,estudianteId,esperado,cu
     tx.update(ref,matricula);
     tx.set(auditRef,{cicloOrigen:ciclo,cicloDestino:obtenerCicloSiguiente(ciclo),historialMovimientosCiclo});
     return matricula;
+  });
+}
+
+// Todos o ninguno: los perfiles, cursos y auditorías se vuelven a leer en
+// una sola transacción; no hay reversiones parciales entre estudiantes.
+export async function revertirMovimientosCambioCiclo({db,movimientos,cursoOrigenId,grupoOrigen,confirmadoManual=false,ciclo,actor,sdk}) {
+  const {doc,runTransaction,serverTimestamp} = sdk;
+  if (!Array.isArray(movimientos) || movimientos.length < 2 || movimientos.length > MAX_REVERSION_MASIVA ||
+      !actor || !cursoOrigenId || ![null,"G1","G2"].includes(grupoOrigen)) {
+    throw new Error("Selección u origen de la reversión masiva inválidos.");
+  }
+  const ids = new Set(movimientos.map(m=>m.estudianteId));
+  if (ids.size !== movimientos.length || movimientos.some(m=>typeof m.estudianteId!=="string" || !m.estudianteId ||
+      !m.esperado?.actual?.cursoId)) throw new Error("Hay estudiantes repetidos o sin identificador.");
+  const claves = new Map(await Promise.all(movimientos.map(async m=>[m.estudianteId,await claveAuditoriaMovimiento(m.estudianteId,ciclo)])));
+  const cursos = [...new Set([cursoOrigenId,...movimientos.map(m=>m.esperado.actual.cursoId)])];
+  return runTransaction(db,async tx=>{
+    comprobarCiclo(await tx.get(refCiclo(doc,db)),ciclo);
+    const datosCursos = new Map(await Promise.all(cursos.map(async id=>[id,cursoDesdeSnapshot(await tx.get(doc(db,"cursos",id)),id)])));
+    const comun=analizarReversionMasiva(movimientos.map(m=>m.esperado),[datosCursos.get(cursoOrigenId)]);
+    if ((comun.origen && (comun.origen.cursoId!==cursoOrigenId || comun.origen.grupoTaller!==grupoOrigen)) ||
+        (comun.manuales && !confirmadoManual)) {
+      throw new Error("Confirmá el mismo curso y grupo de origen de todos los estudiantes.");
+    }
+    const perfiles=await Promise.all(movimientos.map(async m=>{
+      const ref=doc(db,"usuarios",m.estudianteId);
+      const auditRef=doc(db,COLECCION_MOVIMIENTOS,claves.get(m.estudianteId));
+      const [perfil,auditoria]=await Promise.all([tx.get(ref),tx.get(auditRef)]);
+      return {m,ref,auditRef,perfil,auditoria};
+    }));
+    const parches=perfiles.map(({m,ref,auditRef,perfil,auditoria})=>{
+      const datos=prepararReversion({
+        perfil:conAuditoria(perfil.exists()?perfil.data():null,auditoria.exists()?auditoria.data():null),
+        esperado:m.esperado,ciclo,cursoOrigen:datosCursos.get(cursoOrigenId),
+        cursoDestino:datosCursos.get(m.esperado.actual.cursoId),grupoManual:grupoOrigen,
+        confirmadoManual,id:m.id,actor,marca:serverTimestamp()
+      });
+      if (datos.cursoId!==cursoOrigenId || datos.grupoTaller!==grupoOrigen || datos.cicloLectivo!==ciclo) {
+        throw new Error("No todos los movimientos restauran el mismo curso y grupo de origen.");
+      }
+      return {ref,auditRef,datos};
+    });
+    parches.forEach(({ref,auditRef,datos})=>{
+      const {historialMovimientosCiclo,...matricula}=datos;
+      tx.update(ref,matricula);
+      tx.set(auditRef,{cicloOrigen:ciclo,cicloDestino:obtenerCicloSiguiente(ciclo),historialMovimientosCiclo});
+    });
+    return parches.length;
   });
 }
