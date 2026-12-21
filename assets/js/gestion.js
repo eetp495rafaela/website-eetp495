@@ -1,4 +1,6 @@
 import { obtenerCicloVigente } from "./ciclo-lectivo.js";
+import { claveAuditoriaMovimiento } from "./cambio-ciclo-movimientos-firestore.mjs?v=resumen-gestion-20261221";
+import { COLECCION_RESUMEN_MOVIMIENTOS, tipoMovimientoVisible } from "./resumen-movimientos-gestion-core.mjs?v=20261221";
 import { cicloMatriculaGestion, opcionesCicloMatriculaGestion, coincideCicloMatriculaGestion, SIN_CICLO_GESTION } from "./matricula-ciclo-gestion-core.mjs?v=20261221";
 
 import {
@@ -375,6 +377,9 @@ let horariosDocentesGestionCargados = [];
 let estudiantesGestionCargados = [];
 let cicloVigenteEstudiantesGestion = null;
 let consultaEstudiantesGestionLista = false;
+let resumenesEstudiantesGestion = new Map();
+let estadoResumenesEstudiantesGestion = "CARGANDO";
+let generacionResumenesEstudiantesGestion = 0;
 let cargandoEstudiantesGestion = false;
 
 // =========================
@@ -3242,6 +3247,40 @@ function estudiantesDelCicloGestion() {
   return estudiantesGestionCargados.filter(e=>coincideCicloMatriculaGestion(e,cicloSeleccionadoEstudiantesGestion(),cicloVigenteEstudiantesGestion));
 }
 
+async function cargarResumenesEstudiantesGestion() {
+  const generacion=++generacionResumenesEstudiantesGestion;
+  const ciclo=cicloSeleccionadoEstudiantesGestion();
+  resumenesEstudiantesGestion=new Map();
+  estadoResumenesEstudiantesGestion="CARGANDO";
+  aplicarFiltrosEstudiantesGestion();
+  if (ciclo===SIN_CICLO_GESTION || Number(ciclo)<=2020) {
+    estadoResumenesEstudiantesGestion="LISTO";
+    aplicarFiltrosEstudiantesGestion();
+    return;
+  }
+  try {
+    const consulta=await getDocsFromServer(query(collection(db,COLECCION_RESUMEN_MOVIMIENTOS),where("cicloDestino","==",Number(ciclo))));
+    const porClave=new Map(consulta.docs.map(d=>[d.id,d.data()]));
+    const perfiles=estudiantesDelCicloGestion();
+    const entradas=await Promise.all(perfiles.map(async perfil=>[perfil.id,porClave.get(await claveAuditoriaMovimiento(perfil.id,Number(ciclo)-1))]));
+    if (generacion!==generacionResumenesEstudiantesGestion || ciclo!==cicloSeleccionadoEstudiantesGestion()) return;
+    resumenesEstudiantesGestion=new Map(entradas);
+    estadoResumenesEstudiantesGestion="LISTO";
+  } catch(error) {
+    if (generacion!==generacionResumenesEstudiantesGestion) return;
+    console.error("No se pudieron consultar movimientos de Gestión:",error);
+    estadoResumenesEstudiantesGestion="ERROR";
+  }
+  aplicarFiltrosEstudiantesGestion();
+}
+
+function movimientoEstudianteGestion(estudiante) {
+  if (estadoResumenesEstudiantesGestion==="CARGANDO") return "Consultando…";
+  if (estadoResumenesEstudiantesGestion==="ERROR") return "No disponible";
+  const tipo=tipoMovimientoVisible(estudiante,cicloSeleccionadoEstudiantesGestion(),resumenesEstudiantesGestion.get(estudiante.id));
+  return tipo==="PROMOCION"?"PROMOCIÓN":tipo;
+}
+
 function cargarCursosFiltroEstudiantesGestion(estudiantes) {
   if (!filtroCursoEstudianteGestion) return;
 
@@ -3521,6 +3560,9 @@ function renderizarEstudiantesGestion(estudiantes) {
           <td class="celda-ciclo-estudiante-gestion">
             ${escaparHtmlGestion(cicloMatriculaGestion(estudiante,cicloVigenteEstudiantesGestion) ?? "Sin ciclo válido")}
           </td>
+          <td class="celda-movimiento-estudiante-gestion">
+            ${escaparHtmlGestion(movimientoEstudianteGestion(estudiante))}
+          </td>
           <td>
             <span
               class="estado-gestion ${
@@ -3549,6 +3591,7 @@ function renderizarEstudiantesGestion(estudiantes) {
             <th>Curso</th>
             <th>Grupo de Taller</th>
             <th>Ciclo lectivo</th>
+            <th>Movimiento</th>
             <th>Estado</th>
             <th>Acciones</th>
           </tr>
@@ -3612,6 +3655,7 @@ async function cargarEstudiantesGestion() {
   const previo=cicloVigenteEstudiantesGestion;
   const seleccionPrevia=cicloSeleccionadoEstudiantesGestion();
   cargandoEstudiantesGestion=true;
+  generacionResumenesEstudiantesGestion++;
   consultaEstudiantesGestionLista=false;
   estudiantesGestionCargados=[];
   if (filtroCicloEstudianteGestion) filtroCicloEstudianteGestion.disabled=true;
@@ -3659,7 +3703,7 @@ async function cargarEstudiantesGestion() {
     cargarCursosFiltroEstudiantesGestion(estudiantesDelCicloGestion());
     consultaEstudiantesGestionLista=true;
     cargandoEstudiantesGestion=false;
-    aplicarFiltrosEstudiantesGestion();
+    await cargarResumenesEstudiantesGestion();
   } catch (error) {
     console.error("Error al cargar estudiantes en Portal Gestión:", error);
 
@@ -6818,7 +6862,7 @@ if (filtroCicloEstudianteGestion) {
   filtroCicloEstudianteGestion.addEventListener("change",()=>{
     if (!consultaEstudiantesGestionLista || cargandoEstudiantesGestion) return;
     cargarCursosFiltroEstudiantesGestion(estudiantesDelCicloGestion());
-    aplicarFiltrosEstudiantesGestion();
+    void cargarResumenesEstudiantesGestion();
   });
 }
 
