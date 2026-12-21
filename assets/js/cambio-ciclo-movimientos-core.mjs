@@ -174,3 +174,31 @@ export function prepararReversion({perfil,esperado,ciclo,cursoOrigen,cursoDestin
     [HISTORIAL]:{ ...registros,[clave]:registro },
   };
 }
+
+// Una reversión masiva nunca redefine un origen que ya está registrado.
+// Los orígenes heredados solo se pueden confirmar en común si todos son compatibles.
+export const MAX_REVERSION_MASIVA = 225;
+export function analizarReversionMasiva(candidatos,cursos) {
+  if (!Array.isArray(candidatos) || candidatos.length < 2) error("Seleccioná al menos dos movimientos.");
+  if (candidatos.length > MAX_REVERSION_MASIVA) error(`Seleccioná hasta ${MAX_REVERSION_MASIVA} movimientos por operación.`);
+  if (candidatos.some(c=>!c?.actual?.cursoId || !["REGISTRADO","MANUAL"].includes(c.modo))) {
+    error("La selección contiene movimientos que requieren revisión.");
+  }
+  const registrados = candidatos.filter(c=>c.modo==="REGISTRADO");
+  const manuales = candidatos.length - registrados.length;
+  const origen = registrados[0]?.movimiento?.origen;
+  if (registrados.length && !origen) error("Falta el origen registrado.");
+  if (origen) {
+    validarGrupo(origen.grupoTaller);
+    if (registrados.some(c=>!c.movimiento?.origen ||
+      c.movimiento.origen.cursoId !== origen.cursoId ||
+      c.movimiento.origen.grupoTaller !== origen.grupoTaller ||
+      c.movimiento.origen.cicloLectivo !== origen.cicloLectivo)) {
+      error("Los movimientos registrados deben tener el mismo curso y grupo de origen.");
+    }
+  }
+  const opciones = cursos.filter(c=>c && (!origen || c.id===origen.cursoId)
+    && candidatos.every(item=>esOrigenManualValido(c,item.actual.cursoAnio)));
+  if (!opciones.length) error("No hay un curso de origen activo y compatible con toda la selección.");
+  return {origen:origen || null, manuales, opciones};
+}
