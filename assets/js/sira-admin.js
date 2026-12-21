@@ -1,3 +1,4 @@
+import { cicloMatricula } from "./matricula-estudiantes-core.mjs";
 import { obtenerCicloVigente } from "./ciclo-lectivo.js";
 import { filtrarHistorialAsistencia, detalleHistorialAsistencia } from "./historial-asistencia-core.mjs?v=est-02";
 
@@ -952,7 +953,7 @@ async function consultarSituacionAsistenciaAdmin() {
       where("tipoVinculo", "==", "CURSANDO"),
       where("cursoId", "==", cursoId),
     ));
-    const nomina = resultadoNomina.docs.map(documento => ({ ...documento.data(), id: documento.id }));
+    const nomina = resultadoNomina.docs.map(documento => ({ ...documento.data(), id: documento.id })).filter(p=>cicloMatricula(p,cicloLectivo)===cicloLectivo);
     const historial = filtrarHistorialAsistencia(asistencias, nomina, {
       cicloLectivo, tipo, desde: rangoPeriodo.desde, hasta: rangoPeriodo.hasta,
     });
@@ -1173,14 +1174,9 @@ async function cargarEstudiantesDetalleAsistenciaAdmin() {
     );
 
     const resultado = await getDocs(consultaEstudiantes);
-    const estudiantes = [];
-
-    resultado.forEach((documento) => {
-      estudiantes.push({
-        id: documento.id,
-        ...documento.data(),
-      });
-    });
+    const vigente=await obtenerCicloVigente(db);
+    const estudiantes=resultado.docs.map(documento=>({id:documento.id,...documento.data()}))
+      .filter(alumno=>cicloMatricula(alumno,vigente)===vigente);
 
     estudiantes.sort((a, b) =>
       String(a.nombreCompleto || "").localeCompare(

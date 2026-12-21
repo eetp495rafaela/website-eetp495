@@ -2,7 +2,7 @@
 import { interpretarConfiguracion, obtenerCicloSiguiente } from "./ciclo-lectivo-core.mjs";
 import { prepararAplicacion, prepararReversion, analizarReversionMasiva, identificarReversion, MAX_REVERSION_MASIVA, MAX_APLICACION_MOVIMIENTOS } from "./cambio-ciclo-movimientos-core.mjs?v=resumen-gestion-20261221";
 
-import { COLECCION_RESUMEN_MOVIMIENTOS, resumenAplicado, resumenRevertido, mismoResumen, esResumenIngreso } from "./resumen-movimientos-gestion-core.mjs?v=ingresos-escuela-20261221";
+import { COLECCION_RESUMEN_MOVIMIENTOS, resumenAplicado, resumenRevertido, mismoResumen, esResumenIngreso } from "./resumen-movimientos-gestion-core.mjs?v=matricula-20261221";
 
 export const COLECCION_MOVIMIENTOS = "movimientos_ciclo_estudiantes";
 // Identificador por estudiante y ciclo, sin guardar correo ni nombre del alumno en la auditoría.

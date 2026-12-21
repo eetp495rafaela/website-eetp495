@@ -5,7 +5,7 @@ export function resumenAplicado(movimiento) {
       !Number.isInteger(movimiento.destino?.cicloLectivo) || !movimiento.destino?.cursoId) {
     throw new Error("Movimiento sin destino verificable.");
   }
-  return {cicloDestino:movimiento.destino.cicloLectivo,estado:"APLICADO",tipo:movimiento.tipo,cursoId:movimiento.destino.cursoId};
+  return {cicloDestino:movimiento.destino.cicloLectivo,estado:"APLICADO",tipo:movimiento.tipo,cursoId:movimiento.destino.cursoId,...(["CAMBIO_SECCION","CAMBIO_GRUPO"].includes(movimiento.ultimoMovimiento)?{ultimoMovimiento:movimiento.ultimoMovimiento}:{})};
 }
 export function resumenRevertido(cicloDestino) { return {cicloDestino,estado:"REVERTIDO"}; }
 export function esResumenIngreso(resumen,ciclo) {
@@ -25,9 +25,16 @@ export function tipoMovimientoVisible(perfil,ciclo,resumen) {
   return resumen.tipo;
 }
 export function mismoResumen(a,b) {
-  return a?.estado===b?.estado && a?.cicloDestino===b?.cicloDestino && a?.tipo===b?.tipo && a?.cursoId===b?.cursoId && a?.cursoAnio===b?.cursoAnio;
+  return a?.estado===b?.estado && a?.cicloDestino===b?.cicloDestino && a?.tipo===b?.tipo && a?.cursoId===b?.cursoId && a?.cursoAnio===b?.cursoAnio && a?.ultimoMovimiento===b?.ultimoMovimiento;
 }
 
 export function etiquetaMovimiento(tipo) {
-  return tipo==="PROMOCION"?"PROMOCIÓN":tipo==="DE_OTRA_ESCUELA"?"DE OTRA ESCUELA":tipo;
+  return tipo==="PROMOCION"?"PROMOCIÓN":tipo==="DE_OTRA_ESCUELA"?"DE OTRA ESCUELA":tipo==="CAMBIO_SECCION"?"CAMBIO DE SECCIÓN":tipo==="CAMBIO_GRUPO"?"CAMBIO DE GRUPO":tipo;
+}
+
+export function ultimoCambioVisible(perfil,ciclo,resumen) {
+  return perfil?.estado==="ACTIVO" && perfil.tipoVinculo==="CURSANDO" &&
+    Number(perfil.cicloLectivo)===Number(ciclo) && resumen?.estado==="APLICADO" &&
+    resumen.cicloDestino===Number(ciclo) && resumen.cursoId===perfil.cursoId &&
+    ["CAMBIO_SECCION","CAMBIO_GRUPO"].includes(resumen.ultimoMovimiento) ? resumen.ultimoMovimiento : null;
 }

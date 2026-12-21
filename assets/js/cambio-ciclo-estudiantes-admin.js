@@ -14,9 +14,9 @@ import {
   revertirMovimientoCambioCiclo,
   revertirMovimientosCambioCiclo,
   sincronizarResumenesMovimientos,
-} from "./cambio-ciclo-movimientos-firestore.mjs?v=ingresos-escuela-20261221";
+} from "./cambio-ciclo-movimientos-firestore.mjs?v=matricula-20261221";
 
-import { COLECCION_RESUMEN_MOVIMIENTOS, resumenAplicado, mismoResumen, esResumenIngreso, etiquetaMovimiento } from "./resumen-movimientos-gestion-core.mjs?v=ingresos-escuela-20261221";
+import { COLECCION_RESUMEN_MOVIMIENTOS, resumenAplicado, mismoResumen, esResumenIngreso, etiquetaMovimiento, ultimoCambioVisible } from "./resumen-movimientos-gestion-core.mjs?v=matricula-20261221";
 
 import {
   getApp,
@@ -1313,7 +1313,7 @@ function renderizarMovimientosRealizados() {
       <td><strong>${escaparHtml(nombreEstudianteMovimiento(perfil))}</strong><br><small>${escaparHtml(perfil.correo || perfil.id)}</small></td>
       <td>${origen}</td>
       <td><strong>${escaparHtml(etiquetaMatriculaMovimiento(perfil))}</strong><br><small>${escaparHtml(perfil.cicloLectivo)} · ${escaparHtml(etiquetaGrupoMovimiento(perfil.grupoTaller))}</small></td>
-      <td>${badge}${motivo ? `<br><small>${escaparHtml(motivo)}</small>` : ""}</td>
+      <td>${badge}${perfil.ultimoCambioCiclo ? `<br><small>${escaparHtml(etiquetaMovimiento(perfil.ultimoCambioCiclo))}</small>` : ""}${motivo ? `<br><small>${escaparHtml(motivo)}</small>` : ""}</td>
       <td><button type="button" class="btn-tabla btn-revertir-ciclo" data-revertir-movimiento="${escaparHtml(perfil.id)}" data-bloqueado="${String(!candidato)}" ${candidato ? "" : "disabled"}>
         <i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Revertir movimiento
       </button></td>
@@ -1362,7 +1362,7 @@ async function cargarMovimientosRealizados() {
     movimientosRealizados = (await Promise.all(candidatos.map(async perfil=>{
       const clave = await claveAuditoriaMovimiento(perfil.id,ciclo);
       const audit = auditoriaPorClave.get(clave);
-      return {...perfil,historialMovimientosCiclo:audit?.historialMovimientosCiclo,tipoIngresoCiclo:esResumenIngreso(porClave.get(clave),siguiente)?porClave.get(clave).tipo:null};
+      return {...perfil,historialMovimientosCiclo:audit?.historialMovimientosCiclo,tipoIngresoCiclo:esResumenIngreso(porClave.get(clave),siguiente)?porClave.get(clave).tipo:null,ultimoCambioCiclo:ultimoCambioVisible(perfil,siguiente,porClave.get(clave))};
     }))).map(perfil=>{
         if(perfil.tipoIngresoCiclo) return {perfil,candidato:null,ingresante:true,tipoIngreso:perfil.tipoIngresoCiclo,motivo:"No corresponde revertir un ingreso."};
         try {
