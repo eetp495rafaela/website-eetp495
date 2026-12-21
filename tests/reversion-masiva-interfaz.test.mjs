@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
+import { etiquetaMovimiento } from "../assets/js/resumen-movimientos-gestion-core.mjs";
 import { analizarReversionMasiva, MAX_REVERSION_MASIVA } from "../assets/js/cambio-ciclo-movimientos-core.mjs";
 
 const source=fs.readFileSync(new URL("../assets/js/cambio-ciclo-estudiantes-admin.js",import.meta.url),"utf8");
@@ -21,7 +22,7 @@ function simular(items) {
  const modalInputs={};
  const llamadas=[],escrituras=[],respuestas=[];
  const context=vm.createContext({
-  analizarReversionMasiva,MAX_REVERSION_MASIVA,
+  analizarReversionMasiva,MAX_REVERSION_MASIVA,etiquetaMovimiento,
   obtenerCicloSiguiente:c=>c+1,nombreCurso:c=>c.nombre,
   escaparHtml:v=>String(v??"").replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;"),
   mostrarMensaje:(el,msg)=>el.textContent=msg,
@@ -97,4 +98,15 @@ test("ingresantes figuran en el listado pero quedan fuera de selección y revers
  h.context.seleccionarTodosMovimientos.trigger("change");
  assert.equal(h.context.cantidadReversionMasiva.textContent,"2 seleccionados");
  assert.equal(h.checks().find(x=>x.dataset.seleccionarReversion==="I").checked,false);
+});
+
+test("DE OTRA ESCUELA aparece con etiqueta específica y no integra lotes de reversión",()=>{
+ const ingreso={...item("E","G1","BLOQUEADO"),ingresante:true,tipoIngreso:"DE_OTRA_ESCUELA",motivo:"No corresponde revertir un ingreso."};
+ const h=simular([ingreso,item("A"),item("B")]);
+ assert.match(h.context.cuerpoMovimientos.innerHTML,/DE OTRA ESCUELA/);
+ assert.equal(h.checks().find(x=>x.dataset.seleccionarReversion==="E").disabled,true);
+ h.context.seleccionarTodosMovimientos.checked=true;
+ h.context.seleccionarTodosMovimientos.trigger("change");
+ assert.equal(h.context.cantidadReversionMasiva.textContent,"2 seleccionados");
+ assert.equal(h.checks().find(x=>x.dataset.seleccionarReversion==="E").checked,false);
 });
