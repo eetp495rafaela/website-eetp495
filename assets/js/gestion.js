@@ -1,6 +1,6 @@
 import { obtenerCicloVigente } from "./ciclo-lectivo.js";
-import { claveAuditoriaMovimiento } from "./cambio-ciclo-movimientos-firestore.mjs?v=ingresantes-20261221";
-import { COLECCION_RESUMEN_MOVIMIENTOS, tipoMovimientoVisible } from "./resumen-movimientos-gestion-core.mjs?v=ingresantes-20261221";
+import { claveAuditoriaMovimiento } from "./cambio-ciclo-movimientos-firestore.mjs?v=ingresos-escuela-20261221";
+import { COLECCION_RESUMEN_MOVIMIENTOS, tipoMovimientoVisible, etiquetaMovimiento } from "./resumen-movimientos-gestion-core.mjs?v=ingresos-escuela-20261221";
 import { cicloMatriculaGestion, opcionesCicloMatriculaGestion, coincideCicloMatriculaGestion, SIN_CICLO_GESTION } from "./matricula-ciclo-gestion-core.mjs?v=20261221";
 
 import {
@@ -3278,7 +3278,7 @@ function movimientoEstudianteGestion(estudiante) {
   if (estadoResumenesEstudiantesGestion==="CARGANDO") return "Consultando…";
   if (estadoResumenesEstudiantesGestion==="ERROR") return "No disponible";
   const tipo=tipoMovimientoVisible(estudiante,cicloSeleccionadoEstudiantesGestion(),resumenesEstudiantesGestion.get(estudiante.id));
-  return tipo==="PROMOCION"?"PROMOCIÓN":tipo;
+  return etiquetaMovimiento(tipo);
 }
 
 function cargarCursosFiltroEstudiantesGestion(estudiantes) {
