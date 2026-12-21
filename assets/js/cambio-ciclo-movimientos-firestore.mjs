@@ -1,6 +1,8 @@
 // Operaciones atómicas. SDK inyectado para validar la misma ruta en las pruebas.
 import { interpretarConfiguracion, obtenerCicloSiguiente } from "./ciclo-lectivo-core.mjs";
-import { prepararAplicacion, prepararReversion, analizarReversionMasiva, MAX_REVERSION_MASIVA } from "./cambio-ciclo-movimientos-core.mjs?v=reversion-masiva-20261221";
+import { prepararAplicacion, prepararReversion, analizarReversionMasiva, identificarReversion, MAX_REVERSION_MASIVA, MAX_APLICACION_MOVIMIENTOS } from "./cambio-ciclo-movimientos-core.mjs?v=resumen-gestion-20261221";
+
+import { COLECCION_RESUMEN_MOVIMIENTOS, resumenAplicado, resumenRevertido, mismoResumen } from "./resumen-movimientos-gestion-core.mjs?v=20261221";
 
 export const COLECCION_MOVIMIENTOS = "movimientos_ciclo_estudiantes";
 // Identificador por estudiante y ciclo, sin guardar correo ni nombre del alumno en la auditoría.
@@ -22,7 +24,7 @@ function comprobarCiclo(snap,ciclo) {
 
 export async function aplicarMovimientosCambioCiclo({db,movimientos,ciclo,actor,sdk}) {
   const {doc,runTransaction,serverTimestamp} = sdk;
-  if (!movimientos.length || movimientos.length > 225 || !actor) throw new Error("Operación de cambio de ciclo inválida.");
+  if (!movimientos.length || movimientos.length > MAX_APLICACION_MOVIMIENTOS || !actor) throw new Error("Operación de cambio de ciclo inválida.");
   const ids = new Set(movimientos.map(m=>m.estudiante.id));
   if (ids.size !== movimientos.length || ids.has("") || ids.has(undefined)) throw new Error("Hay estudiantes repetidos o sin identificador.");
   const cursos = [...new Set(movimientos.flatMap(m=>[m.cursoOrigen.id,...(m.cursoDestino ? [m.cursoDestino.id] : [])]))];
@@ -36,11 +38,11 @@ export async function aplicarMovimientosCambioCiclo({db,movimientos,ciclo,actor,
       const clave=claves.get(m.estudiante.id);
       const auditRef=clave ? doc(db,COLECCION_MOVIMIENTOS,clave) : null;
       const [snap,auditSnap]=await Promise.all([tx.get(ref),auditRef ? tx.get(auditRef) : null]);
-      return {m,ref,snap,auditRef,auditSnap};
+      return {m,ref,snap,auditRef,auditSnap,resumenRef:clave ? doc(db,COLECCION_RESUMEN_MOVIMIENTOS,clave) : null};
     }));
     // Todos los datos se verifican y todos los parches se construyen antes de escribir.
-    const parches = perfiles.map(({m,ref,snap,auditRef,auditSnap})=>({
-      ref,auditRef, datos:prepararAplicacion({
+    const parches = perfiles.map(({m,ref,snap,auditRef,auditSnap,resumenRef})=>({
+      ref,auditRef,resumenRef,idMovimiento:m.idMovimiento, datos:prepararAplicacion({
         perfil:conAuditoria(snap.exists()?snap.data():null,auditSnap?.exists()?auditSnap.data():null),esperado:m.estudiante,
         cursoOrigen:datosCursos.get(m.cursoOrigen.id),
         cursoDestino:m.cursoDestino ? datosCursos.get(m.cursoDestino.id) : null,
@@ -48,12 +50,13 @@ export async function aplicarMovimientosCambioCiclo({db,movimientos,ciclo,actor,
         id:m.idMovimiento,ciclo,actor,marca:serverTimestamp()
       })
     }));
-    parches.forEach(({ref,auditRef,datos})=>{
+    parches.forEach(({ref,auditRef,resumenRef,idMovimiento,datos})=>{
       const {historialMovimientosCiclo,...matricula}=datos;
       tx.update(ref,matricula);
-      if (auditRef && historialMovimientosCiclo) tx.set(auditRef,{
-        cicloOrigen:ciclo,cicloDestino:obtenerCicloSiguiente(ciclo),historialMovimientosCiclo
-      });
+      if (auditRef && historialMovimientosCiclo) {
+        tx.set(auditRef,{cicloOrigen:ciclo,cicloDestino:obtenerCicloSiguiente(ciclo),historialMovimientosCiclo});
+        tx.set(resumenRef,resumenAplicado(historialMovimientosCiclo[idMovimiento]));
+      }
     });
     return parches.length;
   });
@@ -81,6 +84,7 @@ export async function revertirMovimientoCambioCiclo({db,estudianteId,esperado,cu
     const {historialMovimientosCiclo,...matricula}=datos;
     tx.update(ref,matricula);
     tx.set(auditRef,{cicloOrigen:ciclo,cicloDestino:obtenerCicloSiguiente(ciclo),historialMovimientosCiclo});
+    tx.set(doc(db,COLECCION_RESUMEN_MOVIMIENTOS,clave),resumenRevertido(obtenerCicloSiguiente(ciclo)));
     return matricula;
   });
 }
@@ -110,9 +114,9 @@ export async function revertirMovimientosCambioCiclo({db,movimientos,cursoOrigen
       const ref=doc(db,"usuarios",m.estudianteId);
       const auditRef=doc(db,COLECCION_MOVIMIENTOS,claves.get(m.estudianteId));
       const [perfil,auditoria]=await Promise.all([tx.get(ref),tx.get(auditRef)]);
-      return {m,ref,auditRef,perfil,auditoria};
+      return {m,ref,auditRef,perfil,auditoria,resumenRef:doc(db,COLECCION_RESUMEN_MOVIMIENTOS,claves.get(m.estudianteId))};
     }));
-    const parches=perfiles.map(({m,ref,auditRef,perfil,auditoria})=>{
+    const parches=perfiles.map(({m,ref,auditRef,perfil,auditoria,resumenRef})=>{
       const datos=prepararReversion({
         perfil:conAuditoria(perfil.exists()?perfil.data():null,auditoria.exists()?auditoria.data():null),
         esperado:m.esperado,ciclo,cursoOrigen:datosCursos.get(cursoOrigenId),
@@ -122,13 +126,38 @@ export async function revertirMovimientosCambioCiclo({db,movimientos,cursoOrigen
       if (datos.cursoId!==cursoOrigenId || datos.grupoTaller!==grupoOrigen || datos.cicloLectivo!==ciclo) {
         throw new Error("No todos los movimientos restauran el mismo curso y grupo de origen.");
       }
-      return {ref,auditRef,datos};
+      return {ref,auditRef,resumenRef,datos};
     });
-    parches.forEach(({ref,auditRef,datos})=>{
+    parches.forEach(({ref,auditRef,resumenRef,datos})=>{
       const {historialMovimientosCiclo,...matricula}=datos;
       tx.update(ref,matricula);
       tx.set(auditRef,{cicloOrigen:ciclo,cicloDestino:obtenerCicloSiguiente(ciclo),historialMovimientosCiclo});
+      tx.set(resumenRef,resumenRevertido(obtenerCicloSiguiente(ciclo)));
     });
     return parches.length;
+  });
+}
+
+
+// Reconstrucción de movimientos ya auditados. Nunca modifica matrícula ni historial.
+// Se releen perfiles, auditorías y proyecciones antes de cualquier escritura.
+export async function sincronizarResumenesMovimientos({db,estudiantes,ciclo,sdk}) {
+  const {doc,runTransaction}=sdk;
+  if (!Array.isArray(estudiantes) || estudiantes.length>150 || new Set(estudiantes).size!==estudiantes.length) throw new Error("Lote de sincronización inválido.");
+  const claves=await Promise.all(estudiantes.map(async id=>({id,clave:await claveAuditoriaMovimiento(id,ciclo)})));
+  return runTransaction(db,async tx=>{
+    comprobarCiclo(await tx.get(refCiclo(doc,db)),ciclo);
+    const pendientes=await Promise.all(claves.map(async ({id,clave})=>{
+      const ref=doc(db,COLECCION_RESUMEN_MOVIMIENTOS,clave);
+      const [perfil,auditoria,resumen]=await Promise.all([tx.get(doc(db,"usuarios",id)),tx.get(doc(db,COLECCION_MOVIMIENTOS,clave)),tx.get(ref)]);
+      if (!perfil.exists() || !auditoria.exists()) return null;
+      const candidato=identificarReversion(conAuditoria(perfil.data(),auditoria.data()),ciclo);
+      if (candidato?.modo!=="REGISTRADO") return null;
+      const datos=resumenAplicado(candidato.movimiento);
+      return resumen.exists() && mismoResumen(resumen.data(),datos) ? null : {ref,datos};
+    }));
+    const cambios=pendientes.filter(Boolean);
+    cambios.forEach(({ref,datos})=>tx.set(ref,datos));
+    return cambios.length;
   });
 }
