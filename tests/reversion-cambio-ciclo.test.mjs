@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { prepararAplicacion, identificarReversion, prepararReversion, esOrigenManualValido } from "../assets/js/cambio-ciclo-movimientos-core.mjs";
-import { aplicarMovimientosCambioCiclo, revertirMovimientoCambioCiclo, claveAuditoriaMovimiento, COLECCION_MOVIMIENTOS } from "../assets/js/cambio-ciclo-movimientos-firestore.mjs";
+import { prepararAplicacion, identificarReversion, prepararReversion, esOrigenManualValido, analizarReversionMasiva } from "../assets/js/cambio-ciclo-movimientos-core.mjs";
+import { aplicarMovimientosCambioCiclo, revertirMovimientoCambioCiclo, revertirMovimientosCambioCiclo, claveAuditoriaMovimiento, COLECCION_MOVIMIENTOS } from "../assets/js/cambio-ciclo-movimientos-firestore.mjs";
 const CICLO=2026, ACTOR="soporte@example.test", MARCA="SERVDATE";
 const curso=(id,anio,division="A",estado="ACTIVO")=>({id,anio,division,estado,nombre:`${anio}° ${division}`});
 const c1=curso("1a",1),c2=curso("2a",2),c2b=curso("2b",2,"B"),c3=curso("3a",3),c6=curso("6a",6);
@@ -116,4 +116,101 @@ test("reversión de matrícula previa crea auditoría privada y no modifica otro
  assert.equal(e.docs.get("usuarios/a").historialMovimientosCiclo,undefined);
  assert.equal(e.docs.get("usuarios/b").cicloLectivo,2026);
  assert.equal(Object.hasOwn(a,"correo"),false);
+});
+
+const cursosMasivos=[c1,c2,c2b,c3,c6];
+const registrado=(o=c2,g="G2",d=c3,id=id1)=> {
+ const p=perfil(o,g);return identificarReversion(merge(p,aplicar(p,o,d,id)),CICLO);
+};
+const manual=(d=c3,g="G1")=>identificarReversion(perfil(d,g,2027),CICLO);
+test("origen común registrado admite promoción y repitencia con destinos distintos",()=>{
+ const comun=analizarReversionMasiva([registrado(),registrado(c2,"G2",c2b)],cursosMasivos);
+ assert.equal(comun.origen.cursoId,"2a");assert.equal(comun.origen.grupoTaller,"G2");assert.equal(comun.manuales,0);
+ assert.deepEqual(comun.opciones.map(c=>c.id),["2a"]);
+});
+test("rechaza cursos, grupos o años incompatibles, y selección fuera del límite",()=>{
+ assert.throws(()=>analizarReversionMasiva([registrado(),registrado(c2,"G1")],cursosMasivos),/mismo curso y grupo/);
+ assert.throws(()=>analizarReversionMasiva([registrado(),registrado(c2b,"G2")],cursosMasivos),/mismo curso y grupo/);
+ assert.throws(()=>analizarReversionMasiva([registrado(),manual(c6)],cursosMasivos),/compatible/);
+ assert.throws(()=>analizarReversionMasiva([manual()],cursosMasivos),/al menos dos/);
+ assert.throws(()=>analizarReversionMasiva(Array(226).fill(manual()),cursosMasivos),/225/);
+ assert.throws(()=>analizarReversionMasiva([manual(),null],cursosMasivos),/revisión/);
+});
+test("origen sin registro limita al curso común válido y no infiere el grupo actual",()=>{
+ const comun=analizarReversionMasiva([manual(c3,"G1"),manual(c2b,"G2")],cursosMasivos);
+ assert.equal(comun.origen,null);assert.equal(comun.manuales,2);
+ assert.deepEqual(comun.opciones.map(c=>c.id),["2a","2b"]);
+ const mixto=analizarReversionMasiva([registrado(c2,null,c3),manual(c2b,"G2")],cursosMasivos);
+ assert.equal(mixto.origen.grupoTaller,null);assert.equal(mixto.manuales,1);
+ assert.deepEqual(mixto.opciones.map(c=>c.id),["2a"]);
+});
+async function datosReversionMasiva(e,ids) {
+ return Promise.all(ids.map(async (estudianteId,i)=>{
+   const clave=await claveAuditoriaMovimiento(estudianteId,CICLO);
+   const ref=COLECCION_MOVIMIENTOS+"/"+clave;
+   const p=e.docs.get("usuarios/"+estudianteId);
+   return {estudianteId,esperado:identificarReversion({...p,...e.docs.get(ref)},CICLO),id:"reversion-masiva-"+String(i).padStart(3,"0")};
+ }));
+}
+const revertirMasivo=(e,movimientos,extra={})=>revertirMovimientosCambioCiclo({
+ db:{},movimientos,cursoOrigenId:"2a",grupoOrigen:"G2",ciclo:CICLO,actor:ACTOR,sdk:e.sdk,...extra
+});
+test("revierte juntos dos registrados de igual curso y grupo y conserva históricos privados",async()=>{
+ const e=emular();e.docs.set("usuarios/b",perfil(c2,"G2"));
+ e.docs.set("usuarios/c",perfil(c3,"G1",2027));
+ await e.aplicar([e.movimiento("a"),e.movimiento("b",c2b)]);
+ const movs=await datosReversionMasiva(e,["a","b"]);
+ assert.equal(await revertirMasivo(e,movs),2);assert.equal(e.writes.length,8);
+ for(const id of ["a","b"]){
+  const p=e.docs.get("usuarios/"+id);
+  assert.equal(p.cursoId,"2a");assert.equal(p.grupoTaller,"G2");assert.equal(p.cicloLectivo,2026);
+  assert.equal(p.datoAjeno,"intacto");assert.equal(p.historialMovimientosCiclo,undefined);
+  const doc=e.docs.get(COLECCION_MOVIMIENTOS+"/"+await claveAuditoriaMovimiento(id,CICLO));
+  assert.equal(doc.historialMovimientosCiclo["movimiento-"+id+"-001"].estado,"REVERTIDO");
+ }
+ assert.equal(e.docs.get("usuarios/c").cicloLectivo,2027);
+ await assert.rejects(()=>revertirMasivo(e,movs),/cambió/);assert.equal(e.writes.length,8);
+});
+test("17 movimientos heredados exigen confirmar y restauran un origen común explícito",async()=>{
+ const e=emular(),ids=Array.from({length:17},(_,i)=>"legacy-"+i);
+ for(const id of ids)e.docs.set("usuarios/"+id,perfil(c3,"G1",2027));
+ const movimientos=await datosReversionMasiva(e,ids);
+ await assert.rejects(()=>revertirMasivo(e,movimientos),/Confirmá/);assert.equal(e.writes.length,0);
+ assert.equal(await revertirMasivo(e,movimientos,{confirmadoManual:true,grupoOrigen:null}),17);
+ assert.equal(e.writes.length,34);
+ for(const id of ids){
+   const p=e.docs.get("usuarios/"+id);
+   assert.equal(p.cicloLectivo,2026);assert.equal(p.cursoId,"2a");assert.equal(p.grupoTaller,null);
+   const a=e.docs.get(COLECCION_MOVIMIENTOS+"/"+await claveAuditoriaMovimiento(id,CICLO));
+   assert.equal(Object.values(a.historialMovimientosCiclo)[0].origenManual,true);
+ }
+});
+test("selección mixta conserva el originado registrado y confirma manuales",async()=>{
+ const e=emular();await e.aplicar([e.movimiento("a")]);e.docs.set("usuarios/b",perfil(c2b,"G1",2027));
+ const m=await datosReversionMasiva(e,["a","b"]);
+ await assert.rejects(()=>revertirMasivo(e,m,{confirmadoManual:true,grupoOrigen:"G1"}),/Confirmá/);
+ await assert.rejects(()=>revertirMasivo(e,m,{confirmadoManual:true,cursoOrigenId:"2b"}),/compatible/);
+ assert.equal(e.writes.length,2);
+ assert.equal(await revertirMasivo(e,m,{confirmadoManual:true}),2);
+ assert.equal(e.docs.get("usuarios/b").grupoTaller,"G2");
+});
+test("reversión masiva rechaza selección de grupos distintos y duplicados sin escribir",async()=>{
+ const e=emular();await e.aplicar([e.movimiento("a"),e.movimiento("b")]);
+ const m=await datosReversionMasiva(e,["a","b"]);
+ await assert.rejects(()=>revertirMasivo(e,m),/mismo curso y grupo/);
+ await assert.rejects(()=>revertirMasivo(e,[m[0],m[0]]),/repetidos/);
+ assert.equal(e.writes.length,4);
+});
+test("si cambia un único estudiante, el curso o el ciclo, no se modifica ninguno",async()=>{
+ const e=emular();e.docs.set("usuarios/b",perfil(c2,"G2"));await e.aplicar([e.movimiento("a"),e.movimiento("b")]);
+ const m=await datosReversionMasiva(e,["a","b"]);
+ const b=e.docs.get("usuarios/b");
+ e.docs.set("usuarios/b",{...b,estado:"INACTIVO"});
+ await assert.rejects(()=>revertirMasivo(e,m),/cambió/);assert.equal(e.writes.length,4);
+ assert.equal(e.docs.get("usuarios/a").cicloLectivo,2027);
+ e.docs.set("usuarios/b",b);
+ e.docs.delete("cursos/2a");
+ await assert.rejects(()=>revertirMasivo(e,m),/compatible/);assert.equal(e.writes.length,4);
+ e.docs.set("cursos/2a",c2);e.docs.set("configuracion_institucional/ciclo_lectivo",{cicloVigente:2027});
+ await assert.rejects(()=>revertirMasivo(e,m),/ciclo lectivo vigente cambió/);assert.equal(e.writes.length,4);
 });
