@@ -16,17 +16,17 @@ test('opciones dinámicas para cada ciclo y registros históricos',()=>{
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { claveAuditoriaMovimiento } from '../assets/js/cambio-ciclo-movimientos-firestore.mjs';
-import { COLECCION_RESUMEN_MOVIMIENTOS, tipoMovimientoVisible } from '../assets/js/resumen-movimientos-gestion-core.mjs';
+import { COLECCION_RESUMEN_MOVIMIENTOS, tipoMovimientoVisible, etiquetaMovimiento } from '../assets/js/resumen-movimientos-gestion-core.mjs';
 test('Gestión: respuesta tardía de otro ciclo no mezcla movimientos; error no simula ausencia',async()=>{
   const source=fs.readFileSync(new URL('../assets/js/gestion.js',import.meta.url),'utf8');
   const codigo=source.slice(source.indexOf('async function cargarResumenesEstudiantesGestion()'),source.indexOf('function cargarCursosFiltroEstudiantesGestion('));
   let ciclo='2026'; const peticiones=[];
   const c=vm.createContext({
     cicloSeleccionadoEstudiantesGestion:()=>ciclo,
-    estudiantesDelCicloGestion:()=>[{id:'a',estado:'ACTIVO',tipoVinculo:'CURSANDO',cursoId:'3a',cicloLectivo:Number(ciclo)}],
+    estudiantesDelCicloGestion:()=>[{id:'a',estado:'ACTIVO',tipoVinculo:'CURSANDO',cursoId:'3a',cursoAnio:3,cicloLectivo:Number(ciclo)}],
     aplicarFiltrosEstudiantesGestion:()=>{}, getDocsFromServer:()=>new Promise((resolve,reject)=>peticiones.push({resolve,reject})),
     query:()=>{},collection:()=>{},where:()=>{},db:{},console:{error:()=>{}},
-    claveAuditoriaMovimiento,COLECCION_RESUMEN_MOVIMIENTOS,tipoMovimientoVisible,SIN_CICLO_GESTION,
+    claveAuditoriaMovimiento,COLECCION_RESUMEN_MOVIMIENTOS,tipoMovimientoVisible,etiquetaMovimiento,SIN_CICLO_GESTION,
     generacionResumenesEstudiantesGestion:0,resumenesEstudiantesGestion:new Map(),estadoResumenesEstudiantesGestion:'LISTO'
   });
   vm.runInContext(codigo,c);
@@ -37,6 +37,10 @@ test('Gestión: respuesta tardía de otro ciclo no mezcla movimientos; error no 
   peticiones[1].resolve({docs:[{id:clave,data:()=>({estado:'APLICADO',cicloDestino:2027,tipo:'PROMOCION',cursoId:'3a'})}]});
   await nueva; peticiones[0].resolve({docs:[]}); await vieja;
   assert.equal(c.movimientoEstudianteGestion(perfil),'PROMOCIÓN');
-  const falla=c.cargarResumenesEstudiantesGestion();peticiones[2].reject(new Error('sin permiso'));await falla;
+  const externo=c.cargarResumenesEstudiantesGestion();
+  peticiones[2].resolve({docs:[{id:clave,data:()=>({estado:'APLICADO',cicloDestino:2027,tipo:'DE_OTRA_ESCUELA',cursoId:'3a',cursoAnio:3})}]});
+  await externo;
+  assert.equal(c.movimientoEstudianteGestion(perfil),'DE OTRA ESCUELA');
+  const falla=c.cargarResumenesEstudiantesGestion();peticiones[3].reject(new Error('sin permiso'));await falla;
   assert.equal(c.movimientoEstudianteGestion(perfil),'No disponible');
 });

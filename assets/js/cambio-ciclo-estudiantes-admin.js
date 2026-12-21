@@ -14,9 +14,9 @@ import {
   revertirMovimientoCambioCiclo,
   revertirMovimientosCambioCiclo,
   sincronizarResumenesMovimientos,
-} from "./cambio-ciclo-movimientos-firestore.mjs?v=resumen-gestion-20261221";
+} from "./cambio-ciclo-movimientos-firestore.mjs?v=ingresos-escuela-20261221";
 
-import { COLECCION_RESUMEN_MOVIMIENTOS, resumenAplicado, mismoResumen } from "./resumen-movimientos-gestion-core.mjs?v=20261221";
+import { COLECCION_RESUMEN_MOVIMIENTOS, resumenAplicado, mismoResumen, esResumenIngreso, etiquetaMovimiento } from "./resumen-movimientos-gestion-core.mjs?v=ingresos-escuela-20261221";
 
 import {
   getApp,
@@ -1299,13 +1299,13 @@ function renderizarMovimientosRealizados() {
     (!grupoActual || (perfil.grupoTaller || "SIN_GRUPO") === grupoActual) &&
     (!texto || normalizarBusquedaMovimiento(`${nombreEstudianteMovimiento(perfil)} ${perfil.correo || perfil.id}`).includes(texto))
   );
-  cuerpoMovimientos.innerHTML = visibles.length ? visibles.map(({perfil,candidato,motivo}) => {
+  cuerpoMovimientos.innerHTML = visibles.length ? visibles.map(({perfil,candidato,motivo,ingresante,tipoIngreso}) => {
     const movimiento = candidato?.movimiento;
     const registrado = candidato?.modo === "REGISTRADO";
     const origen = registrado
       ? `<strong>${escaparHtml(etiquetaMatriculaMovimiento(movimiento.origen))}</strong><br><small>${escaparHtml(movimiento.origen.cicloLectivo)} · ${escaparHtml(etiquetaGrupoMovimiento(movimiento.origen.grupoTaller))}</small>`
-      : '<span class="texto-secundario">Origen sin registrar</span>';
-    const badge = registrado
+      : ingresante ? '<span class="texto-secundario">Primera matrícula</span>' : '<span class="texto-secundario">Origen sin registrar</span>';
+    const badge = ingresante ? `<strong>${escaparHtml(etiquetaMovimiento(tipoIngreso || "INGRESANTE"))}</strong>` : registrado
       ? `<span class="movimiento-cambio-ciclo ${movimiento.tipo === "PROMOCION" ? "promocion" : "repitencia"}">${movimiento.tipo === "PROMOCION" ? "PROMOCIÓN" : "REPITENCIA"}</span>`
       : `<span class="texto-secundario">${motivo ? "Requiere revisión" : "Sin registro"}</span>`;
     return `<tr>
@@ -1345,22 +1345,26 @@ async function cargarMovimientosRealizados() {
   try {
     const ciclo = await obtenerCicloVigente(db);
     const siguiente = obtenerCicloSiguiente(ciclo);
-    const [usuarios,cursos,auditorias] = await Promise.all([
+    const [usuarios,cursos,auditorias,resumenes] = await Promise.all([
       getDocsFromServer(query(collection(db,"usuarios"),where("cicloLectivo","==",siguiente),where("rol","==","ALUMNO"))),
       getDocsFromServer(query(collection(db,"cursos"),where("estado","==","ACTIVO"))),
       getDocsFromServer(query(collection(db,COLECCION_MOVIMIENTOS),where("cicloOrigen","==",ciclo))),
+      getDocsFromServer(query(collection(db,COLECCION_RESUMEN_MOVIMIENTOS),where("cicloDestino","==",siguiente))),
     ]);
     // Si el ciclo se activó durante la consulta, no mostrar candidatos obsoletos.
     if (await obtenerCicloVigente(db) !== ciclo) throw new Error("El ciclo lectivo cambió. Volvé a consultar.");
     cursosReversion = cursos.docs.map(d=>({...d.data(),id:d.id})).sort(ordenarCursos);
     cicloMovimientosRealizados = ciclo;
     const auditoriaPorClave = new Map(auditorias.docs.map(d=>[d.id,d.data()]));
+    const porClave=new Map(resumenes.docs.map(d=>[d.id,d.data()]));
     const candidatos = usuarios.docs.map(d=>({...d.data(),id:d.id}))
       .filter(p=>p.estado === "ACTIVO" && p.tipoVinculo === "CURSANDO" && p.cursoId);
     movimientosRealizados = (await Promise.all(candidatos.map(async perfil=>{
-      const audit = auditoriaPorClave.get(await claveAuditoriaMovimiento(perfil.id,ciclo));
-      return {...perfil,historialMovimientosCiclo:audit?.historialMovimientosCiclo};
+      const clave = await claveAuditoriaMovimiento(perfil.id,ciclo);
+      const audit = auditoriaPorClave.get(clave);
+      return {...perfil,historialMovimientosCiclo:audit?.historialMovimientosCiclo,tipoIngresoCiclo:esResumenIngreso(porClave.get(clave),siguiente)?porClave.get(clave).tipo:null};
     }))).map(perfil=>{
+        if(perfil.tipoIngresoCiclo) return {perfil,candidato:null,ingresante:true,tipoIngreso:perfil.tipoIngresoCiclo,motivo:"No corresponde revertir un ingreso."};
         try {
           const candidato = identificarReversion(perfil,ciclo);
           if (!candidato) return {perfil,candidato:null,motivo:"La ficha no cumple los requisitos."};
@@ -1385,8 +1389,6 @@ async function cargarMovimientosRealizados() {
     // Reparación bajo confirmación de resúmenes de movimientos ya auditados.
     // Un fallo aquí no invalida el listado ni bloquea la reversión.
     try {
-      const resumenes=await getDocsFromServer(query(collection(db,COLECCION_RESUMEN_MOVIMIENTOS),where("cicloDestino","==",siguiente)));
-      const porClave=new Map(resumenes.docs.map(d=>[d.id,d.data()]));
       const pendientes=(await Promise.all(movimientosRealizados.filter(x=>x.candidato?.modo==="REGISTRADO").map(async x=>{
         const clave=await claveAuditoriaMovimiento(x.perfil.id,ciclo);
         return mismoResumen(porClave.get(clave),resumenAplicado(x.candidato.movimiento)) ? null : x.perfil.id;

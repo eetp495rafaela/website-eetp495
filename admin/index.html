@@ -4974,7 +4974,16 @@
               <select id="asignarCursoEstudianteCiclo" required="">
                 <option value="">Cargando ciclos...</option>
               </select>
-              <small>Usá este campo para corregir estudiantes trasladados antes de que se registrara su ciclo.</small>
+              <small>Usá este campo para elegir el ciclo de la asignación o corregir una matrícula.</small>
+            </div>
+            <div class="campo-formulario campo-doble" id="campoMovimientoIngreso" hidden style="display:none">
+              <label for="asignarMovimientoIngreso">Movimiento</label>
+              <select id="asignarMovimientoIngreso" disabled>
+                <option value="">Sin registrar</option>
+                <option value="INGRESANTE">INGRESANTE</option>
+                <option value="DE_OTRA_ESCUELA">DE OTRA ESCUELA</option>
+              </select>
+              <small>Primera matrícula en la escuela: INGRESANTE en 1°; DE OTRA ESCUELA de 2° a 6°. Confirmá el ciclo lectivo.</small>
             </div>
           </div>
           <p class="mensaje-formulario" id="mensajeAsignarCursoEstudiante"></p>
@@ -5075,7 +5084,7 @@
       crossorigin="anonymous"
     ></script>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-    <script src="../assets/js/admin.js?v=estudiantes-ciclo-20261218-2" type="module"></script>
+    <script src="../assets/js/admin.js?v=ingresos-escuela-20261221" type="module"></script>
     <script
       src="../assets/js/listado-estudiantes-pdf.js?v=20261102-nunito-selector"
       type="module"
@@ -5089,7 +5098,7 @@
       type="module"
     ></script>
     <script
-      src="../assets/js/cambio-ciclo-estudiantes-admin.js?v=resumen-gestion-20261221"
+      src="../assets/js/cambio-ciclo-estudiantes-admin.js?v=ingresos-escuela-20261221"
       type="module"
     ></script>
     <script

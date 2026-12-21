@@ -2503,9 +2503,32 @@ match /resumen_movimientos_ciclo_estudiantes/{clave} {
           && d.keys().hasAll(["cicloDestino","estado"]))
       );
   }
+  // Primera matrícula: no se inventa un origen de promoción o repitencia.
+  function resumenIngresoValido() {
+    let d = request.resource.data;
+    let vigente = get(/databases/$(database)/documents/configuracion_institucional/ciclo_lectivo).data.cicloVigente;
+    return clave.matches("^[a-f0-9]{64}$")
+      && d.keys().hasAll(["cicloDestino","estado","tipo","cursoId"])
+      && d.cicloDestino is int && d.cicloDestino >= 2021 && d.cicloDestino <= 2100
+      && (d.cicloDestino == vigente || d.cicloDestino == vigente + 1)
+      && d.estado == "APLICADO"
+      && d.cursoId is string && d.cursoId.size() > 0 && d.cursoId.size() <= 200
+      && get(/databases/$(database)/documents/cursos/$(d.cursoId)).data.estado == "ACTIVO"
+      && (
+        (d.tipo == "INGRESANTE"
+          && d.keys().hasOnly(["cicloDestino","estado","tipo","cursoId"])
+          && get(/databases/$(database)/documents/cursos/$(d.cursoId)).data.anio in [1,"1"])
+        || (d.tipo == "DE_OTRA_ESCUELA"
+          && d.keys().hasOnly(["cicloDestino","estado","tipo","cursoId","cursoAnio"])
+          && d.keys().hasAll(["cursoAnio"])
+          && d.cursoAnio is int && d.cursoAnio >= 2 && d.cursoAnio <= 6
+          && get(/databases/$(database)/documents/cursos/$(d.cursoId)).data.anio in [d.cursoAnio,string(d.cursoAnio)])
+      );
+  }
   allow get, list: if esSoporte() || esGestionInstitucional();
-  allow create: if esSoporte() && resumenMovimientoValido();
+  allow create: if esSoporte() && (resumenMovimientoValido() || resumenIngresoValido());
   allow update: if esSoporte() && resumenMovimientoValido()
+    && !(resource.data.get("tipo","") in ["INGRESANTE","DE_OTRA_ESCUELA"])
     && request.resource.data.cicloDestino == resource.data.cicloDestino;
   allow delete: if false;
 }

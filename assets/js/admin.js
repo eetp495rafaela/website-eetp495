@@ -1,6 +1,7 @@
 import { validarPeriodos as validarPeriodosRecuperatorios } from "./recuperatorios-core.mjs";
 import { obtenerCicloVigente } from "./ciclo-lectivo.js";
 import { trasladarEstudianteEnCiclo } from "./movilidad-estudiantes-admin.mjs";
+import { tipoIngresoDisponible, asignarIngresante, editarIngresoAnticipado } from "./ingreso-estudiante-admin.mjs?v=ingresos-escuela-20261221";
 
 import {
   getApps,
@@ -108,6 +109,9 @@ const asignarCursoEstudianteGrupo = document.getElementById(
 const asignarCursoEstudianteCiclo = document.getElementById(
   "asignarCursoEstudianteCiclo",
 );
+
+const campoMovimientoIngreso = document.getElementById("campoMovimientoIngreso");
+const asignarMovimientoIngreso = document.getElementById("asignarMovimientoIngreso");
 
 const subtituloAsignarCursoEstudiante = document.getElementById(
   "subtituloAsignarCursoEstudiante",
@@ -564,6 +568,8 @@ let cicloLectivoVigenteEstudiantes = 0;
 let opcionesCicloLectivoEstudiantesInicializadas = false;
 let asignacionesCargadas = [];
 let estudianteEnAsignacion = null;
+let cicloVigenteAsignacion = null;
+let guardandoAsignacionCurso = false;
 let cursoEnEdicion = null;
 let asignacionEnEdicion = null;
 let usuarioEnEdicion = null;
@@ -619,7 +625,7 @@ function crearMapaAlumnosCalificacionesDesdeUsuarios(estudiantes) {
   return alumnos;
 }
 
-async function sincronizarAlumnosRegistroCalificacionesCursoActual(cursoId) {
+async function sincronizarAlumnosRegistroCalificacionesCursoActual(cursoId, cicloIngreso = null) {
   const idCurso = String(cursoId || "").trim();
 
   if (!idCurso || !usuarioSoporte) {
@@ -627,6 +633,9 @@ async function sincronizarAlumnosRegistroCalificacionesCursoActual(cursoId) {
   }
 
   const cicloLectivo = await obtenerCicloVigente(db);
+  if (cicloIngreso !== null && cicloIngreso !== cicloLectivo) {
+    return { actualizado: false, motivo: "CICLO_NO_VIGENTE" };
+  }
   const referenciaRegistro = doc(
     db,
     "calificaciones_taller",
@@ -651,7 +660,9 @@ async function sincronizarAlumnosRegistroCalificacionesCursoActual(cursoId) {
       id: documento.id,
       ...documento.data(),
     }))
-    .filter(usuarioEsAlumnoCursandoParaCalificaciones);
+    .filter(usuarioEsAlumnoCursandoParaCalificaciones)
+    .filter(usuario => cicloIngreso === null ||
+      (usuario.cicloLectivo == null || usuario.cicloLectivo === "" ? cicloLectivo : Number(usuario.cicloLectivo)) === cicloIngreso);
 
   await updateDoc(referenciaRegistro, {
     alumnos: crearMapaAlumnosCalificacionesDesdeUsuarios(estudiantes),
@@ -1539,7 +1550,27 @@ function cerrarModalEditarCurso() {
   document.body.style.overflow = "";
 }
 
+function actualizarOpcionMovimientoIngreso() {
+  if (!campoMovimientoIngreso || !asignarMovimientoIngreso) return;
+  const tipo=!asignarCursoEstudianteCiclo.disabled
+    ? tipoIngresoDisponible(estudianteEnAsignacion,Number(asignarCursoEstudianteAnio.value),Number(asignarCursoEstudianteCiclo.value),cicloVigenteAsignacion)
+    : null;
+  const disponible=Boolean(tipo);
+  campoMovimientoIngreso.hidden=!disponible;
+  campoMovimientoIngreso.style.display=disponible?"":"none";
+  asignarMovimientoIngreso.disabled=!disponible;
+  for (const opcion of asignarMovimientoIngreso.options) {
+    if (!opcion.value) continue;
+    opcion.disabled=opcion.value!==tipo;
+    opcion.hidden=opcion.disabled;
+  }
+  if(!disponible || asignarMovimientoIngreso.value!==tipo) asignarMovimientoIngreso.value="";
+}
+asignarCursoEstudianteAnio.addEventListener("change",actualizarOpcionMovimientoIngreso);
+asignarCursoEstudianteCiclo.addEventListener("change",actualizarOpcionMovimientoIngreso);
+
 async function abrirModalAsignarCursoEstudiante(estudiante) {
+  if (guardandoAsignacionCurso) return;
   const tipoVinculo = String(estudiante.tipoVinculo || "")
     .trim()
     .toUpperCase();
@@ -1567,6 +1598,8 @@ async function abrirModalAsignarCursoEstudiante(estudiante) {
   ===================================================== */
 
   estudianteEnAsignacion = estudiante;
+  cicloVigenteAsignacion = null;
+  if (asignarMovimientoIngreso) asignarMovimientoIngreso.value="";
 
   asignarCursoEstudianteCorreo.value = estudiante.correo || "";
 
@@ -1582,6 +1615,7 @@ async function abrirModalAsignarCursoEstudiante(estudiante) {
 
   mensajeAsignarCursoEstudiante.textContent = "";
   asignarCursoEstudianteCiclo.disabled = true;
+  actualizarOpcionMovimientoIngreso();
   asignarCursoEstudianteCiclo.replaceChildren(
     new Option("Cargando ciclos...", ""),
   );
@@ -1591,6 +1625,8 @@ async function abrirModalAsignarCursoEstudiante(estudiante) {
 
   try {
     const cicloVigente = await obtenerCicloVigente(db);
+    if (estudianteEnAsignacion !== estudiante) return;
+    cicloVigenteAsignacion=cicloVigente;
     const cicloGuardado = Number(estudiante.cicloLectivo);
     const ciclosDisponibles = new Set([
       cicloVigente,
@@ -1613,7 +1649,9 @@ async function abrirModalAsignarCursoEstudiante(estudiante) {
         : cicloVigente,
     );
     asignarCursoEstudianteCiclo.disabled = false;
+    actualizarOpcionMovimientoIngreso();
   } catch (error) {
+    if (estudianteEnAsignacion !== estudiante) return;
     console.error("No se pudieron cargar los ciclos lectivos:", error);
     mensajeAsignarCursoEstudiante.textContent =
       "No se pudo consultar el ciclo vigente. Cerrá y volvé a abrir la asignación.";
@@ -1624,8 +1662,11 @@ async function abrirModalAsignarCursoEstudiante(estudiante) {
   }
 }
 
-function cerrarModalAsignarCursoEstudiante() {
+function cerrarModalAsignarCursoEstudiante(forzar=false) {
+  if (guardandoAsignacionCurso && forzar!==true) return;
   estudianteEnAsignacion = null;
+  cicloVigenteAsignacion = null;
+  actualizarOpcionMovimientoIngreso();
 
   formAsignarCursoEstudiante.reset();
   mensajeAsignarCursoEstudiante.textContent = "";
@@ -1655,9 +1696,10 @@ modalAsignarCursoEstudiante.addEventListener("click", (event) => {
 formAsignarCursoEstudiante.addEventListener("submit", async (event) => {
   event.preventDefault();
 
-  if (!estudianteEnAsignacion) {
+  if (!estudianteEnAsignacion || guardandoAsignacionCurso) {
     return;
   }
+  const estudiante=estudianteEnAsignacion;
 
   const anio = Number(asignarCursoEstudianteAnio.value);
   const division = String(asignarCursoEstudianteDivision.value || "")
@@ -1668,6 +1710,14 @@ formAsignarCursoEstudiante.addEventListener("submit", async (event) => {
     .trim()
     .toUpperCase();
   const cicloLectivoAsignacion = Number(asignarCursoEstudianteCiclo.value);
+  const tipoIngreso = asignarMovimientoIngreso?.value || "";
+  const marcarIngreso = Boolean(tipoIngreso);
+
+  if (marcarIngreso && tipoIngresoDisponible(estudiante,anio,cicloLectivoAsignacion,cicloVigenteAsignacion)!==tipoIngreso) {
+    mensajeAsignarCursoEstudiante.textContent="Elegí el movimiento de primera matrícula correspondiente al año: INGRESANTE en 1°; DE OTRA ESCUELA de 2° a 6°.";
+    mensajeAsignarCursoEstudiante.className="mensaje-formulario error";
+    return;
+  }
 
   if (!anio || !division) {
     mensajeAsignarCursoEstudiante.textContent = "Completá año y división.";
@@ -1693,6 +1743,9 @@ formAsignarCursoEstudiante.addEventListener("submit", async (event) => {
     return;
   }
 
+  guardandoAsignacionCurso=true;
+  const btnGuardarAsignacion=formAsignarCursoEstudiante.querySelector('button[type="submit"]');
+  if (btnGuardarAsignacion) btnGuardarAsignacion.disabled=true;
   try {
     mensajeAsignarCursoEstudiante.textContent = "Verificando curso...";
     mensajeAsignarCursoEstudiante.className = "mensaje-formulario";
@@ -1722,37 +1775,48 @@ formAsignarCursoEstudiante.addEventListener("submit", async (event) => {
     }
 
     let avisoSincronizacionCalificaciones = "";
-    if (estudianteEnAsignacion.cursoId) {
-      const resultado = await trasladarEstudianteEnCiclo({
-        db, estudiante: estudianteEnAsignacion, curso, anio, division, grupoTaller,
-        actor: normalizarCorreo(usuarioSoporte.email),
-        sdk: { doc, runTransaction, serverTimestamp },
-      });
-      if (resultado.trasladado) {
-        avisoSincronizacionCalificaciones = "<p>Calificaciones trasladadas y nóminas actualizadas. Las asistencias históricas permanecen en sus clases originales.</p>";
-      } else if (resultado.actualizado) {
-        avisoSincronizacionCalificaciones = "<p>Grupo actualizado. Se conservan las calificaciones y asistencias anteriores.</p>";
+    if (estudiante.cursoId) {
+      const ingresoEditado=await editarIngresoAnticipado({db,estudiante,curso,anio,division,grupoTaller,
+        cicloDestino:cicloLectivoAsignacion,sdk:{doc,runTransaction,serverTimestamp}});
+      if (ingresoEditado.actualizado) {
+        avisoSincronizacionCalificaciones="<p>Ingreso actualizado. No se modificaron las calificaciones del ciclo vigente.</p>";
+      } else {
+        const resultado = await trasladarEstudianteEnCiclo({
+          db, estudiante, curso, anio, division, grupoTaller,
+          actor: normalizarCorreo(usuarioSoporte.email),
+          sdk: { doc, runTransaction, serverTimestamp },
+        });
+        if (resultado.trasladado) {
+          avisoSincronizacionCalificaciones = "<p>Calificaciones trasladadas y nóminas actualizadas. Las asistencias históricas permanecen en sus clases originales.</p>";
+        } else if (resultado.actualizado) {
+          avisoSincronizacionCalificaciones = "<p>Grupo actualizado. Se conservan las calificaciones y asistencias anteriores.</p>";
+        }
+
+        await updateDoc(doc(db, "usuarios", estudiante.correo), {
+          cicloLectivo: cicloLectivoAsignacion,
+          actualizadoEn: serverTimestamp(),
+        });
+      }
+    } else {
+      if (marcarIngreso) {
+        await asignarIngresante({db,estudianteId:estudiante.correo,cursoId:curso.id,division,grupoTaller,anio,tipo:tipoIngreso,
+          cicloDestino:cicloLectivoAsignacion,sdk:{doc,runTransaction,serverTimestamp}});
+      } else {
+        await updateDoc(doc(db, "usuarios", estudiante.correo), {
+          cursoId: curso.id,
+          cicloLectivo: cicloLectivoAsignacion,
+          cursoAnio: anio,
+          cursoDivision: division,
+          cursoNombre: curso.nombre || `${anio}º ${division}`,
+          grupoTaller: grupoTaller || null,
+          actualizadoEn: serverTimestamp(),
+        });
       }
 
-      await updateDoc(doc(db, "usuarios", estudianteEnAsignacion.correo), {
-        cicloLectivo: cicloLectivoAsignacion,
-        actualizadoEn: serverTimestamp(),
-      });
-    } else {
-      await updateDoc(doc(db, "usuarios", estudianteEnAsignacion.correo), {
-        cursoId: curso.id,
-        cicloLectivo: cicloLectivoAsignacion,
-        cursoAnio: anio,
-        cursoDivision: division,
-        cursoNombre: curso.nombre || `${anio}º ${division}`,
-        grupoTaller: grupoTaller || null,
-        actualizadoEn: serverTimestamp(),
-      });
-
-
       try {
-        const sincronizacion =
-          await sincronizarAlumnosRegistroCalificacionesCursoActual(curso.id);
+        const sincronizacion = marcarIngreso && cicloLectivoAsignacion !== cicloVigenteAsignacion
+          ? {actualizado:false}
+          : await sincronizarAlumnosRegistroCalificacionesCursoActual(curso.id,marcarIngreso?cicloLectivoAsignacion:null);
 
         if (sincronizacion.actualizado) {
           avisoSincronizacionCalificaciones =
@@ -1775,15 +1839,15 @@ formAsignarCursoEstudiante.addEventListener("submit", async (event) => {
 
     }
 
-    const nombreEstudiante = estudianteEnAsignacion.nombreCompleto;
+    const nombreEstudiante = estudiante.nombreCompleto;
 
-    cerrarModalAsignarCursoEstudiante();
+    cerrarModalAsignarCursoEstudiante(true);
 
     await Swal.fire({
       title: "Curso asignado",
       html: `
     <p><strong>${nombreEstudiante}</strong></p>
-    <p>${curso.nombre || `${anio}º ${division}`} · ${grupoTaller || "Exceptuado de Taller"} · Ciclo ${cicloLectivoAsignacion}</p>
+    <p>${curso.nombre || `${anio}º ${division}`} · ${grupoTaller || "Exceptuado de Taller"} · Ciclo ${cicloLectivoAsignacion}${marcarIngreso ? (tipoIngreso==="DE_OTRA_ESCUELA"?" · DE OTRA ESCUELA":" · INGRESANTE") : ""}</p>
     ${avisoSincronizacionCalificaciones}
   `,
       icon: "success",
@@ -1799,6 +1863,9 @@ formAsignarCursoEstudiante.addEventListener("submit", async (event) => {
         ? error.message
         : "No se pudo guardar la asignación. Revisá conexión o permisos.";
     mensajeAsignarCursoEstudiante.className = "mensaje-formulario error";
+  } finally {
+    guardandoAsignacionCurso=false;
+    if(btnGuardarAsignacion) btnGuardarAsignacion.disabled=false;
   }
 });
 
