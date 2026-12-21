@@ -14,9 +14,9 @@ import {
   revertirMovimientoCambioCiclo,
   revertirMovimientosCambioCiclo,
   sincronizarResumenesMovimientos,
-} from "./cambio-ciclo-movimientos-firestore.mjs?v=ingresantes-20261221";
+} from "./cambio-ciclo-movimientos-firestore.mjs?v=ingresos-escuela-20261221";
 
-import { COLECCION_RESUMEN_MOVIMIENTOS, resumenAplicado, mismoResumen, esResumenIngreso } from "./resumen-movimientos-gestion-core.mjs?v=ingresantes-20261221";
+import { COLECCION_RESUMEN_MOVIMIENTOS, resumenAplicado, mismoResumen, esResumenIngreso, etiquetaMovimiento } from "./resumen-movimientos-gestion-core.mjs?v=ingresos-escuela-20261221";
 
 import {
   getApp,
@@ -1299,13 +1299,13 @@ function renderizarMovimientosRealizados() {
     (!grupoActual || (perfil.grupoTaller || "SIN_GRUPO") === grupoActual) &&
     (!texto || normalizarBusquedaMovimiento(`${nombreEstudianteMovimiento(perfil)} ${perfil.correo || perfil.id}`).includes(texto))
   );
-  cuerpoMovimientos.innerHTML = visibles.length ? visibles.map(({perfil,candidato,motivo,ingresante}) => {
+  cuerpoMovimientos.innerHTML = visibles.length ? visibles.map(({perfil,candidato,motivo,ingresante,tipoIngreso}) => {
     const movimiento = candidato?.movimiento;
     const registrado = candidato?.modo === "REGISTRADO";
     const origen = registrado
       ? `<strong>${escaparHtml(etiquetaMatriculaMovimiento(movimiento.origen))}</strong><br><small>${escaparHtml(movimiento.origen.cicloLectivo)} · ${escaparHtml(etiquetaGrupoMovimiento(movimiento.origen.grupoTaller))}</small>`
       : ingresante ? '<span class="texto-secundario">Primera matrícula</span>' : '<span class="texto-secundario">Origen sin registrar</span>';
-    const badge = ingresante ? '<strong>INGRESANTE</strong>' : registrado
+    const badge = ingresante ? `<strong>${escaparHtml(etiquetaMovimiento(tipoIngreso || "INGRESANTE"))}</strong>` : registrado
       ? `<span class="movimiento-cambio-ciclo ${movimiento.tipo === "PROMOCION" ? "promocion" : "repitencia"}">${movimiento.tipo === "PROMOCION" ? "PROMOCIÓN" : "REPITENCIA"}</span>`
       : `<span class="texto-secundario">${motivo ? "Requiere revisión" : "Sin registro"}</span>`;
     return `<tr>
@@ -1362,9 +1362,9 @@ async function cargarMovimientosRealizados() {
     movimientosRealizados = (await Promise.all(candidatos.map(async perfil=>{
       const clave = await claveAuditoriaMovimiento(perfil.id,ciclo);
       const audit = auditoriaPorClave.get(clave);
-      return {...perfil,historialMovimientosCiclo:audit?.historialMovimientosCiclo,esIngresoCiclo:esResumenIngreso(porClave.get(clave),siguiente)};
+      return {...perfil,historialMovimientosCiclo:audit?.historialMovimientosCiclo,tipoIngresoCiclo:esResumenIngreso(porClave.get(clave),siguiente)?porClave.get(clave).tipo:null};
     }))).map(perfil=>{
-        if(perfil.esIngresoCiclo) return {perfil,candidato:null,ingresante:true,motivo:"No corresponde revertir un ingreso."};
+        if(perfil.tipoIngresoCiclo) return {perfil,candidato:null,ingresante:true,tipoIngreso:perfil.tipoIngresoCiclo,motivo:"No corresponde revertir un ingreso."};
         try {
           const candidato = identificarReversion(perfil,ciclo);
           if (!candidato) return {perfil,candidato:null,motivo:"La ficha no cumple los requisitos."};
