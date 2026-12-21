@@ -1,3 +1,4 @@
+import { cicloMatricula } from "./matricula-estudiantes-core.mjs";
 import { obtenerCicloVigente as obtenerCicloVigenteRec } from "./ciclo-lectivo.js";
 import { fase as faseRec, hoyArgentina as hoyRec, filtrarNomina, cursantes, validarCantidadRec, ordenarNominaRecVisible, ordenarRegistrosRecPersistencia } from "./recuperatorios-core.mjs?v=rec-09";
 import {
@@ -847,17 +848,11 @@ async function cargarEstudiantesParaClaseSira() {
     });
 
     const resultado = await getDocs(consultaEstudiantes);
-
-    console.log("Si.R.A. - Estudiantes encontrados:", resultado.size);
-
-    const estudiantes = [];
-
-    resultado.forEach((documento) => {
-      estudiantes.push({
-        id: documento.id,
-        ...documento.data(),
-      });
-    });
+    const vigente = await obtenerCicloVigenteRec(db);
+    if(fechaSiraDocente?.value!==fechaRec||claseSiraSeleccionada?.id!==clase.id)return;
+    if(cicloRec!==vigente)throw Error("El ciclo cambió. Volvé a consultar la clase.");
+    const estudiantes = resultado.docs.map(documento=>({id:documento.id,...documento.data()}))
+      .filter(alumno=>cicloMatricula(alumno,vigente)===cicloRec);
 
     estudiantes.sort((a, b) =>
       String(a.nombreCompleto || "").localeCompare(
