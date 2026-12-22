@@ -294,7 +294,7 @@ test("checkbox inicial sin selección y gate presente en cada portal", () => {
     const html = read(page + "/index.html");
     assert.match(html, /<body data-sesion-bloqueada="true"/);
     assert.match(html, /id="estadoSesionPortal"/);
-    assert.match(html, /proteger-portal\.js\?v=pwa-sesion-1/);
+    assert.match(html, /proteger-portal\.js\?v=pwa-sesion-2/);
   }
 });
 

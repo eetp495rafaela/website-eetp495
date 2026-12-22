@@ -808,7 +808,7 @@ async function verificarAccesoActual(user) {
   bloquearVista();
   try {
     if (navigator.onLine === false) {
-      bloquearVista("Sin conexión a Internet", "Reconectate para verificar tu acceso. No se recargará la pantalla.", true);
+      bloquearVista("Sin conexión a Internet", "Reconectate para verificar tu acceso. Si estabas guardando datos, esperá la confirmación; no cierres ni repitas la operación.", true);
       return;
     }
 
@@ -846,14 +846,14 @@ async function verificarAccesoActual(user) {
     }
     ultimaVerificacionServidor = Date.now();
     if (!cerrandoSesion && document.visibilityState !== "hidden" && navigator.onLine !== false) desbloquearVista();
-    else if (!cerrandoSesion && navigator.onLine === false) bloquearVista("Sin conexión a Internet", "Reconectate para continuar.", true);
+    else if (!cerrandoSesion && navigator.onLine === false) bloquearVista("Sin conexión a Internet", "Reconectate para continuar. Si estabas guardando datos, esperá la confirmación; no cierres ni repitas la operación.", true);
     reiniciarTemporizadorInactividad();
   } catch (error) {
     if (cerrandoSesion) return;
     if (error instanceof AccesoPortalError && !error.requiereCerrar && !autorizacionActual) {
       volverAlLogin(error.message);
     } else if (esErrorConexion(error, navigator.onLine)) {
-      bloquearVista("No se pudo verificar la conexión", "Reconectate y reintentá. Se conserva la pantalla abierta.", true);
+      bloquearVista("No se pudo verificar la conexión", "Reconectate y reintentá. Se conserva la pantalla abierta; esperá la confirmación de cualquier guardado pendiente.", true);
     } else {
       console.error("Error al verificar acceso:", error);
       await cerrarSesionPortal(error instanceof AccesoPortalError ? error.message : "No fue posible validar el acceso.");
@@ -892,7 +892,7 @@ window.addEventListener("focus", () => {
   }
 });
 window.addEventListener("offline", () => {
-  if (!cerrandoSesion) bloquearVista("Sin conexión a Internet", "Reconectate para continuar. No se recargará la pantalla.", true);
+  if (!cerrandoSesion) bloquearVista("Sin conexión a Internet", "Reconectate para continuar. Si estabas guardando datos, esperá la confirmación; no cierres ni repitas la operación.", true);
 });
 window.addEventListener("online", () => verificarAccesoActual(usuarioControl));
 window.addEventListener("storage", (evento) => {

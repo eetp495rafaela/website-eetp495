@@ -18,7 +18,7 @@
 
 ## Pendientes de los bloques siguientes
 
-El bloque 03 incorpora persistencia opcional y bloqueo de la vista al desconectar; no sustituye los controles de escrituras ya iniciadas de Firestore. El manejo final de actualizaciones de interfaz y las pruebas físicas/autenticadas siguen pendientes antes de publicar.
+Los bloques 03 y 04 incorporan persistencia opcional, bloqueo de la vista al desconectar y aviso de actualización sin recarga automática. El bloqueo no sustituye los controles de escrituras ya iniciadas de Firestore. Quedan pendientes las pruebas físicas y funcionales autenticadas por rol antes de publicar.
 
 Las pruebas de navegador y dispositivo físico son requisito para validar y fusionar la PR. No publicar ni editar reglas o datos productivos para simular casos.
 
@@ -30,5 +30,14 @@ Las pruebas de navegador y dispositivo físico son requisito para validar y fusi
 - Probar cierre manual, cambio de cuenta, expiración durante bloqueo, desactivación, modificación de asignaciones/vínculos/ciclo/rol y regreso de una pestaña antigua: debe bloquear y salir si cambió la autorización; la selección de rol guardada no otorga permisos.
 - Desconectar mientras un portal está abierto sin cambios pendientes; verificar que la pantalla se bloquea y al recuperar conexión revalida sin recrear la vista ni obligar a elegir Google si la autorización no cambió.
 - Con cuentas ficticias, verificar que la solicitud de acceso de alumnos conserva su flujo y nunca usa sesión persistente. Las cuentas autenticadas antes de esta versión, sin marca de sesión, requieren un nuevo ingreso una vez.
-- Verificar en especial que las operaciones ya iniciadas y las escrituras pendientes no se anuncien como confirmadas hasta la respuesta del backend. Este punto y la interfaz de actualización son pendientes del siguiente bloque: el bloqueo de la vista no cancela peticiones de Firestore ya enviadas.
+- Verificar en especial que las operaciones ya iniciadas y las escrituras pendientes no se anuncien como confirmadas hasta la respuesta del backend. La interfaz del bloque 04 advierte que se debe esperar confirmación y no repetir ni cerrar la operación; el bloqueo de la vista no cancela peticiones de Firestore ya enviadas. La prueba con escrituras requiere datos ficticios en un entorno autorizado.
 - Ejecutar las pruebas conjuntas: `node --test tests/publico/responsive-pwa.test.cjs tests/publico/pwa.test.cjs tests/publico/sesion-pwa.test.mjs`.
+
+
+## Bloque 04: actualización y validación real
+
+- Confirmado por el responsable en Linux Mint/Chrome: instalación, ventana independiente, ícono, ingreso adaptado en ventana angosta, página offline al detener el servidor local y sesión personal DOCENTE conservada tras cerrar todas las ventanas y volver a abrir la PWA. Todavía no se validó en teléfonos reales.
+- En cada publicación que deba anunciarse, incrementar la revisión de `CACHE_NAME` en sw.js y versionar los recursos JS/CSS modificados en HTML. No alterar el nombre del service worker ni añadir datos académicos al caché.
+- En una copia aislada, una vez que la versión con el aviso esté activa, cambiar temporalmente el comentario de sw.js para simular una nueva revisión, sin cambiar configuración de Firebase. Con una ventana abierta, la detección por foco, conexión o intervalo debe mostrar «Actualización disponible». Comprobar que no recarga, que no activa anticipadamente y que permite seguir leyendo sin cambios. Cerrar todas las pestañas/ventanas del mismo origen cuando no existan operaciones pendientes; al reabrir ya no debe mostrar el aviso. Restaurar el archivo temporal antes de sincronizar la copia.
+- La sesión válida se conserva cuando se reabre tras una actualización en el mismo origen; cerrar sesión manualmente debe impedir la entrada directa siguiente. Verificar ambas modalidades. La primera migración desde la versión no PWA requiere autenticación una vez.
+- Si falla la conexión durante una escritura, esperar la confirmación al volver a conectar. No repetir operaciones ni cerrar la aplicación hasta ver el resultado. No hay garantía de finalización si se cierra la pestaña o caduca la autenticación. No introducir persistencia de datos ni cambiar reglas de producción para esta prueba.

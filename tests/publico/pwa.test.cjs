@@ -43,7 +43,7 @@ for (const page of pages) {
   test(page + " vincula el mismo manifiesto y worker", () => {
     const html = read(page);
     const prefix = page.includes("/") ? "../" : "";
-    for (const file of ["manifest.webmanifest", "assets/img/pwa/apple-touch-icon.png", "assets/js/pwa.js?v=1"]) {
+    for (const file of ["manifest.webmanifest", "assets/img/pwa/apple-touch-icon.png", "assets/js/pwa.js?v=2"]) {
       assert.ok(html.includes(prefix + file), file);
       assert.ok(fs.existsSync(path.resolve(root, path.dirname(page), prefix + file.split("?")[0])));
     }
@@ -189,7 +189,7 @@ function setupPage({ ua = "Chrome/140", touch = 0, standalone = false, controls 
     addEventListener: (event, cb) => windowEvents[event] = cb };
   const navigator = { userAgent: ua, maxTouchPoints: touch,
     serviceWorker: { register(url, options) { registrations.push({ url, options }); return Promise.resolve(); } } };
-  const document = { currentScript: { src: site + "assets/js/pwa.js?v=1" },
+  const document = { currentScript: { src: site + "assets/js/pwa.js?v=2" },
     querySelectorAll: () => controls ? [element] : [] };
   vm.runInNewContext(read("assets/js/pwa.js"), { window, document, navigator, URL, console });
   return { windowEvents, buttonEvents, registrations, element, help, attrs };
@@ -239,6 +239,88 @@ test("Safari Mac ofrece instrucciones Dock; subpáginas y navegadores sin soport
   assert.match(page.help.textContent, /Agregar al Dock/);
   assert.equal(setupPage({ ua: "Firefox/140" }).element.hidden, true);
   assert.equal(setupPage({ controls: false }).windowEvents.beforeinstallprompt, undefined);
+});
+
+function setupUpdate({ active = true, waiting = false, installing = false } = {}) {
+  const callbacks = {}, workerCallbacks = {}, winEvents = {}, docEvents = {}, swEvents = {};
+  const notices = [];
+  let updates = 0, interval;
+  const worker = { state: "installing",
+    addEventListener(event, cb) { workerCallbacks[event] = cb; } };
+  const registration = {
+    active: active ? {} : null, waiting: waiting ? {} : null, installing: installing ? worker : null,
+    addEventListener(event, cb) { callbacks[event] = cb; },
+    async update() { updates++; }
+  };
+  const anchor = { before(node) { notices.push(node); } };
+  const window = { isSecureContext: true, location: { origin: new URL(origin).origin },
+    matchMedia: () => ({ matches: false, addEventListener() {} }),
+    addEventListener(event, cb) { winEvents[event] = cb; },
+    setInterval(cb, ms) { interval = { cb, ms }; } };
+  const document = {
+    currentScript: { src: origin + "assets/js/pwa.js?v=2" },
+    visibilityState: "visible", querySelectorAll: () => [],
+    querySelector: () => anchor, addEventListener(event, cb) { docEvents[event] = cb; },
+    createElement(tag) { return { tag, children: [], removed: false,
+      setAttribute(key, value) { this[key] = value; },
+      append(...items) { this.children.push(...items); },
+      remove() { this.removed = true; } }; }
+  };
+  const navigator = { online: true, onLine: true,
+    serviceWorker: { register: async () => registration,
+      addEventListener(event, cb) { swEvents[event] = cb; } } };
+  vm.runInNewContext(read("assets/js/pwa.js"), { window, document, navigator, URL, console, Date });
+  return { callbacks, workerCallbacks, winEvents, docEvents, swEvents, notices,
+    registration, worker, navigator, document, updates: () => updates, interval: () => interval };
+}
+
+test("actualizaciones: trabajador en espera avisa cómo actualizar sin perder trabajo", async () => {
+  const p = setupUpdate({ waiting: true });
+  await Promise.resolve();
+  assert.equal(p.notices.length, 1);
+  assert.equal(p.notices[0].role, "status");
+  assert.match(p.notices[0].children[0].textContent, /Actualización disponible/);
+  assert.match(p.notices[0].children[1].textContent, /verificá que los cambios estén guardados/);
+  assert.match(p.notices[0].children[1].textContent, /No se recargará automáticamente/);
+  await p.winEvents.focus();
+  assert.equal(p.updates(), 0);
+  p.registration.waiting = null;
+  p.swEvents.controllerchange();
+  assert.equal(p.notices[0].removed, true);
+});
+
+test("actualizaciones: no hay aviso en primera instalación, sí al instalar nueva versión", async () => {
+  const first = setupUpdate({ active: false, installing: true });
+  await Promise.resolve();
+  first.worker.state = "installed";
+  first.workerCallbacks.statechange();
+  assert.equal(first.notices.length, 0);
+  const p = setupUpdate();
+  await Promise.resolve();
+  p.registration.installing = p.worker;
+  p.callbacks.updatefound();
+  p.worker.state = "installed";
+  p.workerCallbacks.statechange();
+  p.workerCallbacks.statechange();
+  assert.equal(p.notices.length, 1);
+});
+
+test("actualizaciones: consulta con conexión y visibilidad; no recarga ni activa a la fuerza", async () => {
+  const p = setupUpdate();
+  await Promise.resolve();
+  assert.equal(p.interval().ms, 300000);
+  p.document.visibilityState = "hidden";
+  await p.docEvents.visibilitychange();
+  p.document.visibilityState = "visible";
+  p.navigator.onLine = false;
+  await p.winEvents.focus();
+  assert.equal(p.updates(), 0);
+  p.navigator.onLine = true;
+  await p.winEvents.online();
+  await p.winEvents.focus();
+  assert.equal(p.updates(), 1);
+  assert.doesNotMatch(read("assets/js/pwa.js"), /location\.reload\s*\(|skipWaiting\s*\(|postMessage\s*\(|window\.close\s*\(/);
+  assert.match(read("assets/js/proteger-portal.js"), /esperá la confirmación; no cierres ni repitas la operación/);
 });
 
 test("la pantalla offline no trae dependencias, formularios ni información de sesión", () => {

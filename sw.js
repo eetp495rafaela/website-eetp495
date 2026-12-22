@@ -5,7 +5,8 @@
  */
 const SCOPE = new URL(self.registration.scope);
 const CACHE_PREFIX = "eetp495-pwa-offline:" + SCOPE.href + ":";
-const CACHE_NAME = CACHE_PREFIX + "v1";
+// Incrementar esta revisión en cada publicación institucional que deba anunciarse.
+const CACHE_NAME = CACHE_PREFIX + "v2";
 const OFFLINE = new URL("offline.html", SCOPE).href;
 const ROUTES = new Set([
   "", "index.html", "login.html",

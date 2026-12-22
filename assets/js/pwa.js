@@ -95,12 +95,78 @@
     refresh();
   }
 
+  function observarActualizaciones(registration) {
+    if (!registration) return;
+    let aviso = null;
+    let ultimoChequeo = 0;
+    let consultando = false;
+
+    function mostrarAviso() {
+      if (aviso) return;
+      const ubicacion = document.querySelector(".portal-content > main") ||
+        document.querySelector(".login-card") || document.querySelector("main");
+      if (!ubicacion) return;
+      aviso = document.createElement("div");
+      aviso.className = "pwa-update-notice";
+      aviso.setAttribute("role", "status");
+      const titulo = document.createElement("strong");
+      titulo.textContent = "Actualización disponible";
+      const mensaje = document.createElement("p");
+      mensaje.textContent = "Terminá tu trabajo y verificá que los cambios estén guardados. Después cerrá todas las ventanas del portal y volvé a abrirlo. No se recargará automáticamente.";
+      aviso.append(titulo, mensaje);
+      ubicacion.before(aviso);
+    }
+
+    function revisarEspera() {
+      // No anunciar la primera instalación como si fuese una actualización.
+      if (registration.waiting && registration.active) mostrarAviso();
+    }
+
+    function observarInstalacion() {
+      const worker = registration.installing;
+      if (!worker) return;
+      worker.addEventListener("statechange", () => {
+        if (worker.state === "installed" && registration.active) mostrarAviso();
+      });
+    }
+
+    async function buscarActualizacion() {
+      if (document.visibilityState === "hidden" || navigator.onLine === false ||
+          registration.waiting || consultando || Date.now() - ultimoChequeo < 60000) return;
+      consultando = true;
+      ultimoChequeo = Date.now();
+      try {
+        await registration.update();
+        revisarEspera();
+      } catch (_) {
+        // Una interrupción de conexión no debe afectar el portal ni sus operaciones.
+      } finally {
+        consultando = false;
+      }
+    }
+
+    revisarEspera();
+    observarInstalacion();
+    registration.addEventListener("updatefound", observarInstalacion);
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (!registration.waiting && aviso) {
+        aviso.remove();
+        aviso = null;
+      }
+    });
+    document.addEventListener("visibilitychange", buscarActualizacion);
+    window.addEventListener("online", buscarActualizacion);
+    window.addEventListener("focus", buscarActualizacion);
+    window.setInterval(buscarActualizacion, 5 * 60 * 1000);
+  }
+
   if ("serviceWorker" in navigator) {
     // El nombre del worker nunca se versiona; el navegador gestiona su ciclo de vida.
     // updateViaCache none permite detectar cambios sin eludir el estado de espera.
     navigator.serviceWorker.register(workerUrl.href, {
       scope: new URL("./", workerUrl).pathname,
       updateViaCache: "none"
-    }).catch((error) => console.warn("PWA: registro no disponible:", error));
+    }).then(observarActualizaciones)
+      .catch((error) => console.warn("PWA: registro no disponible:", error));
   }
 })();
