@@ -35,3 +35,21 @@ test("la capa está limitada a móviles y no modifica colores, permisos ni visib
   assert.match(rules, /min-width: 44px;\s*min-height: 44px;/);
   assert.match(rules, /env\(safe-area-inset-bottom, 0px\)/);
 });
+
+test("el ingreso móvil compacto conserva el formulario, el contacto y el escritorio", () => {
+  const pathCss = "assets/css/portales/login-movil-pwa-2027.css";
+  const mobile = fs.readFileSync(path.join(root, pathCss), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.match(mobile, /^\s*@media \(max-width: 770px\) \{/);
+  const html = fs.readFileSync(path.join(root, "login.html"), "utf8");
+  assert.ok(html.includes(pathCss + "?v=1"));
+  assert.match(mobile, /\.login-story\s*\{\s*min-height: 0;/);
+  assert.match(mobile, /\.login-float\s*\{\s*position: static;/);
+  assert.match(mobile, /\.btn-acceso-estudiantes\s*\{\s*white-space: normal;/);
+  assert.match(mobile, /\.mensaje-login:empty/);
+  assert.match(html, /id="contacto-institucional"/);
+  assert.match(html, /id="btnGoogle"/);
+  assert.match(html, /id="mantenerSesionPersonal"/);
+  for (const page of pages.filter(p => p !== "login.html")) {
+    assert.ok(!fs.readFileSync(path.join(root, page), "utf8").includes(pathCss));
+  }
+});
