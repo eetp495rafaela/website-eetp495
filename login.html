@@ -35,6 +35,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <link rel="stylesheet" href="assets/css/portales/pwa-2027.css?v=1" />
     <script defer src="assets/js/pwa.js?v=1"></script>
+    <link rel="stylesheet" href="assets/css/portales/sesion-pwa-2027.css?v=1" />
     <link rel="stylesheet" href="assets/css/portales/responsive-pwa-2027.css?v=1" />
   </head>
   <body class="login-demo">
@@ -124,7 +125,7 @@
               Ingresá con la cuenta de Google autorizada por la escuela. El
               acceso a cada portal depende de los permisos de tu cuenta.
             </p>
-            <button class="google-button" id="btnGoogle" type="button">
+            <button class="google-button" id="btnGoogle" type="button" disabled>
               <span aria-hidden="true" class="google-g">G</span
               ><span>Ingresar con Google</span>
               <svg
@@ -142,6 +143,11 @@
                 <path d="m9 5 7 7-7 7"></path>
               </svg>
             </button>
+            <label class="sesion-personal-opcion">
+              <input type="checkbox" id="mantenerSesionPersonal" autocomplete="off" aria-describedby="ayudaSesionPersonal" />
+              <span>Mantener mi sesión iniciada en este dispositivo</span>
+            </label>
+            <p class="sesion-personal-ayuda" id="ayudaSesionPersonal">Solo en un dispositivo personal protegido. Disponible para docentes y estudiantes sin roles administrativos.</p>
             <p aria-live="polite" class="mensaje-login" role="status"></p>
             <div class="acceso-cta">
               <button
@@ -338,7 +344,7 @@
       defer="True"
       src="vista-2027/assets/js/login-integracion-2027.js"
     ></script>
-    <script src="assets/js/firebase-auth.js?v=preceptoria-temporal-2" type="module"></script>
+    <script src="assets/js/firebase-auth.js?v=pwa-sesion-1" type="module"></script>
     <script>
       document.addEventListener("DOMContentLoaded", () => {
         const vistaLogin = document.getElementById("vistaLogin");

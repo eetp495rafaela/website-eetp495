@@ -1,3 +1,5 @@
+import { gestorSesionPortal, permiteSesionPersonal, esErrorConexion } from "./sesion-portal.mjs?v=1";
+
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js";
 
 import {
@@ -12,6 +14,7 @@ import {
   onAuthStateChanged,
   setPersistence,
   browserSessionPersistence,
+  browserLocalPersistence,
   signOut,
 } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js";
 
@@ -19,6 +22,7 @@ import {
   getFirestore,
   doc,
   getDoc,
+  getDocFromServer,
   setDoc,
   serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
@@ -43,6 +47,12 @@ initializeAppCheck(app, {
 
 const auth = getAuth(app);
 const db = getFirestore(app);
+
+async function cerrarSesionLocal() {
+  gestorSesionPortal.cerrar(auth.currentUser);
+  await signOut(auth);
+  await setPersistence(auth, browserSessionPersistence);
+}
 
 const provider = new GoogleAuthProvider();
 
@@ -108,6 +118,11 @@ const PORTALES_POR_ROL = {
 ===================================================== */
 
 const boton = document.getElementById("btnGoogle");
+const mantenerSesionPersonal = document.getElementById("mantenerSesionPersonal");
+if (mantenerSesionPersonal) mantenerSesionPersonal.checked = false;
+let authInicializada = false;
+let intencionIngreso = null;
+let solicitudGoogleEnCurso = false;
 
 const mensaje = document.querySelector("#vistaLogin .mensaje-login");
 
@@ -194,7 +209,7 @@ function mostrarVistaLogin() {
   }
 
   if (boton) {
-    boton.disabled = false;
+    boton.disabled = !authInicializada;
   }
 }
 
@@ -331,6 +346,14 @@ function ingresarAlPortalDelRol(rol) {
     return;
   }
 
+  if (gestorSesionPortal.consultar(auth.currentUser).estado !== "vigente") {
+    cerrarSesionLocal().catch(console.error).finally(() => {
+      mostrarVistaLogin();
+      mostrarMensaje("Tu sesión finalizó. Ingresá nuevamente.");
+    });
+    return;
+  }
+
   guardarRolActivo(rolNormalizado);
 
   window.location.href = portal.url;
@@ -398,26 +421,21 @@ function construirSelectorRoles(perfil) {
 
 /* El permiso temporal se comprueba contra el registro original; no se añade al perfil. */
 async function tienePreceptoriaTemporal(correo) {
-  let vinculo;
-  try { vinculo = await getDoc(doc(db, "accesos_preceptoria_temporales", correo)); }
-  catch (error) { console.warn("Permiso temporal no disponible:", error.code || error); return false; }
-  if (!vinculo.exists() || !vinculo.data().reemplazoId) return false;
-  // Un reemplazo vencido o un documento temporal sin permisos de lectura
-  // nunca debe impedir el ingreso con el rol permanente DOCENTE.
-  let reemplazo;
   try {
-    reemplazo = await getDoc(doc(db, "reemplazos_docentes", vinculo.data().reemplazoId));
+    const vinculo = await getDocFromServer(doc(db, "accesos_preceptoria_temporales", correo));
+    if (!vinculo.exists() || !vinculo.data().reemplazoId) return { vigente: false, verificada: true };
+    const reemplazo = await getDocFromServer(doc(db, "reemplazos_docentes", vinculo.data().reemplazoId));
+    if (!reemplazo.exists()) return { vigente: false, verificada: true };
+    const r = reemplazo.data();
+    const hoy = new Date();
+    const fecha = [hoy.getFullYear(), String(hoy.getMonth()+1).padStart(2,"0"), String(hoy.getDate()).padStart(2,"0")].join("-");
+    return { vigente: r.tipoHorario === "PRECEPTORIA" && r.estado === "ACTIVO"
+      && normalizarCorreo(r.reemplazanteCorreo) === correo
+      && r.fechaDesde <= fecha && fecha <= r.fechaHasta, verificada: true };
   } catch (error) {
-    console.warn("No se pudo validar el reemplazo temporal; se conservan los roles permanentes:", error.code || error);
-    return false;
+    console.warn("No se pudo verificar el permiso temporal; no se habilita sesión personal:", error.code || error);
+    return { vigente: false, verificada: false };
   }
-  if (!reemplazo.exists()) return false;
-  const r = reemplazo.data();
-  const hoy = new Date();
-  const fecha = [hoy.getFullYear(), String(hoy.getMonth()+1).padStart(2,"0"), String(hoy.getDate()).padStart(2,"0")].join("-");
-  return r.tipoHorario === "PRECEPTORIA" && r.estado === "ACTIVO"
-    && normalizarCorreo(r.reemplazanteCorreo) === correo
-    && r.fechaDesde <= fecha && fecha <= r.fechaHasta;
 }
 
 async function validarPerfilUsuario(user) {
@@ -429,10 +447,10 @@ async function validarPerfilUsuario(user) {
 
   const referenciaUsuario = doc(db, "usuarios", correo);
 
-  const documentoUsuario = await getDoc(referenciaUsuario);
+  const documentoUsuario = await getDocFromServer(referenciaUsuario);
 
   if (!documentoUsuario.exists()) {
-    await signOut(auth);
+    await cerrarSesionLocal();
 
     throw new Error(
       "Esta cuenta no está autorizada. Comunícate con soportetecnico.tec495@gmail.com",
@@ -446,10 +464,15 @@ async function validarPerfilUsuario(user) {
     .toUpperCase();
 
   const roles = obtenerRolesPerfil(perfil);
-  if (roles.includes("DOCENTE") && !roles.includes("PRECEPTORIA") && await tienePreceptoriaTemporal(correo)) roles.push("PRECEPTORIA");
+  let temporalVerificada = true;
+  if (roles.includes("DOCENTE") && !roles.includes("PRECEPTORIA")) {
+    const temporal = await tienePreceptoriaTemporal(correo);
+    temporalVerificada = temporal.verificada;
+    if (temporal.vigente) roles.push("PRECEPTORIA");
+  }
 
   if (estado !== "ACTIVO") {
-    await signOut(auth);
+    await cerrarSesionLocal();
 
     throw new Error(
       `Tu cuenta no está habilitada. Estado actual: ${estado || "SIN ESTADO"}.`,
@@ -457,7 +480,7 @@ async function validarPerfilUsuario(user) {
   }
 
   if (!roles.length) {
-    await signOut(auth);
+    await cerrarSesionLocal();
 
     throw new Error("Tu cuenta no tiene ningún rol válido configurado.");
   }
@@ -474,6 +497,7 @@ async function validarPerfilUsuario(user) {
     estado,
 
     tipoVinculo: perfil.tipoVinculo || "",
+    permiteSesionPersonal: permiteSesionPersonal(perfil, roles, temporalVerificada),
   };
 }
 
@@ -481,15 +505,47 @@ async function validarPerfilUsuario(user) {
    PROCESAR LOGIN NORMAL
 ===================================================== */
 
-async function procesarUsuarioAutenticado(user) {
+async function procesarUsuarioAutenticado(user, esIngresoNuevo, quierePersonal) {
   mostrarMensaje("Verificando autorización...");
 
   try {
     eliminarRolActivo();
 
     const perfil = await validarPerfilUsuario(user);
+    if (auth.currentUser?.uid !== user.uid) return;
 
-    console.log("Perfil autorizado:", perfil);
+    const sesion = gestorSesionPortal.consultar(user);
+    if (!esIngresoNuevo && sesion.estado !== "vigente") {
+      await cerrarSesionLocal();
+      throw new Error("Tu sesión finalizó. Ingresá nuevamente.");
+    }
+    if (!esIngresoNuevo && sesion.modo === "personal" && !perfil.permiteSesionPersonal) {
+      await cerrarSesionLocal();
+      throw new Error("Tu cuenta requiere volver a ingresar por seguridad.");
+    }
+
+    // La credencial OAuth se obtiene siempre como sesión temporal.
+    // Solo después de validar el perfil completo se permite pasar a local.
+    if (esIngresoNuevo) {
+      if (!gestorSesionPortal.iniciar(user, "temporal")) {
+        await cerrarSesionLocal();
+        throw new Error("No se pudo guardar la sesión. Verificá la configuración de almacenamiento del navegador.");
+      }
+      if (quierePersonal && perfil.permiteSesionPersonal) {
+        try {
+          if (!gestorSesionPortal.iniciar(user, "personal")) throw new Error("Almacenamiento local no disponible");
+          await setPersistence(auth, browserLocalPersistence);
+        } catch (error) {
+          gestorSesionPortal.cerrar(user);
+          await setPersistence(auth, browserSessionPersistence);
+          if (!gestorSesionPortal.iniciar(user, "temporal")) {
+            await cerrarSesionLocal();
+            throw new Error("No se pudo establecer una sesión segura.");
+          }
+          console.warn("Se conserva la sesión temporal:", error);
+        }
+      }
+    }
 
     if (perfil.roles.length === 1) {
       const portal = PORTALES_POR_ROL[perfil.roles[0]];
@@ -508,6 +564,9 @@ async function procesarUsuarioAutenticado(user) {
     construirSelectorRoles(perfil);
   } catch (error) {
     console.error("Error de autorización:", error);
+    if (!esErrorConexion(error, navigator.onLine)) {
+      try { if (auth.currentUser?.uid === user.uid) await cerrarSesionLocal(); } catch (e) { console.warn(e); }
+    }
 
     mostrarVistaLogin();
 
@@ -523,7 +582,29 @@ async function procesarUsuarioAutenticado(user) {
    PERSISTENCIA
 ===================================================== */
 
-await setPersistence(auth, browserSessionPersistence);
+try {
+  await auth.authStateReady();
+  const usuarioRestaurado = auth.currentUser;
+  const sesion = gestorSesionPortal.consultar(usuarioRestaurado);
+  let avisoSesion = "";
+  if (usuarioRestaurado && sesion.estado !== "vigente") {
+    // No confiar en credenciales persistentes antiguas sin consentimiento y marca válida.
+    eliminarRolActivo();
+    desactivarModoSolicitud();
+    await cerrarSesionLocal();
+    avisoSesion = sesion.estado === "vencida" ? "Tu sesión finalizó por inactividad. Ingresá nuevamente." : "Ingresá nuevamente para establecer una sesión segura.";
+  }
+  if (sesion.estado === "vigente" && sesion.modo === "personal") desactivarModoSolicitud();
+  if (sesion.estado !== "vigente" || sesion.modo !== "personal") {
+    await setPersistence(auth, browserSessionPersistence);
+  }
+  authInicializada = true;
+  const aviso = new URLSearchParams(window.location.search).get("mensaje");
+  if (aviso || avisoSesion) mostrarMensaje(aviso || avisoSesion);
+} catch (error) {
+  console.error("No se pudo preparar la autenticación:", error);
+  mostrarMensaje("No se pudo preparar el ingreso seguro. Recargá la página.");
+}
 
 /* =====================================================
    BOTÓN LOGIN NORMAL
@@ -531,6 +612,21 @@ await setPersistence(auth, browserSessionPersistence);
 
 if (boton) {
   boton.addEventListener("click", async () => {
+    if (!authInicializada || intencionIngreso !== null) return;
+    // Recuperación de una cuenta ya autenticada tras un error de conexión:
+    // nunca abrir otro popup ni promover una sesión restaurada sin nueva aceptación.
+    if (auth.currentUser) {
+      if (gestorSesionPortal.consultar(auth.currentUser).estado === "vigente") {
+        boton.disabled = true;
+        await procesarUsuarioAutenticado(auth.currentUser, false, false);
+        return;
+      }
+      try { await cerrarSesionLocal(); } catch (error) {
+        mostrarMensaje("No se pudo cerrar la sesión anterior. Recargá la página.");
+      }
+      return;
+    }
+    intencionIngreso = mantenerSesionPersonal?.checked === true;
     desactivarModoSolicitud();
 
     eliminarRolActivo();
@@ -542,8 +638,12 @@ if (boton) {
     boton.disabled = true;
 
     try {
-      await signInWithPopup(auth, provider);
+      const resultado = await signInWithPopup(auth, provider);
+      if (auth.currentUser?.uid !== resultado.user.uid) throw new Error("La cuenta cambió durante el ingreso.");
+      await procesarUsuarioAutenticado(resultado.user, true, intencionIngreso === true);
+      intencionIngreso = null;
     } catch (error) {
+      intencionIngreso = null;
       console.error("Error Firebase:", error);
 
       if (error.code === "auth/popup-closed-by-user") {
@@ -567,6 +667,11 @@ if (boton) {
 
 if (btnGoogleSolicitud) {
   btnGoogleSolicitud.addEventListener("click", async () => {
+    if (!authInicializada || auth.currentUser) {
+      mostrarMensajeSolicitud("Volvé al ingreso y cerrá la sesión anterior antes de verificar otra cuenta.");
+      return;
+    }
+    solicitudGoogleEnCurso = true;
     activarModoSolicitud();
 
     eliminarRolActivo();
@@ -577,9 +682,15 @@ if (btnGoogleSolicitud) {
 
     try {
       const resultado = await signInWithPopup(auth, provider);
-
+      if (auth.currentUser?.uid !== resultado.user.uid ||
+          !gestorSesionPortal.iniciar(resultado.user, "temporal")) {
+        await cerrarSesionLocal();
+        throw new Error("No se pudo establecer una sesión temporal.");
+      }
       completarCorreoSolicitud(resultado.user);
+      solicitudGoogleEnCurso = false;
     } catch (error) {
+      solicitudGoogleEnCurso = false;
       console.error("Error al verificar el correo de la solicitud:", error);
 
       desactivarModoSolicitud();
@@ -868,7 +979,7 @@ if (btnVolverLoginSolicitud) {
 
     try {
       if (auth.currentUser) {
-        await signOut(auth);
+        await cerrarSesionLocal();
       }
     } catch (error) {
       console.error("Error al cerrar la identificación de solicitud:", error);
@@ -893,7 +1004,7 @@ if (btnElegirOtraCuenta) {
     mostrarMensajeSeleccionRol("");
 
     try {
-      await signOut(auth);
+      await cerrarSesionLocal();
 
       mostrarVistaLogin();
 
@@ -915,11 +1026,11 @@ if (btnElegirOtraCuenta) {
 ===================================================== */
 
 onAuthStateChanged(auth, async (user) => {
+  if (!authInicializada || intencionIngreso !== null || solicitudGoogleEnCurso) return;
   if (!user) {
-    if (!estaEnModoSolicitud()) {
-      mostrarVistaLogin();
-    }
-
+    try { await setPersistence(auth, browserSessionPersistence); }
+    catch (error) { authInicializada = false; mostrarMensaje("No se pudo preparar el ingreso seguro."); }
+    if (!estaEnModoSolicitud()) mostrarVistaLogin();
     return;
   }
 
@@ -931,6 +1042,11 @@ onAuthStateChanged(auth, async (user) => {
 
   if (estaEnModoSolicitud()) {
     try {
+      const sesion = gestorSesionPortal.consultar(user);
+      if (sesion.estado !== "vigente" || sesion.modo !== "temporal") {
+        await cerrarSesionLocal();
+        throw new Error("Verificá nuevamente tu cuenta de Google.");
+      }
       completarCorreoSolicitud(user);
     } catch (error) {
       console.error("Error al recuperar el correo de la solicitud:", error);
@@ -946,5 +1062,5 @@ onAuthStateChanged(auth, async (user) => {
       Funciona como hasta ahora.
     */
 
-  await procesarUsuarioAutenticado(user);
+  await procesarUsuarioAutenticado(user, false, false);
 });

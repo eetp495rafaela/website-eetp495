@@ -73,12 +73,20 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <link rel="stylesheet" href="../assets/css/portales/pwa-2027.css?v=1" />
     <script defer src="../assets/js/pwa.js?v=1"></script>
+    <link rel="stylesheet" href="../assets/css/portales/sesion-pwa-2027.css?v=1" />
     <link rel="stylesheet" href="../assets/css/portales/responsive-pwa-2027.css?v=1" />
   </head>
-  <body
+  <body data-sesion-bloqueada="true"
     class="portal-gestion-2027"
     data-roles-permitidos="PRECEPTORIA,SECRETARIA,ASISTENTE_ADMINISTRATIVO,DIRECCION"
   >
+    <div id="estadoSesionPortal">
+      <div>
+        <strong role="status" id="mensajeEstadoSesionPortal">Verificando acceso institucional…</strong>
+        <p id="detalleEstadoSesionPortal">Aguardá un momento.</p>
+        <button id="btnReintentarSesionPortal" type="button" hidden>Reintentar</button>
+      </div>
+    </div>
     <header class="topbar p27-original-header">
       <div class="logo">
         <img alt="Logo E.E.T.P. Nº 495" src="../vista-2027/assets/img/logo-navidad.webp" />
@@ -2222,7 +2230,7 @@
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.26.26" integrity="sha384-YSynQEAHJheMtXcWX0UbcX9moVoO5lqUapIunmQ0nJIYuYW3CdpHh4ckF/Loiasx" crossorigin="anonymous"></script>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
     <script
-      src="../assets/js/proteger-portal.js?v=preceptoria-temporal-1"
+      src="../assets/js/proteger-portal.js?v=pwa-sesion-1"
       type="module"
     ></script>
     <script

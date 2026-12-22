@@ -18,6 +18,17 @@
 
 ## Pendientes de los bloques siguientes
 
-La instalación no modifica aún la persistencia de Firebase Authentication ni el cierre de sesión. Tampoco sustituye los controles de conectividad y escritura de Firestore dentro de una vista ya abierta: comprobar y resolver esa situación antes de publicar la PWA. El manejo de actualizaciones de interfaz y los casos de inactividad, bloqueo/desbloqueo, usuarios desactivados, cambio de rol, cierre de sesión y cuenta institucional/Google en iOS y Android se validarán en los bloques siguientes.
+El bloque 03 incorpora persistencia opcional y bloqueo de la vista al desconectar; no sustituye los controles de escrituras ya iniciadas de Firestore. El manejo final de actualizaciones de interfaz y las pruebas físicas/autenticadas siguen pendientes antes de publicar.
 
 Las pruebas de navegador y dispositivo físico son requisito para validar y fusionar la PR. No publicar ni editar reglas o datos productivos para simular casos.
+
+## Bloque 03: sesión personal y seguridad
+
+- En inicio de sesión, comprobar que la opción se ofrece desmarcada. Elegirla solo para un dispositivo de prueba personal protegido.
+- Verificar con cuenta ficticia autorizada DOCENTE, DOCENTE_APOYO y ALUMNO: cerrar y abrir aplicación, validar que no vuelve a pedir Google mientras la sesión sea válida; verificar que no se extiende por una simple recarga o desbloqueo y que el límite es 12 h de inactividad real.
+- Sin seleccionar la opción, verificar 15 min de inactividad y pérdida de sesión al cerrar la sesión de navegación; comprobar lo mismo en roles de Soporte/Gestión y cuentas DOCENTE con rol privilegiado o Preceptoría temporal, incluso con la opción seleccionada. Firebase sincroniza las sesiones locales entre pestañas del mismo origen: no asumir aislamiento entre instalaciones del mismo navegador.
+- Probar cierre manual, cambio de cuenta, expiración durante bloqueo, desactivación, modificación de asignaciones/vínculos/ciclo/rol y regreso de una pestaña antigua: debe bloquear y salir si cambió la autorización; la selección de rol guardada no otorga permisos.
+- Desconectar mientras un portal está abierto sin cambios pendientes; verificar que la pantalla se bloquea y al recuperar conexión revalida sin recrear la vista ni obligar a elegir Google si la autorización no cambió.
+- Con cuentas ficticias, verificar que la solicitud de acceso de alumnos conserva su flujo y nunca usa sesión persistente. Las cuentas autenticadas antes de esta versión, sin marca de sesión, requieren un nuevo ingreso una vez.
+- Verificar en especial que las operaciones ya iniciadas y las escrituras pendientes no se anuncien como confirmadas hasta la respuesta del backend. Este punto y la interfaz de actualización son pendientes del siguiente bloque: el bloqueo de la vista no cancela peticiones de Firestore ya enviadas.
+- Ejecutar las pruebas conjuntas: `node --test tests/publico/responsive-pwa.test.cjs tests/publico/pwa.test.cjs tests/publico/sesion-pwa.test.mjs`.
