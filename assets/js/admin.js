@@ -1,5 +1,5 @@
 import { hayMovimientosDeSalida } from "./matricula-proteccion-registro.mjs";
-import { cicloMatricula, activoCursando, datosMatricula, evaluarAsignacion, revisarIdentidades, clasificarIngreso } from "./matricula-estudiantes-core.mjs";
+import { cicloMatricula, activoCursando, matriculaInicial, datosMatricula, evaluarAsignacion, revisarIdentidades, clasificarIngreso } from "./matricula-estudiantes-core.mjs";
 import { validarPeriodos as validarPeriodosRecuperatorios } from "./recuperatorios-core.mjs";
 import { obtenerCicloVigente } from "./ciclo-lectivo.js";
 import { cambiarSeccionEstudiante } from "./cambio-seccion-estudiantes.mjs?v=matricula-20261221";
@@ -568,6 +568,8 @@ let usuariosCargados = [];
 let estudiantesCargados = [];
 let cicloLectivoVigenteEstudiantes = 0;
 let opcionesCicloLectivoEstudiantesInicializadas = false;
+const CURSO_SIN_ASIGNAR = "__SIN_ASIGNAR__";
+let cicloFiltroAntesSinAsignar = null;
 let asignacionesCargadas = [];
 let estudianteEnAsignacion = null;
 let cicloVigenteAsignacion = null;
@@ -1341,7 +1343,35 @@ function aplicarFiltrosUsuarios() {
   renderizarUsuarios(usuariosFiltrados);
 }
 
+function estudianteSinAsignar(estudiante) {
+  return matriculaInicial(estudiante) &&
+    !String(estudiante.cursoNombre || "").trim();
+}
+
+function sincronizarFiltroCicloSinAsignar() {
+  if (!filtroCicloLectivoEstudiante || !filtroCursoEstudiante) return;
+
+  if (filtroCursoEstudiante.value === CURSO_SIN_ASIGNAR) {
+    if (cicloFiltroAntesSinAsignar === null) {
+      cicloFiltroAntesSinAsignar = filtroCicloLectivoEstudiante.value;
+    }
+    // La primera matrícula todavía no tiene por qué pertenecer a un ciclo.
+    filtroCicloLectivoEstudiante.value = "";
+    filtroCicloLectivoEstudiante.disabled = true;
+  } else {
+    filtroCicloLectivoEstudiante.disabled = false;
+    if (cicloFiltroAntesSinAsignar !== null) {
+      const disponibles = Array.from(filtroCicloLectivoEstudiante.options);
+      filtroCicloLectivoEstudiante.value = disponibles.some(
+        (opcion) => opcion.value === cicloFiltroAntesSinAsignar,
+      ) ? cicloFiltroAntesSinAsignar : "";
+      cicloFiltroAntesSinAsignar = null;
+    }
+  }
+}
+
 function aplicarFiltrosEstudiantes() {
+  sincronizarFiltroCicloSinAsignar();
   const textoBusqueda = String(buscarEstudiante?.value || "")
     .trim()
     .toLowerCase();
@@ -1371,8 +1401,9 @@ function aplicarFiltrosEstudiantes() {
       nombre.includes(textoBusqueda) ||
       correo.includes(textoBusqueda);
 
-    const coincideCurso =
-      !cursoSeleccionado || cursoNombre === cursoSeleccionado;
+    const coincideCurso = cursoSeleccionado === CURSO_SIN_ASIGNAR
+      ? estudianteSinAsignar(estudiante)
+      : !cursoSeleccionado || cursoNombre === cursoSeleccionado;
 
     const coincideCiclo =
       !cicloSeleccionado ||
@@ -4674,6 +4705,9 @@ function obtenerCicloLectivoDelEstudiante(estudiante) {
     return ciclo;
   }
 
+  // Un alta sin matrícula no tiene ciclo asignado. No inferir el vigente.
+  if (estudianteSinAsignar(estudiante)) return null;
+
   // Compatibilidad con perfiles creados antes de guardar el ciclo lectivo.
   return cicloLectivoVigenteEstudiantes;
 }
@@ -4725,8 +4759,10 @@ function cargarOpcionesFiltroCursosEstudiantes() {
     }),
   );
 
-  filtroCursoEstudiante.innerHTML =
-    '<option value="">Todos los cursos</option>';
+  filtroCursoEstudiante.replaceChildren(
+    new Option("Todos los cursos", ""),
+    new Option("Sin asignar", CURSO_SIN_ASIGNAR),
+  );
 
   cursosDisponibles.forEach((cursoNombre) => {
     const opcion = document.createElement("option");
@@ -4737,7 +4773,8 @@ function cargarOpcionesFiltroCursosEstudiantes() {
     filtroCursoEstudiante.appendChild(opcion);
   });
 
-  if (cursosDisponibles.includes(cursoSeleccionadoActual)) {
+  if (cursoSeleccionadoActual === CURSO_SIN_ASIGNAR ||
+      cursosDisponibles.includes(cursoSeleccionadoActual)) {
     filtroCursoEstudiante.value = cursoSeleccionadoActual;
   }
 }
