@@ -329,3 +329,17 @@ test("la pantalla offline no trae dependencias, formularios ni información de s
   assert.match(html, /location\.reload\(\)/);
   assert.doesNotMatch(html, /<form|<script\s+src|<link\s+href|localStorage|sessionStorage|firebase/i);
 });
+
+test("portales móviles: controles auxiliares quedan fuera del área de trabajo y metadatos compatibles", () => {
+  const css = read("assets/css/portales/pwa-2027.css");
+  const mobile = css.slice(css.lastIndexOf("@media (max-width: 770px)"));
+  assert.match(mobile, /\[data-rol-permitido\].* > \.float-stack\s*\{\s*position: static;/);
+  assert.match(mobile, /\.p27-whatsapp\s*\{\s*position: static;/);
+  assert.match(mobile, /#btnArriba\.btn-arriba\s*\{\s*position: static !important;/);
+  for (const page of pages) {
+    const html = read(page);
+    assert.match(html, /name="mobile-web-app-capable" content="yes"/);
+    assert.match(html, /name="apple-mobile-web-app-capable" content="yes"/);
+    assert.ok(html.includes("assets/css/portales/pwa-2027.css?v=3"));
+  }
+});

@@ -70,3 +70,30 @@ html[data-public-theme="dark"] .pwa-update-notice {
   background: #203d5a;
   color: #eaf4ff;
 }
+
+/* En portales angostos, ningún control flotante debe cubrir una tabla,
+   una calificación o una acción de guardado. El contacto y Volver arriba
+   siguen disponibles después del contenido; escritorio no cambia. */
+@media (max-width: 770px) {
+  body:is([data-rol-permitido], [data-roles-permitidos]) > .float-stack {
+    position: static;
+    flex-direction: row;
+    justify-content: flex-end;
+    padding: 8px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+  body:is([data-rol-permitido], [data-roles-permitidos]) > .float-stack .float-top:not(.show) {
+    display: none;
+  }
+  body:is(.portal-soporte-2027, .portal-gestion-2027) > .floating.p27-whatsapp {
+    position: static;
+    display: grid;
+    margin: 8px 16px calc(16px + env(safe-area-inset-bottom, 0px)) auto;
+  }
+  body:is(.portal-soporte-2027, .portal-gestion-2027) > #btnArriba.btn-arriba {
+    position: static !important;
+    margin: 8px 16px 0 auto;
+  }
+  body:is(.portal-soporte-2027, .portal-gestion-2027) > #btnArriba.btn-arriba:not(.mostrar) {
+    display: none;
+  }
+}
