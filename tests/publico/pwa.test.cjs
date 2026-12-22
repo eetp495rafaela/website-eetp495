@@ -1,0 +1,249 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const root = path.resolve(__dirname, "../..");
+const read = (name) => fs.readFileSync(path.join(root, name), "utf8");
+const manifest = JSON.parse(read("manifest.webmanifest"));
+const pages = [
+  "index.html", "login.html", "admin/index.html", "alumnos/index.html", "docentes/index.html",
+  "docentes-apoyo/index.html", "gestion/index.html", "vista-2027/calendario.html",
+  "vista-2027/escuela.html", "vista-2027/inscripciones.html", "vista-2027/novedades.html",
+  "vista-2027/plan-estudios.html", "vista-2027/proyectos.html"
+];
+const origin = "https://example.test/";
+
+test("manifiesto único con inicio en login e identidad estable en raíz y subruta", () => {
+  assert.equal(manifest.id, "./");
+  assert.equal(manifest.scope, "./");
+  assert.equal(manifest.start_url, "./login.html");
+  assert.equal(manifest.display, "standalone");
+  assert.equal(manifest.lang, "es-AR");
+  for (const site of [origin, origin + "website-eetp495/"]) {
+    const url = new URL("manifest.webmanifest", site);
+    assert.equal(new URL(manifest.id, url).href, site);
+    assert.equal(new URL(manifest.start_url, url).href, site + "login.html");
+  }
+});
+
+test("íconos PNG reales de 192, 512, maskable y Apple 180 px", () => {
+  const icons = [...manifest.icons, { src: "assets/img/pwa/apple-touch-icon.png", sizes: "180x180", purpose: "apple" }];
+  assert.equal(manifest.icons.filter((icon) => icon.purpose === "maskable").length, 1);
+  for (const icon of icons) {
+    const png = fs.readFileSync(path.join(root, icon.src));
+    assert.equal(png.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
+    assert.equal(png.subarray(12, 16).toString(), "IHDR");
+    assert.equal(png.readUInt32BE(16) + "x" + png.readUInt32BE(20), icon.sizes);
+  }
+});
+
+for (const page of pages) {
+  test(page + " vincula el mismo manifiesto y worker", () => {
+    const html = read(page);
+    const prefix = page.includes("/") ? "../" : "";
+    for (const file of ["manifest.webmanifest", "assets/img/pwa/apple-touch-icon.png", "assets/js/pwa.js?v=1"]) {
+      assert.ok(html.includes(prefix + file), file);
+      assert.ok(fs.existsSync(path.resolve(root, path.dirname(page), prefix + file.split("?")[0])));
+    }
+    assert.equal((html.match(/rel="manifest"/g) || []).length, 1);
+    assert.equal((html.match(/rel="apple-touch-icon"/g) || []).length, 1);
+    if (!page.startsWith("vista-2027/")) {
+      assert.match(html, /data-pwa-install hidden/);
+      assert.match(html, /<button type="button" class="pwa-install-button" data-pwa-install-button/);
+      assert.equal((html.match(/id="pwa-install-help"/g) || []).length, 1);
+    }
+  });
+}
+
+function setupWorker(scope = origin) {
+  const listeners = {};
+  const fetches = [];
+  const stored = new Map();
+  const deleted = [];
+  let networkError = false;
+  let offlineResponse = new Response("Pantalla offline", { headers: { "Content-Type": "text/html" } });
+  const self = { registration: { scope }, addEventListener: (event, cb) => listeners[event] = cb };
+  const fetch = async (request, options) => {
+    fetches.push({ url: typeof request === "string" ? request : request.url, options });
+    if (networkError) throw new Error("Sin conexión");
+    if (typeof request === "string") return offlineResponse;
+    return new Response("Servidor");
+  };
+  const caches = {
+    open: async (name) => {
+      if (!stored.has(name)) stored.set(name, new Map());
+      const entries = stored.get(name);
+      return { put: async (url, value) => entries.set(url, value), match: async (url) => entries.get(url) };
+    },
+    keys: async () => [...stored.keys()],
+    delete: async (name) => { deleted.push(name); return stored.delete(name); }
+  };
+  vm.runInNewContext(read("sw.js"), { self, URL, fetch, caches, Response });
+  const lifecycle = (name) => {
+    let promise;
+    listeners[name]({ waitUntil: (value) => promise = value });
+    return promise;
+  };
+  const navigate = (url, overrides = {}) => {
+    let response;
+    listeners.fetch({ request: { url, method: "GET", mode: "navigate", ...overrides },
+      respondWith: (value) => response = value });
+    return response;
+  };
+  return {
+    navigate, lifecycle, fetches, stored, deleted,
+    offline() { networkError = true; },
+    setOfflineResponse(value) { offlineResponse = value; }
+  };
+}
+
+test("SW solo instala un recurso público estático y omite credenciales", async () => {
+  const worker = setupWorker();
+  await worker.lifecycle("install");
+  assert.equal(worker.stored.size, 1);
+  const cache = [...worker.stored.values()][0];
+  assert.deepEqual([...cache.keys()], [origin + "offline.html"]);
+  assert.equal(worker.fetches[0].options.credentials, "omit");
+  assert.equal(worker.fetches[0].options.cache, "no-store");
+});
+
+test("SW rechaza instalación si el recurso offline no es HTML correcto", async () => {
+  const worker = setupWorker();
+  worker.setOfflineResponse(new Response("Error", { status: 404 }));
+  await assert.rejects(worker.lifecycle("install"));
+  assert.equal(worker.stored.size, 0);
+});
+
+test("SW consulta red para cada página y nunca persiste respuestas de usuario", async () => {
+  const worker = setupWorker();
+  await worker.lifecycle("install");
+  for (const page of pages) {
+    const response = await worker.navigate(origin + page);
+    assert.equal(await response.text(), "Servidor");
+    assert.equal(worker.fetches.at(-1).options.cache, "no-store");
+  }
+  assert.deepEqual([...worker.stored.values()][0].size, 1);
+});
+
+test("SW permite navegación offline solo a pantalla estática en raíz y subruta", async () => {
+  for (const site of [origin, origin + "website-eetp495/"]) {
+    const worker = setupWorker(site);
+    await worker.lifecycle("install");
+    worker.offline();
+    const response = await worker.navigate(site + "docentes/?ciclo=2027");
+    assert.equal(await response.text(), "Pantalla offline");
+    assert.equal(worker.navigate(origin + "otro/"), undefined);
+  }
+});
+
+test("SW no intercepta Firebase, OAuth, PDF, recursos, métodos de escritura ni otros sitios", async () => {
+  const worker = setupWorker();
+  for (const [url, overrides] of [
+    [origin + "__/auth/handler", {}],
+    ["https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp", {}],
+    ["https://firestore.googleapis.com/v1/projects/ejemplo/databases", {}],
+    [origin + "assets/pdfs/plan.pdf", {}],
+    [origin + "assets/js/proteger-portal.js", {}],
+    [origin + "login.html", { method: "POST" }],
+    [origin + "docentes/", { mode: "cors" }],
+    ["https://otro.example.test/docentes/", {}]
+  ]) assert.equal(worker.navigate(url, overrides), undefined);
+  assert.equal(worker.fetches.length, 0);
+});
+
+test("SW elimina exclusivamente sus cachés antiguos, no los de otros módulos o subrutas", async () => {
+  const worker = setupWorker();
+  await worker.lifecycle("install");
+  const prefix = "eetp495-pwa-offline:" + origin + ":";
+  worker.stored.set(prefix + "v0", new Map());
+  worker.stored.set("otra-app", new Map());
+  worker.stored.set("eetp495-pwa-offline:" + origin + "sub/:v0", new Map());
+  await worker.lifecycle("activate");
+  assert.deepEqual(worker.deleted, [prefix + "v0"]);
+  assert.equal(worker.stored.size, 3);
+});
+
+test("SW desacopla actualizaciones de operaciones abiertas; si se purga caché falla sin datos", async () => {
+  assert.doesNotMatch(read("sw.js"), /\bskipWaiting\s*\(|\bclients\.claim\s*\(/);
+  const worker = setupWorker();
+  worker.offline();
+  const response = await worker.navigate(origin + "login.html");
+  assert.equal(response.status, 503);
+});
+
+function setupPage({ ua = "Chrome/140", touch = 0, standalone = false, controls = true, secure = true,
+  site = origin } = {}) {
+  const windowEvents = {}, buttonEvents = {}, registrations = [], attrs = new Map();
+  const element = { hidden: true };
+  const help = { hidden: true, textContent: "" };
+  const button = {
+    disabled: false,
+    setAttribute(name, value) { attrs.set(name, value); },
+    addEventListener(name, cb) { buttonEvents[name] = cb; }
+  };
+  element.querySelector = (selector) => selector.includes("button") ? button : help;
+  const window = { isSecureContext: secure, location: { origin: new URL(site).origin },
+    matchMedia: () => ({ matches: standalone, addEventListener() {} }),
+    addEventListener: (event, cb) => windowEvents[event] = cb };
+  const navigator = { userAgent: ua, maxTouchPoints: touch,
+    serviceWorker: { register(url, options) { registrations.push({ url, options }); return Promise.resolve(); } } };
+  const document = { currentScript: { src: site + "assets/js/pwa.js?v=1" },
+    querySelectorAll: () => controls ? [element] : [] };
+  vm.runInNewContext(read("assets/js/pwa.js"), { window, document, navigator, URL, console });
+  return { windowEvents, buttonEvents, registrations, element, help, attrs };
+}
+
+test("registro SW con scope relativo y sin caché del script de actualización", () => {
+  for (const site of [origin, origin + "website-eetp495/"]) {
+    const page = setupPage({ site });
+    assert.equal(page.registrations[0].url, site + "sw.js");
+    assert.equal(page.registrations[0].options.scope, new URL(site).pathname);
+    assert.equal(page.registrations[0].options.updateViaCache, "none");
+  }
+  assert.equal(setupPage({ secure: false }).registrations.length, 0);
+});
+
+test("Chromium: botón solo con oferta nativa y prompt de un solo uso", async () => {
+  const page = setupPage();
+  let prompts = 0, prevented = 0;
+  assert.equal(page.element.hidden, true);
+  page.windowEvents.beforeinstallprompt({
+    preventDefault() { prevented++; }, prompt() { prompts++; },
+    userChoice: Promise.resolve({ outcome: "accepted" })
+  });
+  assert.equal(page.element.hidden, false);
+  await page.buttonEvents.click();
+  await page.buttonEvents.click();
+  assert.equal(prevented, 1);
+  assert.equal(prompts, 1);
+  assert.equal(page.element.hidden, true);
+});
+
+test("iPhone/iPad: instrucciones nativas; en modo instalado no se ofrece instalar", async () => {
+  const page = setupPage({ ua: "iPhone Safari/604.1" });
+  assert.equal(page.element.hidden, false);
+  await page.buttonEvents.click();
+  assert.match(page.help.textContent, /Compartir.*Agregar a pantalla de inicio/);
+  assert.equal(page.attrs.get("aria-expanded"), "true");
+  await page.buttonEvents.click();
+  assert.equal(page.help.hidden, true);
+  assert.equal(setupPage({ ua: "iPhone Safari/604.1", standalone: true }).element.hidden, true);
+  assert.equal(setupPage({ ua: "Macintosh Safari/604.1", touch: 5 }).element.hidden, false);
+});
+
+test("Safari Mac ofrece instrucciones Dock; subpáginas y navegadores sin soporte no fuerzan instalación", async () => {
+  const page = setupPage({ ua: "Macintosh Safari/605.1" });
+  await page.buttonEvents.click();
+  assert.match(page.help.textContent, /Agregar al Dock/);
+  assert.equal(setupPage({ ua: "Firefox/140" }).element.hidden, true);
+  assert.equal(setupPage({ controls: false }).windowEvents.beforeinstallprompt, undefined);
+});
+
+test("la pantalla offline no trae dependencias, formularios ni información de sesión", () => {
+  const html = read("offline.html");
+  assert.match(html, /Sin conexión a Internet/);
+  assert.match(html, /location\.reload\(\)/);
+  assert.doesNotMatch(html, /<form|<script\s+src|<link\s+href|localStorage|sessionStorage|firebase/i);
+});

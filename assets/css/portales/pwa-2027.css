@@ -1,0 +1,49 @@
+/* Instalación opcional: misma identidad; sin modificar controles existentes. */
+.pwa-install[hidden], .pwa-install [hidden] {
+  display: none !important;
+}
+.pwa-install {
+  max-width: 100%;
+  min-width: 0;
+}
+.pwa-install .pwa-install-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  max-width: 100%;
+  border: 1px solid #c5d8ec;
+  border-radius: 9px;
+  background: #edf5ff;
+  color: #194879;
+  padding: 8px 12px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 750;
+  line-height: 1.3;
+  text-align: center;
+  text-decoration: none;
+  white-space: normal;
+  cursor: pointer;
+}
+.pwa-install .pwa-install-button:hover { background: #dbeaff; }
+.pwa-install .pwa-install-button:focus-visible { outline: 3px solid #e8b567; outline-offset: 2px; }
+.pwa-install .pwa-install-help {
+  margin: 8px 0 2px;
+  padding: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.sidebar .pwa-install { width: 100%; }
+.sidebar .pwa-install-button, .login-demo .pwa-install-button { width: 100%; }
+.login-demo .pwa-install { margin-top: 14px; }
+.footer .pwa-install { margin-top: 12px; }
+.footer .pwa-install-help { color: inherit; }
+html[data-public-theme="dark"] .pwa-install .pwa-install-button {
+  border-color: #58738f;
+  background: #203d5a;
+  color: #eaf4ff;
+}
+html[data-public-theme="dark"] .pwa-install .pwa-install-button:hover { background: #31547a; }

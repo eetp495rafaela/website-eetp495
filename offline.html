@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0b2346" />
+  <meta name="robots" content="noindex" />
+  <title>Sin conexión · E.E.T.P. N° 495</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center;
+      padding: 24px; font: 1rem/1.55 system-ui,sans-serif; color: #18304d; background: #f5f8fc; }
+    main { width: min(100%, 420px); padding: clamp(20px, 5vw, 36px); border: 1px solid #d7e4f0;
+      border-radius: 18px; background: #fff; text-align: center; }
+    .school { margin: 0; color: #18529b; font-weight: 800; }
+    h1 { font-size: 1.65rem; line-height: 1.2; margin: 16px 0 10px; }
+    p { margin: 0 0 20px; }
+    button { min-height: 48px; max-width: 100%; border: 0; border-radius: 10px;
+      background: #18529b; color: #fff; padding: 12px 20px; font: inherit; font-weight: 700; cursor: pointer; }
+    button:focus-visible { outline: 3px solid #e8b567; outline-offset: 4px; }
+    @media (prefers-color-scheme: dark) {
+      body { color: #eaf4ff; background: #102035; }
+      main { background: #172c46; border-color: #4e6b86; }
+      .school { color: #b9daff; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="school">E.E.T.P. N° 495</p>
+    <h1>Sin conexión a Internet</h1>
+    <p>Necesitás conectarte para acceder al Portal Institucional. La información académica no está disponible sin conexión.</p>
+    <button type="button" id="retry">Reintentar conexión</button>
+  </main>
+  <script>document.getElementById("retry").addEventListener("click", () => location.reload());</script>
+</body>
+</html>

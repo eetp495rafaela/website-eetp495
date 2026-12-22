@@ -45,6 +45,12 @@
       href="../assets/css/portales/controles-unificados-2027.css?v=19"
     />
     <link rel="stylesheet" href="../assets/css/portales/tema-portales-2027.css?v=52" />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/img/pwa/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-title" content="EETP 495" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="stylesheet" href="../assets/css/portales/pwa-2027.css?v=1" />
+    <script defer src="../assets/js/pwa.js?v=1"></script>
     <link rel="stylesheet" href="../assets/css/portales/responsive-pwa-2027.css?v=1" />
   </head>
   <body data-rol-permitido="ALUMNO" class="portal-alumnos-2027">
@@ -405,6 +411,10 @@
           </div>
         </nav>
         <div class="side-footer">
+          <div class="pwa-install" data-pwa-install hidden>
+              <button type="button" class="pwa-install-button" data-pwa-install-button aria-expanded="false" aria-controls="pwa-install-help">Instalar aplicación</button>
+              <p id="pwa-install-help" class="pwa-install-help" data-pwa-install-help role="status" hidden></p>
+            </div>
           <a href="../index.html"
             ><svg
               class="icon"
