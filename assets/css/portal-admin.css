@@ -5844,3 +5844,22 @@ body.portal-soporte-2027 #estudiantes .btn-reversion-masiva:disabled { opacity: 
   .barra-reversion-masiva > div { flex: none; }
   .barra-reversion-masiva .btn-reversion-masiva { width: 100%; }
 }
+
+/* Asignación inicial por lote: solo en el filtro Sin asignar. */
+#estudiantes .barra-asignacion-inicial[hidden],
+#estudiantes .col-seleccion-inicial[hidden] { display: none !important; }
+#estudiantes .barra-asignacion-inicial {
+  display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 12px; margin: 16px 0;
+}
+#estudiantes .barra-asignacion-inicial .btn-accion {
+  min-width: 0; min-height: 44px; white-space: normal;
+}
+#estudiantes .barra-asignacion-inicial .btn-accion:disabled { opacity: .55; cursor: not-allowed; }
+#estudiantes .col-seleccion-inicial { text-align: center; width: 48px; min-width: 48px; padding-inline: 8px; }
+#estudiantes .col-seleccion-inicial input[type="checkbox"] {
+  width: 22px; height: 22px; margin: 0; vertical-align: middle; cursor: pointer;
+}
+@media (max-width: 700px) {
+  #estudiantes .barra-asignacion-inicial .btn-accion { width: 100%; }
+}

@@ -3,6 +3,14 @@ import { interpretarConfiguracion } from "./ciclo-lectivo-core.mjs";
 import { claveAuditoriaMovimiento, COLECCION_MOVIMIENTOS } from "./cambio-ciclo-movimientos-firestore.mjs?v=matricula-20261221";
 import { COLECCION_RESUMEN_MOVIMIENTOS, esResumenIngreso } from "./resumen-movimientos-gestion-core.mjs?v=matricula-20261221";
 
+// Alta de usuario sin ningún dato académico: elegibilidad estricta del lote.
+export function esAltaSinMatricula(perfil) {
+  return perfil?.rol === "ALUMNO" && perfil.estado === "ACTIVO" &&
+    perfil.tipoVinculo === "CURSANDO" &&
+    ["cursoId", "cursoAnio", "cursoDivision", "cursoNombre", "grupoTaller", "cicloLectivo"]
+      .every(campo => perfil[campo] == null || String(perfil[campo]).trim() === "");
+}
+
 export function tipoIngresoDisponible(perfil,anio,ciclo,cicloVigente) {
   const elegible=perfil?.rol==="ALUMNO" && perfil.estado==="ACTIVO" && perfil.tipoVinculo==="CURSANDO"
     && !perfil.cursoId && !perfil.cursoAnio && !perfil.cursoDivision && !perfil.grupoTaller
@@ -20,7 +28,7 @@ export async function asignarIngresante(args) {
 }
 
 // El mismo camino para alta+matrícula atómicas y para asignar a un usuario ya creado.
-export async function asignarMatriculaInicial({db,estudianteId,cursoId,division,grupoTaller,cicloDestino,tipo=null,anio=1,sdk,nuevoPerfil=null,cicloEsperado=null,complemento=null}) {
+export async function asignarMatriculaInicial({db,estudianteId,cursoId,division,grupoTaller,cicloDestino,tipo=null,anio=1,sdk,nuevoPerfil=null,cicloEsperado=null,complemento=null,soloSinDatosAcademicos=false}) {
   const {doc,runTransaction,serverTimestamp}=sdk;
   if (!estudianteId || !cursoId || !division || !["G1","G2","",null].includes(grupoTaller) ||
       !Number.isInteger(cicloDestino) || ![null,"INGRESANTE","DE_OTRA_ESCUELA"].includes(tipo)) throw new Error("Completá los datos válidos del ingreso.");
@@ -40,6 +48,7 @@ export async function asignarMatriculaInicial({db,estudianteId,cursoId,division,
     if ((cicloEsperado!==null && cicloEsperado!==cicloVigente) ||
         (nuevoPerfil ? perfil.exists() : !perfil.exists()) ||
         !tipoIngresoDisponible(entrada,anio,cicloDestino,cicloVigente) ||
+        (soloSinDatosAcademicos && !esAltaSinMatricula(entrada)) ||
         (tipo!==null && tipoIngresoDisponible(entrada,anio,cicloDestino,cicloVigente)!==tipo)) {
       throw new Error("La clasificación requiere una primera asignación de un estudiante activo y cursando, en el ciclo vigente o siguiente: INGRESANTE en 1° y DE OTRA ESCUELA de 2° a 6°.");
     }

@@ -269,7 +269,7 @@ test("portal vencido antes de reabrir o perfil dado de baja durante pausa: cerra
   await active.load();
   await active.callbacks.auth(user);
   active.setProfile(role("DOCENTE", { estado: "INACTIVO" }));
-  active.f.advance(60000);
+  active.f.advance(300000);
   active.eventHandlers.visibilitychange();
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(active.calls.some(c => c[0] === "signOut"), true);
@@ -281,7 +281,7 @@ test("portal personal con privilegio temporal nuevo: no conserva la credencial",
   await h.load();
   await h.callbacks.auth(user);
   h.setTempRole(true);
-  h.f.advance(60000);
+  h.f.advance(300000);
   h.eventHandlers.visibilitychange();
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(h.calls.some(c => c[0] === "signOut"), true);
@@ -296,7 +296,7 @@ test("portal personal: cambios en asignaciones autorizadas invalidan datos abier
   await h.callbacks.auth(user);
   assert.equal(h.ids.get("estadoSesionPortal").hidden, true);
   h.setAsignaciones([]);
-  h.f.advance(60000);
+  h.f.advance(300000);
   h.eventHandlers.visibilitychange();
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(h.calls.some(c => c[0] === "signOut"), true);
@@ -312,7 +312,7 @@ test("checkbox inicial sin selección y gate presente en cada portal", () => {
     const html = read(page + "/index.html");
     assert.match(html, /<body data-sesion-bloqueada="true"/);
     assert.match(html, /id="estadoSesionPortal"/);
-    assert.match(html, /proteger-portal\.js\?v=pwa-sesion-3/);
+    assert.match(html, /proteger-portal\.js\?v=pwa-sesion-4/);
   }
 });
 
@@ -352,23 +352,23 @@ async function volver(h) {
   await settle();
 }
 
-test("portal personal: retornos breves no generan lecturas ni amplían los 60 s", async () => {
+test("portal personal: retornos breves no generan lecturas ni amplían los cinco minutos", async () => {
   const h = harness({ page: "portal", currentUser: user, mode: "personal" });
   await h.load();
   await h.callbacks.auth(user);
   const inicial = lecturas(h);
   assert.equal(inicial, 5);
   for (let i = 0; i < 5; i++) {
-    h.f.advance(10000);
+    h.f.advance(50000);
     await volver(h);
     assert.equal(lecturas(h), inicial);
     assert.equal(h.ids.get("estadoSesionPortal").hidden, true);
   }
-  h.f.advance(10000);
+  h.f.advance(50000);
   await volver(h);
   assert.equal(lecturas(h), inicial * 2);
   assert.equal(h.calls.filter(c => c[0] === "event" && c[1] === "portalUsuarioListo").length, 1);
-  assert.equal(h.f.g.consultar(user).actividad, h.f.clock() - 60000);
+  assert.equal(h.f.g.consultar(user).actividad, h.f.clock() - 300000);
 });
 
 test("portal personal: reconexión y retorno BFCache exigen servidor aunque falten segundos", async () => {
@@ -388,8 +388,8 @@ test("portal personal: reconexión y retorno BFCache exigen servidor aunque falt
   assert.equal(lecturas(h), inicial * 3);
 });
 
-test("cualquier sesión temporal conserva revalidación completa en cada retorno", async () => {
-  for (const profile of [role("DOCENTE"), role("DOCENTE", { roles: ["DOCENTE", "DIRECCION"] })]) {
+test("sesión temporal privilegiada conserva revalidación completa en cada retorno", async () => {
+  for (const profile of [role("DOCENTE", { roles: ["DOCENTE", "DIRECCION"] }), role("DOCENTE", { roles: ["DOCENTE", "PRECEPTORIA"] })]) {
     const h = harness({ page: "portal", currentUser: user, mode: "temporal", profile });
     await h.load();
     await h.callbacks.auth(user);
@@ -413,11 +413,11 @@ test("asignaciones: combinación exacta de ambos estados y fallback por índice 
   assert.equal(consultas().length, 1);
   assert.equal(JSON.stringify(consultas()[0][2].at(-1)), JSON.stringify(["estado", "in", ["ACTIVA", "ACTIVO"]]));
   h.setFalloCombinada(true);
-  h.f.advance(60000);
+  h.f.advance(300000);
   await volver(h);
   assert.equal(consultas().length, 4);
   assert.equal(h.calls.some(c => c[0] === "signOut"), false);
-  h.f.advance(60000);
+  h.f.advance(300000);
   await volver(h);
   assert.equal(consultas().length, 6);
   assert.equal(h.ids.get("estadoSesionPortal").hidden, true);
@@ -430,7 +430,7 @@ test("revalidación en curso: visibilidad y foco no disparan un segundo ciclo de
   const inicial = lecturas(h);
   let liberar;
   h.setPausaPerfil(new Promise(resolve => { liberar = resolve; }));
-  h.f.advance(60000);
+  h.f.advance(300000);
   h.eventHandlers.visibilitychange();
   h.eventHandlers.focus();
   h.eventHandlers.visibilitychange();
@@ -448,7 +448,7 @@ test("una reconexión durante comprobación invalida el resultado anterior", asy
   const inicial = lecturas(h);
   let liberar;
   h.setPausaPerfil(new Promise(resolve => { liberar = resolve; }));
-  h.f.advance(60000);
+  h.f.advance(300000);
   h.eventHandlers.visibilitychange();
   h.setNetwork(false);
   h.eventHandlers.offline();
@@ -475,4 +475,37 @@ test("no reutilizar autorización si se revocó marca de sesión o si retrocede 
     assert.equal(h.calls.some(c => c[0] === "signOut"), true);
     assert.equal(h.ids.get("estadoSesionPortal").hidden, false);
   }
+});
+
+test("sesión docente temporal ordinaria evita consultas en retornos breves sin ampliar la inactividad", async () => {
+  const h = harness({ page: "portal", currentUser: user, mode: "temporal" });
+  await h.load(); await h.callbacks.auth(user);
+  const inicial = lecturas(h);
+  h.f.advance(1000); await volver(h);
+  assert.equal(lecturas(h), inicial);
+  assert.equal(h.f.g.consultar(user).modo, "temporal");
+  h.f.advance(299000); await volver(h);
+  assert.equal(lecturas(h), inicial * 2);
+});
+test("captura nativa: foco breve no repite consulta; pausa prolongada sí", async () => {
+  const h = harness({ page: "portal", currentUser: user, mode: "personal" });
+  await h.load(); await h.callbacks.auth(user);
+  const inicial = lecturas(h);
+  h.f.advance(301000);
+  h.eventHandlers.blur(); h.f.advance(2000); h.eventHandlers.focus(); await settle();
+  assert.equal(lecturas(h), inicial);
+  h.eventHandlers.blur(); h.f.advance(300001); h.eventHandlers.focus(); await settle();
+  assert.equal(lecturas(h), inicial * 2);
+});
+test("cuenta privilegiada: diálogo nativo breve no equivale a un retorno de segundo plano", async () => {
+  const h = harness({page:"portal",currentUser:user,mode:"temporal",profile:role("DOCENTE",{roles:["DOCENTE","DIRECCION"]})});
+  await h.load(); await h.callbacks.auth(user);
+  const inicial=lecturas(h);
+  h.f.advance(31000);
+  h.eventHandlers.blur(); h.f.advance(1000); h.eventHandlers.focus(); await settle();
+  assert.equal(lecturas(h),inicial);
+  h.eventHandlers.blur(); h.f.advance(30000); h.eventHandlers.focus(); await settle();
+  assert.equal(lecturas(h),inicial*2);
+  await volver(h);
+  assert.equal(lecturas(h),inicial*3);
 });

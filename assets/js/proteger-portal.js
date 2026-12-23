@@ -154,7 +154,8 @@ let autorizacionActual = null;
 let validando = false;
 let cerrandoSesion = false;
 let revisionPendiente = false;
-const VENTANA_REVALIDACION_PERSONAL = 60 * 1000;
+const VENTANA_REVALIDACION_ORDINARIA = 5 * 60 * 1000;
+let instantePerdidaFoco = null;
 let ultimaVerificacionServidor = null;
 let ultimaFechaVerificada = "";
 let generacionConexion = 0;
@@ -752,7 +753,8 @@ async function obtenerAutorizacionServidor(user) {
   }
   const sesion = gestorSesionPortal.consultar(user);
   if (sesion.estado !== "vigente") throw new AccesoPortalError("Tu sesión finalizó. Ingresá nuevamente.");
-  if (sesion.modo === "personal" && !permiteSesionPersonal(perfil, rolesUsuario, temporalVerificada)) {
+  const perfilOrdinarioVerificado = permiteSesionPersonal(perfil, rolesUsuario, temporalVerificada);
+  if (sesion.modo === "personal" && !perfilOrdinarioVerificado) {
     throw new AccesoPortalError("Tu cuenta requiere volver a ingresar por seguridad.");
   }
 
@@ -797,7 +799,8 @@ async function obtenerAutorizacionServidor(user) {
     perfil.cursoId || "", perfil.cursoAnio || "", perfil.cursoDivision || "",
     perfil.cicloLectivo || "", perfil.grupoTaller || "", firmaAsignaciones
   ]);
-  return { perfil, correo, estado, rolesUsuario, rolUsuario, accesoDocenteLimitado, huella, modo: sesion.modo };
+  return { perfil, correo, estado, rolesUsuario, rolUsuario, accesoDocenteLimitado, huella, modo: sesion.modo,
+    permiteReusoBreve: perfilOrdinarioVerificado && !accesoDocenteLimitado };
 }
 
 function mismaIdentidad(a, b) {
@@ -812,11 +815,13 @@ function tiempoDesdeVerificacion() {
 }
 
 function puedeReusarAutorizacion(sesion) {
-  // Solo sesiones personales ya validadas, en el mismo documento e identidad.
+  // Solo perfiles ordinarios ya validados, en el mismo documento e identidad.
+  // No cambia la persistencia ni los límites de inactividad (15 min / 12 h).
   // No extender la ventana al regresar: cuenta desde la última lectura exitosa.
-  return sesion.estado === "vigente" && sesion.modo === "personal" && autorizacionActual?.modo === "personal" &&
+  return sesion.estado === "vigente" && !!autorizacionActual?.permiteReusoBreve &&
+    sesion.modo === autorizacionActual.modo &&
     navigator.onLine !== false && document.visibilityState !== "hidden" &&
-    tiempoDesdeVerificacion() < VENTANA_REVALIDACION_PERSONAL &&
+    tiempoDesdeVerificacion() < VENTANA_REVALIDACION_ORDINARIA &&
     ultimaFechaVerificada === fechaActualLocalIso() &&
     obtenerRolActivoSesion() === autorizacionActual.rolUsuario &&
     permiteSesionPersonal(autorizacionActual.perfil, autorizacionActual.rolesUsuario, true);
@@ -864,6 +869,9 @@ async function verificarAccesoActual(user, { reusoBreve = false, repetirSiEnCurs
         await cerrarSesionPortal("Tu autorización cambió. Ingresá nuevamente para actualizar tu portal.");
         return;
       }
+      // Una comprobación posterior puede perder la certeza de Preceptoría
+      // temporal. Conservar la sesión temporal, pero no reutilizar esa validación.
+      autorizacionActual = acceso;
     } else {
       if (acceso.modo === "temporal") await setPersistence(auth, browserSessionPersistence);
       if (cerrandoSesion || generacion !== generacionConexion || !mismaIdentidad(user, auth.currentUser)) return;
@@ -925,15 +933,32 @@ window.addEventListener("pagehide", () => {
 window.addEventListener("pageshow", (evento) => {
   if (evento.persisted) verificarAccesoActual(usuarioControl);
 });
-// Algunos dispositivos suspenden la ventana sin notificar visibilitychange
-// de forma fiable. Verificar al recuperar el foco tras una pausa apreciable.
+// Un diálogo del SO o la herramienta de captura puede quitar el foco sin
+// ocultar el portal. En perfiles ordinarios no se trata como un nuevo acceso.
+window.addEventListener("blur", () => { instantePerdidaFoco = Date.now(); });
 window.addEventListener("focus", () => {
-  if (usuarioControl && !cerrandoSesion && !validando &&
-      document.visibilityState !== "hidden" &&
-      (autorizacionActual?.modo === "personal"
-        ? !puedeReusarAutorizacion(gestorSesionPortal.consultar(usuarioControl))
-        : tiempoDesdeVerificacion() >= 30000)) {
-    verificarAccesoActual(usuarioControl, { reusoBreve: true });
+  const ausencia = instantePerdidaFoco === null ? 0 : Date.now() - instantePerdidaFoco;
+  instantePerdidaFoco = null;
+  if (!usuarioControl || cerrandoSesion || validando || document.visibilityState === "hidden") return;
+  const sesion = gestorSesionPortal.consultar(usuarioControl);
+  if (autorizacionActual?.permiteReusoBreve) {
+    // Los dispositivos que suspenden sin visibilitychange requieren una
+    // comprobación al despertar tras una ausencia apreciable. Los cambios
+    // locales de identidad/sesión y los errores invalidan incluso una pausa breve.
+    if (sesion.estado !== "vigente" || sesion.modo !== autorizacionActual.modo ||
+        ultimaVerificacionServidor === null || tiempoDesdeVerificacion() === Infinity ||
+        ultimaFechaVerificada !== fechaActualLocalIso() || navigator.onLine === false ||
+        obtenerRolActivoSesion() !== autorizacionActual.rolUsuario ||
+        ausencia < 0 || ausencia >= VENTANA_REVALIDACION_ORDINARIA) {
+      verificarAccesoActual(usuarioControl);
+    }
+  } else if (sesion.estado !== "vigente" || sesion.modo !== autorizacionActual?.modo ||
+      tiempoDesdeVerificacion() === Infinity || ultimaFechaVerificada !== fechaActualLocalIso() ||
+      navigator.onLine === false || obtenerRolActivoSesion() !== autorizacionActual?.rolUsuario ||
+      ausencia < 0 || ausencia >= 30000) {
+    // En cuentas privilegiadas la visibilidad real exige servidor siempre.
+    // Para pérdida de foco sin ocultar la ventana, conservar el umbral corto.
+    verificarAccesoActual(usuarioControl);
   }
 });
 window.addEventListener("offline", () => {

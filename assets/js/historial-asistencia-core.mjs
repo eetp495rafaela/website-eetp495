@@ -65,3 +65,21 @@ export function detalleHistorialAsistencia(asistencias, alumno, opciones) {
       texto(clase.grupoTaller || clase.registros[0].grupoTaller)].filter(Boolean).join(" · "),
   })).sort((a, b) => a.fecha.localeCompare(b.fecha) || a.asistenciaId.localeCompare(b.asistenciaId));
 }
+
+
+// Nómina del ciclo institucional activo para el Portal Docente. Mantener
+// compatibilidad con matrículas heredadas sin ciclo, nunca inferir valores
+// explícitos inválidos ni extender a la matrícula del próximo año.
+export function nominaDocenteAsistenciaVigente(nomina, cicloVigente, cursoId) {
+  const curso = texto(cursoId);
+  if (!Number.isInteger(cicloVigente) || cicloVigente < 2020 || cicloVigente > 2100 || !curso) return [];
+  return nomina.filter(alumno => {
+    const raw = alumno?.cicloLectivo;
+    const ciclo = raw == null || texto(raw) === "" ? cicloVigente : Number(raw);
+    return Number.isInteger(ciclo) && ciclo === cicloVigente &&
+      texto(alumno?.cursoId) === curso &&
+      texto(alumno?.rol).toUpperCase() === "ALUMNO" &&
+      texto(alumno?.estado).toUpperCase() === "ACTIVO" &&
+      texto(alumno?.tipoVinculo).toUpperCase() === "CURSANDO";
+  });
+}

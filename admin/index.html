@@ -21,7 +21,7 @@
       type="image/webp"
     />
     <link
-      href="../assets/css/portal-admin.css?v=reversion-masiva-20261221"
+      href="../assets/css/portal-admin.css?v=asignacion-inicial-20261223"
       rel="stylesheet"
     />
     <link
@@ -2201,10 +2201,19 @@
                   </select>
                 </div>
               </div>
+              <div id="barraAsignacionInicialMasiva" class="barra-asignacion-inicial" hidden>
+                <span id="contadorAsignacionInicial" role="status" aria-live="polite">0 estudiantes seleccionados</span>
+                <button class="btn-accion" id="btnAsignarCursoSeleccionados" type="button" disabled>
+                  <i class="fa-solid fa-school"></i> Asignar curso a seleccionados
+                </button>
+              </div>
               <div class="tabla-contenedor">
                 <table class="tabla-usuarios tabla-estudiantes">
                   <thead>
                     <tr>
+                      <th id="columnaSeleccionInicial" class="col-seleccion-inicial" scope="col" hidden>
+                        <input type="checkbox" id="seleccionarTodasAltas" aria-label="Seleccionar todas las altas visibles" disabled>
+                      </th>
                       <th>Nombre completo</th>
                       <th>Correo</th>
                       <th>Curso actual</th>
@@ -5096,7 +5105,7 @@
     <script src="../assets/js/docentes-apoyo-admin.js" type="module"></script>
     <script src="../assets/js/portales/soporte-2027.js" defer></script>
     <script
-      src="../assets/js/proteger-portal.js?v=pwa-sesion-3"
+      src="../assets/js/proteger-portal.js?v=pwa-sesion-4"
       type="module"
     ></script>
     <script
@@ -5105,7 +5114,7 @@
       crossorigin="anonymous"
     ></script>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-    <script src="../assets/js/admin.js?v=sin-asignar-20261222" type="module"></script>
+    <script src="../assets/js/admin.js?v=asignacion-inicial-20261223" type="module"></script>
     <script
       src="../assets/js/listado-estudiantes-pdf.js?v=20261102-nunito-selector"
       type="module"
