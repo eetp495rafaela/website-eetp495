@@ -71,6 +71,40 @@ html[data-public-theme="dark"] .pwa-update-notice {
   color: #eaf4ff;
 }
 
+/* Acción explícita: sin superponer contenido ni forzar una recarga automática. */
+.pwa-update-notice .pwa-update-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 10px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 8px 18px;
+  box-sizing: border-box;
+  border: 1px solid #0d4589;
+  border-radius: 9px;
+  background: #1859b5;
+  color: #fff;
+  font: inherit;
+  font-weight: 750;
+  white-space: normal;
+  cursor: pointer;
+}
+.pwa-update-notice .pwa-update-button:hover:enabled { background: #104782; }
+.pwa-update-notice .pwa-update-button:focus-visible {
+  outline: 3px solid #e8b567;
+  outline-offset: 2px;
+}
+.pwa-update-notice .pwa-update-button:disabled { opacity: .72; cursor: wait; }
+html[data-public-theme="dark"] .pwa-update-notice .pwa-update-button {
+  border-color: #6b9edc;
+  background: #1859b5;
+  color: #fff;
+}
+@media (max-width: 770px) {
+  .pwa-update-notice .pwa-update-button { width: 100%; }
+}
+
 /* En portales angostos, ningún control flotante debe cubrir una tabla,
    una calificación o una acción de guardado. El contacto y Volver arriba
    siguen disponibles después del contenido; escritorio no cambia. */
