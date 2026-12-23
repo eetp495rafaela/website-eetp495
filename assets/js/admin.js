@@ -2396,7 +2396,7 @@ const PLAN_ESTUDIOS_INICIAL = [
   { anio: 5, nombre: "Educación Física", tipo: "EDUCACION_FISICA" },
   { anio: 5, nombre: "Formación Ética y Ciudadana", tipo: "AULA" },
   { anio: 5, nombre: "Hardware III", tipo: "AULA" },
-  { anio: 5, nombre: "Lengua Extranjera: Inglés", tipo: "AULA" },
+  { anio: 5, nombre: "Inglés Técnico", tipo: "AULA" },
   { anio: 5, nombre: "Lengua y Literatura", tipo: "AULA" },
   {
     anio: 5,
@@ -2439,6 +2439,11 @@ function mostrarMensajeEspaciosCurriculares(texto, tipo = "") {
 }
 
 function crearIdEspacioCurricular(anio, nombre) {
+  // Inglés Técnico de 5° conserva su identidad histórica (asignaciones,
+  // horarios, mesas y documentos ya existentes). No crear otro espacio.
+  if (Number(anio) === 5 && String(nombre).trim() === "Inglés Técnico") {
+    return "5-lengua-extranjera-ingles";
+  }
   const textoLimpio = String(nombre)
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
