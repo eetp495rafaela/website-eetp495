@@ -1,0 +1,99 @@
+/* Instalación opcional: misma identidad; sin modificar controles existentes. */
+.pwa-install[hidden], .pwa-install [hidden] {
+  display: none !important;
+}
+.pwa-install {
+  max-width: 100%;
+  min-width: 0;
+}
+.pwa-install .pwa-install-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  max-width: 100%;
+  border: 1px solid #c5d8ec;
+  border-radius: 9px;
+  background: #edf5ff;
+  color: #194879;
+  padding: 8px 12px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 750;
+  line-height: 1.3;
+  text-align: center;
+  text-decoration: none;
+  white-space: normal;
+  cursor: pointer;
+}
+.pwa-install .pwa-install-button:hover { background: #dbeaff; }
+.pwa-install .pwa-install-button:focus-visible { outline: 3px solid #e8b567; outline-offset: 2px; }
+.pwa-install .pwa-install-help {
+  margin: 8px 0 2px;
+  padding: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.sidebar .pwa-install { width: 100%; }
+.sidebar .pwa-install-button, .login-demo .pwa-install-button { width: 100%; }
+.login-demo .pwa-install { margin-top: 14px; }
+.footer .pwa-install { margin-top: 12px; }
+.footer .pwa-install-help { color: inherit; }
+html[data-public-theme="dark"] .pwa-install .pwa-install-button {
+  border-color: #58738f;
+  background: #203d5a;
+  color: #eaf4ff;
+}
+html[data-public-theme="dark"] .pwa-install .pwa-install-button:hover { background: #31547a; }
+
+/* Aviso en el flujo del documento; no cubre formularios, tablas ni modales. */
+.pwa-update-notice {
+  box-sizing: border-box;
+  max-width: 100%;
+  margin: 12px clamp(12px, 3vw, 32px) 0;
+  padding: 12px 16px;
+  border: 1px solid #b9d3eb;
+  border-radius: 10px;
+  background: #edf5ff;
+  color: #194879;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.pwa-update-notice strong { display: block; font-size: 14px; }
+.pwa-update-notice p { margin: 3px 0 0; }
+.login-demo .pwa-update-notice { width: min(100%, 510px); margin: 0 0 12px; }
+html[data-public-theme="dark"] .pwa-update-notice {
+  border-color: #58738f;
+  background: #203d5a;
+  color: #eaf4ff;
+}
+
+/* En portales angostos, ningún control flotante debe cubrir una tabla,
+   una calificación o una acción de guardado. El contacto y Volver arriba
+   siguen disponibles después del contenido; escritorio no cambia. */
+@media (max-width: 770px) {
+  body:is([data-rol-permitido], [data-roles-permitidos]) > .float-stack {
+    position: static;
+    flex-direction: row;
+    justify-content: flex-end;
+    padding: 8px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+  body:is([data-rol-permitido], [data-roles-permitidos]) > .float-stack .float-top:not(.show) {
+    display: none;
+  }
+  body:is(.portal-soporte-2027, .portal-gestion-2027) > .floating.p27-whatsapp {
+    position: static;
+    display: grid;
+    margin: 8px 16px calc(16px + env(safe-area-inset-bottom, 0px)) auto;
+  }
+  body:is(.portal-soporte-2027, .portal-gestion-2027) > #btnArriba.btn-arriba {
+    position: static !important;
+    margin: 8px 16px 0 auto;
+  }
+  body:is(.portal-soporte-2027, .portal-gestion-2027) > #btnArriba.btn-arriba:not(.mostrar) {
+    display: none;
+  }
+}

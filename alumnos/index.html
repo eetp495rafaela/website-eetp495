@@ -45,8 +45,24 @@
       href="../assets/css/portales/controles-unificados-2027.css?v=19"
     />
     <link rel="stylesheet" href="../assets/css/portales/tema-portales-2027.css?v=52" />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/img/pwa/apple-touch-icon.png?v=2" />
+    <meta name="apple-mobile-web-app-title" content="EETP 495" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="stylesheet" href="../assets/css/portales/pwa-2027.css?v=3" />
+    <script defer src="../assets/js/pwa.js?v=2"></script>
+    <link rel="stylesheet" href="../assets/css/portales/sesion-pwa-2027.css?v=1" />
+    <link rel="stylesheet" href="../assets/css/portales/responsive-pwa-2027.css?v=1" />
   </head>
-  <body data-rol-permitido="ALUMNO" class="portal-alumnos-2027">
+  <body data-sesion-bloqueada="true" data-rol-permitido="ALUMNO" class="portal-alumnos-2027">
+    <div id="estadoSesionPortal">
+      <div>
+        <strong role="status" id="mensajeEstadoSesionPortal">Verificando acceso institucional…</strong>
+        <p id="detalleEstadoSesionPortal">Aguardá un momento.</p>
+        <button id="btnReintentarSesionPortal" type="button" hidden>Reintentar</button>
+      </div>
+    </div>
     <a class="skip" href="#workspace">Saltar al contenido</a>
     <div class="demo-ribbon">
       <span>PORTAL INSTITUCIONAL · E.E.T.P. N° 495</span
@@ -404,6 +420,10 @@
           </div>
         </nav>
         <div class="side-footer">
+          <div class="pwa-install" data-pwa-install hidden>
+              <button type="button" class="pwa-install-button" data-pwa-install-button aria-expanded="false" aria-controls="pwa-install-help">Instalar aplicación</button>
+              <p id="pwa-install-help" class="pwa-install-help" data-pwa-install-help role="status" hidden></p>
+            </div>
           <a href="../index.html"
             ><svg
               class="icon"
@@ -1117,7 +1137,7 @@
     <script src="../assets/js/portales/alumnos-2027.js" defer></script>
     <script
       type="module"
-      src="../assets/js/proteger-portal.js?v=20260831-appcheck1"
+      src="../assets/js/proteger-portal.js?v=pwa-sesion-4"
     ></script>
     <script type="module" src="../assets/js/mesas-alumno.js"></script>
     <script

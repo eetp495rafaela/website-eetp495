@@ -1,0 +1,37 @@
+.sesion-personal-opcion {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 10px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sesion-personal-opcion input { width: 20px; height: 20px; flex: 0 0 20px; accent-color: #18529b; }
+.sesion-personal-ayuda { font-size: 12px; line-height: 1.5; margin: 0 0 10px 30px; }
+#estadoSesionPortal[hidden] { display: none !important; }
+#estadoSesionPortal {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: #f5f8fc;
+  color: #18304d;
+  font: 1rem/1.5 system-ui, sans-serif;
+  text-align: center;
+}
+#estadoSesionPortal > div { max-width: 390px; }
+#estadoSesionPortal strong { display: block; color: #18529b; font-size: 1.1rem; }
+#estadoSesionPortal button {
+  border: 0; border-radius: 9px; min-height: 44px; padding: 10px 16px;
+  color: #fff; background: #18529b; font: inherit; font-weight: 700; cursor: pointer;
+}
+body[data-sesion-bloqueada] > :not(#estadoSesionPortal):not(script):not(style) {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+html[data-public-theme="dark"] #estadoSesionPortal { background: #102035; color: #eaf4ff; }
+html[data-public-theme="dark"] #estadoSesionPortal strong { color: #b9daff; }

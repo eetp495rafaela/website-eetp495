@@ -21,7 +21,7 @@
       type="image/webp"
     />
     <link
-      href="../assets/css/portal-admin.css?v=reversion-masiva-20261221"
+      href="../assets/css/portal-admin.css?v=asignacion-inicial-20261223"
       rel="stylesheet"
     />
     <link
@@ -76,8 +76,24 @@
       rel="stylesheet"
       href="../assets/css/portales/recuperatorios-admin.css?v=1"
     />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/img/pwa/apple-touch-icon.png?v=2" />
+    <meta name="apple-mobile-web-app-title" content="EETP 495" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="stylesheet" href="../assets/css/portales/pwa-2027.css?v=3" />
+    <script defer src="../assets/js/pwa.js?v=2"></script>
+    <link rel="stylesheet" href="../assets/css/portales/sesion-pwa-2027.css?v=1" />
+    <link rel="stylesheet" href="../assets/css/portales/responsive-pwa-2027.css?v=1" />
   </head>
-  <body class="portal-soporte-2027" data-rol-permitido="SOPORTE">
+  <body data-sesion-bloqueada="true" class="portal-soporte-2027" data-rol-permitido="SOPORTE">
+    <div id="estadoSesionPortal">
+      <div>
+        <strong role="status" id="mensajeEstadoSesionPortal">Verificando acceso institucional…</strong>
+        <p id="detalleEstadoSesionPortal">Aguardá un momento.</p>
+        <button id="btnReintentarSesionPortal" type="button" hidden>Reintentar</button>
+      </div>
+    </div>
     <header class="topbar p27-original-header">
       <div class="logo">
         <img alt="Logo E.E.T.P. Nº 495" src="../vista-2027/assets/img/logo-navidad.webp" />
@@ -627,6 +643,10 @@
           </div>
         </nav>
         <div class="side-footer">
+          <div class="pwa-install" data-pwa-install hidden>
+              <button type="button" class="pwa-install-button" data-pwa-install-button aria-expanded="false" aria-controls="pwa-install-help">Instalar aplicación</button>
+              <p id="pwa-install-help" class="pwa-install-help" data-pwa-install-help role="status" hidden></p>
+            </div>
           <a href="../index.html"
             ><svg
               class="icon"
@@ -2181,10 +2201,19 @@
                   </select>
                 </div>
               </div>
+              <div id="barraAsignacionInicialMasiva" class="barra-asignacion-inicial" hidden>
+                <span id="contadorAsignacionInicial" role="status" aria-live="polite">0 estudiantes seleccionados</span>
+                <button class="btn-accion" id="btnAsignarCursoSeleccionados" type="button" disabled>
+                  <i class="fa-solid fa-school"></i> Asignar curso a seleccionados
+                </button>
+              </div>
               <div class="tabla-contenedor">
                 <table class="tabla-usuarios tabla-estudiantes">
                   <thead>
                     <tr>
+                      <th id="columnaSeleccionInicial" class="col-seleccion-inicial" scope="col" hidden>
+                        <input type="checkbox" id="seleccionarTodasAltas" aria-label="Seleccionar todas las altas visibles" disabled>
+                      </th>
                       <th>Nombre completo</th>
                       <th>Correo</th>
                       <th>Curso actual</th>
@@ -5076,7 +5105,7 @@
     <script src="../assets/js/docentes-apoyo-admin.js" type="module"></script>
     <script src="../assets/js/portales/soporte-2027.js" defer></script>
     <script
-      src="../assets/js/proteger-portal.js?v=preceptoria-temporal-1"
+      src="../assets/js/proteger-portal.js?v=pwa-sesion-4"
       type="module"
     ></script>
     <script
@@ -5085,7 +5114,7 @@
       crossorigin="anonymous"
     ></script>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-    <script src="../assets/js/admin.js?v=sin-asignar-20261222" type="module"></script>
+    <script src="../assets/js/admin.js?v=asignacion-inicial-20261223" type="module"></script>
     <script
       src="../assets/js/listado-estudiantes-pdf.js?v=20261102-nunito-selector"
       type="module"

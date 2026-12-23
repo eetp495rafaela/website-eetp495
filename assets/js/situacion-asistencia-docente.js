@@ -1,5 +1,5 @@
 import { obtenerCicloVigente } from "./ciclo-lectivo.js";
-import { filtrarHistorialAsistencia, detalleHistorialAsistencia } from "./historial-asistencia-core.mjs?v=est-02";
+import { filtrarHistorialAsistencia, detalleHistorialAsistencia, nominaDocenteAsistenciaVigente } from "./historial-asistencia-core.mjs?v=20261223";
 
 import {
   initializeApp,
@@ -16,8 +16,10 @@ import {
   getFirestore,
   collection,
   getDocs,
+  getDocsFromServer,
   doc,
   getDoc,
+  getDocFromServer,
   query,
   where,
 } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
@@ -78,6 +80,8 @@ const mensajeDetalleAsistenciaDocente = document.getElementById(
 );
 
 let cursosSituacionAsistenciaDocente = [];
+let cicloCursosSituacionAsistenciaDocente = null;
+let cargaEstudiantesDetalle = 0;
 let estudiantesDetalleAsistenciaDocente = [];
 let registrosDetalleAsistenciaDocente = [];
 let filtroEstadoDetalleAsistenciaDocente = "TODOS";
@@ -367,6 +371,7 @@ async function cargarCursosAsignados(usuario) {
     );
 
     cursosSituacionAsistenciaDocente = prepararCursos(asignaciones);
+    cicloCursosSituacionAsistenciaDocente = cicloLectivo;
 
     renderizarCursos(cursosSituacionAsistenciaDocente, cicloLectivo);
   } catch (error) {
@@ -573,7 +578,28 @@ function renderizarTiposDetalleAsistenciaDocente(curso) {
   tipoDetalleAsistenciaDocente.disabled = false;
 }
 
+async function verificarCicloSituacionAsistenciaDocente() {
+  const cicloVigente = await obtenerCicloVigente(db);
+  if (cicloVigente !== cicloCursosSituacionAsistenciaDocente) {
+    throw new Error("El ciclo lectivo institucional cambió. Volvé a ingresar al portal para actualizar los cursos.");
+  }
+  return cicloVigente;
+}
+
+async function obtenerNominaDocenteVigente(cursoId, cicloLectivo) {
+  const resultado = await getDocsFromServer(query(
+    collection(db, "usuarios"),
+    where("rol", "==", "ALUMNO"),
+    where("estado", "==", "ACTIVO"),
+    where("tipoVinculo", "==", "CURSANDO"),
+    where("cursoId", "==", cursoId),
+  ));
+  const nomina = resultado.docs.map(documento => ({ ...documento.data(), id: documento.id }));
+  return nominaDocenteAsistenciaVigente(nomina, cicloLectivo, cursoId);
+}
+
 async function cargarEstudiantesDetalleAsistenciaDocente() {
+  const carga = ++cargaEstudiantesDetalle;
   const curso = obtenerCursoDetalleAsistenciaDocenteSeleccionado();
 
   estudiantesDetalleAsistenciaDocente = [];
@@ -608,6 +634,9 @@ async function cargarEstudiantesDetalleAsistenciaDocente() {
   }
 
   renderizarTiposDetalleAsistenciaDocente(curso);
+  if (vistaDetalleAsistenciaDocente) {
+    vistaDetalleAsistenciaDocente.innerHTML = '<p class="mensaje-formulario">Seleccioná un estudiante y consultá su asistencia.</p>';
+  }
 
   estudianteDetalleAsistenciaDocente.disabled = true;
   estudianteDetalleAsistenciaDocente.innerHTML = `
@@ -616,23 +645,10 @@ async function cargarEstudiantesDetalleAsistenciaDocente() {
   mostrarMensajeDetalleAsistenciaDocente("");
 
   try {
-    const consultaEstudiantes = query(
-      collection(db, "usuarios"),
-      where("rol", "==", "ALUMNO"),
-      where("estado", "==", "ACTIVO"),
-      where("tipoVinculo", "==", "CURSANDO"),
-      where("cursoId", "==", curso.cursoId),
-    );
-
-    const resultado = await getDocs(consultaEstudiantes);
-    const estudiantes = [];
-
-    resultado.forEach((documento) => {
-      estudiantes.push({
-        id: documento.id,
-        ...documento.data(),
-      });
-    });
+    const cicloLectivo = await verificarCicloSituacionAsistenciaDocente();
+    if (carga !== cargaEstudiantesDetalle) return;
+    const estudiantes = await obtenerNominaDocenteVigente(curso.cursoId, cicloLectivo);
+    if (carga !== cargaEstudiantesDetalle) return;
 
     estudiantes.sort((a, b) =>
       String(a.nombreCompleto || "").localeCompare(
@@ -646,7 +662,7 @@ async function cargarEstudiantesDetalleAsistenciaDocente() {
 
     if (!estudiantes.length) {
       estudianteDetalleAsistenciaDocente.innerHTML = `
-        <option value="">No hay estudiantes activos</option>
+        <option value="">No hay estudiantes del ciclo vigente</option>
       `;
       estudianteDetalleAsistenciaDocente.disabled = true;
       return;
@@ -669,6 +685,7 @@ async function cargarEstudiantesDetalleAsistenciaDocente() {
 
     estudianteDetalleAsistenciaDocente.disabled = false;
   } catch (error) {
+    if (carga !== cargaEstudiantesDetalle) return;
     console.error("Error al cargar estudiantes para detalle Docente:", error);
 
     estudianteDetalleAsistenciaDocente.innerHTML = `
@@ -821,6 +838,7 @@ function renderizarDetalleAsistenciaDocente() {
 
 async function consultarDetalleAsistenciaDocente() {
   const curso = obtenerCursoDetalleAsistenciaDocenteSeleccionado();
+  const carga = cargaEstudiantesDetalle;
   const estudianteId = String(
     estudianteDetalleAsistenciaDocente?.value || "",
   ).trim();
@@ -868,7 +886,17 @@ async function consultarDetalleAsistenciaDocente() {
   }
 
   try {
-    const cicloLectivo = await obtenerCicloVigente(db);
+    const cicloLectivo = await verificarCicloSituacionAsistenciaDocente();
+    const perfilActual = await getDocFromServer(doc(db, "usuarios", estudianteId));
+    const nomina = perfilActual.exists()
+      ? nominaDocenteAsistenciaVigente([{ ...perfilActual.data(), id: perfilActual.id }], cicloLectivo, curso.cursoId)
+      : [];
+    if (carga !== cargaEstudiantesDetalle || estudianteDetalleAsistenciaDocente?.value !== estudianteId) return;
+    if (!nomina.length) {
+      await cargarEstudiantesDetalleAsistenciaDocente();
+      throw new Error("El estudiante ya no está matriculado en este curso y ciclo lectivo.");
+    }
+    const estudianteVigente = nomina[0];
     const periodos = await obtenerPeriodosAsistencia(cicloLectivo);
 
     if (!periodos) {
@@ -907,10 +935,11 @@ async function consultarDetalleAsistenciaDocente() {
     );
 
     const asistencias = resultados.flatMap(resultado => resultado.docs.map(documento => ({ ...documento.data(), id: documento.id })));
-    const registros = detalleHistorialAsistencia(asistencias, { ...estudiante, id: estudianteId }, {
+    const registros = detalleHistorialAsistencia(asistencias, estudianteVigente, {
       cicloLectivo, tipo, desde: rangoPeriodo.desde, hasta: rangoPeriodo.hasta,
     });
 
+    if (carga !== cargaEstudiantesDetalle || estudianteDetalleAsistenciaDocente?.value !== estudianteId) return;
     registrosDetalleAsistenciaDocente = registros;
     renderizarDetalleAsistenciaDocente();
   } catch (error) {
@@ -1276,7 +1305,14 @@ async function consultarSituacionAsistencia() {
   }
 
   try {
-    const cicloLectivo = await obtenerCicloVigente(db);
+    const cicloLectivo = await verificarCicloSituacionAsistenciaDocente();
+    const nomina = await obtenerNominaDocenteVigente(cursoId, cicloLectivo);
+    if (obtenerCursoSeleccionado()?.cursoId !== cursoId) return;
+    if (!nomina.length) {
+      if (vistaSituacionAsistenciaDocente) vistaSituacionAsistenciaDocente.innerHTML =
+        '<p class="mensaje-gestion">No hay estudiantes matriculados en este curso para el ciclo lectivo vigente.</p>';
+      return;
+    }
     const periodos = await obtenerPeriodosAsistencia(cicloLectivo);
 
     if (!periodos) {
@@ -1337,14 +1373,7 @@ async function consultarSituacionAsistencia() {
 
     const asistencias = Array.from(asistenciasPorId.values());
 
-    const resultadoNomina = await getDocs(query(
-      collection(db, "usuarios"),
-      where("rol", "==", "ALUMNO"),
-      where("estado", "==", "ACTIVO"),
-      where("tipoVinculo", "==", "CURSANDO"),
-      where("cursoId", "==", cursoId),
-    ));
-    const nomina = resultadoNomina.docs.map(documento => ({ ...documento.data(), id: documento.id }));
+    if (obtenerCursoSeleccionado()?.cursoId !== cursoId) return;
     const historial = filtrarHistorialAsistencia(asistencias, nomina, {
       cicloLectivo, tipo, desde: rangoPeriodo.desde, hasta: rangoPeriodo.hasta,
     });

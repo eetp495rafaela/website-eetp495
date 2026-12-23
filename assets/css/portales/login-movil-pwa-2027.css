@@ -1,0 +1,103 @@
+/* Ingreso de la PWA: priorizar el acceso en pantallas angostas.
+   Solo modifica la pantalla de ingreso; conserva la composición de escritorio. */
+@media (max-width: 770px) {
+  body.login-demo .demo-ribbon {
+    height: auto;
+    min-height: 44px;
+    padding: 4px 12px;
+    gap: 8px;
+    font-size: 10px;
+  }
+  body.login-demo .demo-ribbon > span {
+    min-width: 0;
+  }
+  body.login-demo .demo-ribbon a {
+    min-height: 44px;
+    flex-shrink: 0;
+    font-size: 10px;
+  }
+  body.login-demo .login-wrap {
+    min-height: 0;
+  }
+  body.login-demo .login-story {
+    min-height: 0;
+    padding: 18px clamp(16px, 4vw, 30px);
+  }
+  body.login-demo .story-eyebrow {
+    font-size: 10px;
+    letter-spacing: .08em;
+  }
+  body.login-demo .login-story h1 {
+    font-size: clamp(1.55rem, 5.5vw, 2.3rem);
+    line-height: 1.12;
+    margin: 8px 0 0;
+  }
+  /* La identidad y la explicación del acceso siguen presentes en el formulario. */
+  body.login-demo .login-story :is(p, .story-tech) {
+    display: none;
+  }
+  body.login-demo .login-form-side {
+    justify-content: flex-start;
+    min-width: 0;
+    padding: 18px clamp(16px, 4vw, 30px) 16px;
+  }
+  body.login-demo .login-theme-container {
+    top: 18px;
+    right: clamp(16px, 4vw, 30px);
+  }
+  body.login-demo .login-theme-toggle {
+    min-height: 44px;
+  }
+  body.login-demo .login-logo {
+    min-height: 64px;
+    gap: 10px;
+    margin-bottom: 16px;
+    padding-right: 86px;
+  }
+  body.login-demo .login-logo img {
+    width: 48px;
+    height: 64px;
+    flex: 0 0 48px;
+  }
+  body.login-demo .login-logo > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  body.login-demo .login-card h2 {
+    font-size: clamp(1.6rem, 5.6vw, 2.1rem);
+    margin: 8px 0 10px;
+  }
+  body.login-demo .login-copy {
+    margin-bottom: 16px;
+    line-height: 1.55;
+  }
+  body.login-demo .login-card .mensaje-login:empty {
+    min-height: 0;
+    margin: 0;
+  }
+  body.login-demo .login-card .acceso-cta {
+    margin-top: 16px;
+  }
+  body.login-demo .login-card .btn-acceso-estudiantes {
+    white-space: normal;
+    min-height: 48px;
+    font-size: 12px;
+    padding: 9px 12px;
+  }
+  body.login-demo .login-card .login-tools {
+    margin-top: 8px;
+  }
+  body.login-demo .login-legal {
+    padding-top: 12px;
+  }
+  /* El contacto sigue disponible, sin cubrir los controles al desplazarse. */
+  body.login-demo .login-float {
+    position: static;
+    flex-direction: row;
+    justify-content: flex-end;
+    padding: 4px 16px calc(14px + env(safe-area-inset-bottom, 0px));
+  }
+  body.login-demo .login-float .float-top:not(.show) {
+    display: none;
+  }
+}

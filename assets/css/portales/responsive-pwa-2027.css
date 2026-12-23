@@ -1,0 +1,83 @@
+/* E.E.T.P. N° 495 · Base móvil para PWA.
+   Capa exclusivamente visual. No sustituye los responsive de cada módulo.
+   No cambia colores, visibilidad por permisos, tablas, estados ni eventos. */
+@media (max-width: 770px) {
+  /* Mantener los controles de navegación alcanzables y con área táctil. */
+  body:is([data-rol-permitido], [data-roles-permitidos]) .portal-content .topbar {
+    gap: 8px;
+  }
+
+  body:is([data-rol-permitido], [data-roles-permitidos]) .portal-content .topbar :is(.crumb, .user-identity, .p27-user) {
+    min-width: 0;
+  }
+
+  body:is([data-rol-permitido], [data-roles-permitidos]) .portal-content .topbar #sidebar-toggle,
+  body:is([data-rol-permitido], [data-roles-permitidos]) .portal-content .topbar .exit-link {
+    flex: 0 0 44px;
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+    box-sizing: border-box;
+  }
+
+  body:is([data-rol-permitido], [data-roles-permitidos]) .portal-content .topbar .portal-theme-toggle,
+  .site-header .header-inner .public-theme-toggle {
+    min-height: 44px;
+    box-sizing: border-box;
+  }
+
+  .site-header .header-inner .mobile-trigger {
+    min-height: 44px;
+    min-width: 44px;
+    box-sizing: border-box;
+  }
+
+  /* El teclado no debe provocar zoom al enfocar un campo en iOS.
+     Excluir los controles de las tablas (p. ej. calificaciones/asistencia)
+     y los controles compactos de selección de estado. */
+  body:is([data-rol-permitido], [data-roles-permitidos]) :is(main, .sidebar, .swal2-popup, .modal-contenido, .modal-content, .modal-edicion-contenido)
+    :is(select, textarea, input:not([type]), input:is([type="text"], [type="search"], [type="email"], [type="tel"], [type="url"], [type="number"], [type="date"], [type="time"], [type="datetime-local"], [type="file"], [type="password"])):not(table *) {
+    font-size: 16px !important;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .login-demo #formSolicitudAlumno input {
+    font-size: 16px !important;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .login-demo #btnGoogle {
+    font-size: 16px;
+    min-height: 48px;
+  }
+
+  .login-demo .login-tools :is(button, a) {
+    min-height: 44px;
+  }
+
+  /* Mantener el ancho disponible para valores largos de las opciones
+     en los filtros prioritarios, sin tocar las tablas de resultados. */
+  body.portal-docentes-2027 :is(#sira-docente, #parte-sira-docente) .campo-documentacion,
+  body.portal-docentes-2027 #calificaciones-taller-docente .campo-calificaciones-taller-docente {
+    min-width: 0;
+  }
+
+  body.portal-docentes-2027 :is(#sira-docente, #parte-sira-docente) .campo-documentacion :is(input, select),
+  body.portal-docentes-2027 #calificaciones-taller-docente .campo-calificaciones-taller-docente select {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  /* En dispositivos con recortes de pantalla, dejar accesible el final
+     del menú lateral y de los paneles cuando el navegador expone insets.
+     No habilitar viewport-fit=cover hasta validar la PWA instalada. */
+  body:is([data-rol-permitido], [data-roles-permitidos]) .sidebar {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+}

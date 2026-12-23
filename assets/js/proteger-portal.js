@@ -1,3 +1,4 @@
+import { gestorSesionPortal, permiteSesionPersonal, identidadSesion, CLAVE_PERSONAL, esErrorConexion } from "./sesion-portal.mjs?v=1";
 import { obtenerCicloVigente } from "./ciclo-lectivo.js";
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js";
@@ -12,14 +13,16 @@ import {
   getAuth,
   onAuthStateChanged,
   signOut,
+  setPersistence,
+  browserSessionPersistence,
 } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js";
 
 import {
   getFirestore,
   collection,
   doc,
-  getDoc,
-  getDocs,
+  getDocFromServer,
+  getDocsFromServer,
   query,
   where,
   setDoc,
@@ -80,7 +83,6 @@ const ROLES_VALIDOS = new Set([
   "DIRECCION",
 ]);
 
-const TIEMPO_MAXIMO_INACTIVIDAD = 15 * 60 * 1000;
 
 function normalizarRol(rol) {
   return String(rol || "")
@@ -102,16 +104,19 @@ function obtenerRolesPerfil(perfil) {
 
 async function tienePreceptoriaTemporal(correo) {
   try {
-    const vinculo = await getDoc(doc(db, "accesos_preceptoria_temporales", correo));
-    if (!vinculo.exists() || !vinculo.data().reemplazoId) return false;
-    const reemplazo = await getDoc(doc(db, "reemplazos_docentes", vinculo.data().reemplazoId));
-    if (!reemplazo.exists()) return false;
+    const vinculo = await getDocFromServer(doc(db, "accesos_preceptoria_temporales", correo));
+    if (!vinculo.exists() || !vinculo.data().reemplazoId) return { vigente: false, verificada: true };
+    const reemplazo = await getDocFromServer(doc(db, "reemplazos_docentes", vinculo.data().reemplazoId));
+    if (!reemplazo.exists()) return { vigente: false, verificada: true };
     const r = reemplazo.data();
     const hoy = fechaActualLocalIso();
-    return r.tipoHorario === "PRECEPTORIA" && r.estado === "ACTIVO"
+    return { vigente: r.tipoHorario === "PRECEPTORIA" && r.estado === "ACTIVO"
       && normalizarCorreo(r.reemplazanteCorreo) === correo
-      && r.fechaDesde <= hoy && hoy <= r.fechaHasta;
-  } catch (error) { console.warn("No se pudo validar Preceptoría temporal:", error.code || error); return false; }
+      && r.fechaDesde <= hoy && hoy <= r.fechaHasta, verificada: true };
+  } catch (error) {
+    console.warn("No se pudo validar Preceptoría temporal:", error.code || error);
+    return { vigente: false, verificada: false };
+  }
 }
 
 function obtenerRolActivoSesion() {
@@ -140,97 +145,114 @@ function eliminarRolActivoSesion() {
   }
 }
 
-const EVENTOS_ACTIVIDAD = [
-  "mousedown",
-  "mousemove",
-  "keydown",
-  "scroll",
-  "touchstart",
-  "click",
-];
-
+const EVENTOS_ACTIVIDAD = ["mousedown", "mousemove", "keydown", "scroll", "touchstart", "click"];
 let temporizadorInactividad = null;
 let controlInactividadActivo = false;
 let ultimaActualizacionActividad = 0;
+let usuarioControl = null;
+let autorizacionActual = null;
+let validando = false;
+let cerrandoSesion = false;
+let revisionPendiente = false;
+const VENTANA_REVALIDACION_ORDINARIA = 5 * 60 * 1000;
+let instantePerdidaFoco = null;
+let ultimaVerificacionServidor = null;
+let ultimaFechaVerificada = "";
+let generacionConexion = 0;
+let usarConsultaAsignacionesSeparada = false;
 
-async function cerrarSesionPorInactividad() {
+const pantallaSesion = document.getElementById("estadoSesionPortal");
+const mensajeSesion = document.getElementById("mensajeEstadoSesionPortal");
+const detalleSesion = document.getElementById("detalleEstadoSesionPortal");
+const reintentarSesion = document.getElementById("btnReintentarSesionPortal");
+const elementosBloqueados = new Map();
+
+function bloquearVista(mensaje = "Verificando acceso institucional…", detalle = "Aguardá un momento.", reintentar = false) {
+  document.body.dataset.sesionBloqueada = "true";
+  if (pantallaSesion) pantallaSesion.hidden = false;
+  if (mensajeSesion) mensajeSesion.textContent = mensaje;
+  if (detalleSesion) detalleSesion.textContent = detalle;
+  if (reintentarSesion) reintentarSesion.hidden = !reintentar;
+  for (const elemento of document.body.children) {
+    if (elemento === pantallaSesion || ["SCRIPT", "STYLE"].includes(elemento.tagName)) continue;
+    if (!elementosBloqueados.has(elemento)) elementosBloqueados.set(elemento, elemento.inert);
+    elemento.inert = true;
+  }
+}
+
+function desbloquearVista() {
+  for (const [elemento, inertAnterior] of elementosBloqueados) elemento.inert = inertAnterior;
+  elementosBloqueados.clear();
+  delete document.body.dataset.sesionBloqueada;
+  if (pantallaSesion) pantallaSesion.hidden = true;
+}
+
+function detenerInactividad() {
   controlInactividadActivo = false;
+  clearTimeout(temporizadorInactividad);
+  temporizadorInactividad = null;
+  EVENTOS_ACTIVIDAD.forEach((evento) => window.removeEventListener(evento, registrarActividadUsuario));
+}
 
-  if (temporizadorInactividad) {
-    clearTimeout(temporizadorInactividad);
-    temporizadorInactividad = null;
-  }
+function volverAlLogin(mensaje = "") {
+  cerrandoSesion = true;
+  detenerInactividad();
+  bloquearVista("Finalizando sesión…", "Aguardá un momento.");
+  delete window.portalUsuario;
+  eliminarRolActivoSesion();
+  const url = new URL("../login.html", window.location.href);
+  if (mensaje) url.searchParams.set("mensaje", mensaje);
+  window.location.replace(url.toString());
+}
 
-  EVENTOS_ACTIVIDAD.forEach((evento) => {
-    window.removeEventListener(evento, registrarActividadUsuario);
-  });
+async function cerrarSesionPortal(mensaje = "") {
+  if (cerrandoSesion) return;
+  cerrandoSesion = true;
+  detenerInactividad();
+  bloquearVista("Finalizando sesión…", "Aguardá un momento.");
+  gestorSesionPortal.cerrar(usuarioControl || auth.currentUser);
+  delete window.portalUsuario;
+  try { await signOut(auth); }
+  catch (error) { console.error("Error al cerrar sesión:", error); }
+  volverAlLogin(mensaje);
+}
 
-  try {
-    await signOut(auth);
-  } catch (error) {
-    console.error("Error al cerrar la sesión por inactividad:", error);
-  }
-
-  volverAlLogin();
+function cerrarSesionPorInactividad() {
+  return cerrarSesionPortal("Tu sesión finalizó por inactividad. Ingresá nuevamente.");
 }
 
 function reiniciarTemporizadorInactividad() {
-  if (!controlInactividadActivo) {
+  if (!controlInactividadActivo || cerrandoSesion) return;
+  clearTimeout(temporizadorInactividad);
+  const sesion = gestorSesionPortal.consultar(usuarioControl);
+  if (sesion.estado !== "vigente") {
+    cerrarSesionPorInactividad();
     return;
   }
-
-  if (temporizadorInactividad) {
-    clearTimeout(temporizadorInactividad);
-  }
-
-  temporizadorInactividad = setTimeout(
-    cerrarSesionPorInactividad,
-    TIEMPO_MAXIMO_INACTIVIDAD,
-  );
+  // La fecha real se vuelve a comprobar antes de cada actividad y al retomar.
+  temporizadorInactividad = setTimeout(reiniciarTemporizadorInactividad, sesion.restante);
 }
 
-function registrarActividadUsuario() {
+function registrarActividadUsuario(evento) {
+  if (!controlInactividadActivo || document.visibilityState === "hidden" ||
+      document.body.hasAttribute("data-sesion-bloqueada") || evento?.isTrusted !== true) return;
+  const actual = gestorSesionPortal.consultar(usuarioControl);
+  if (actual.estado !== "vigente") { cerrarSesionPorInactividad(); return; }
   const ahora = Date.now();
-
-  /*
-   * Evita reiniciar el temporizador cientos de veces por segundo
-   * mientras el usuario mueve el mouse.
-   */
-  if (ahora - ultimaActualizacionActividad < 1000) {
+  if (ahora - ultimaActualizacionActividad < 1000) return;
+  ultimaActualizacionActividad = ahora;
+  if (gestorSesionPortal.actividad(usuarioControl).estado !== "vigente") {
+    cerrarSesionPorInactividad();
     return;
   }
-
-  ultimaActualizacionActividad = ahora;
   reiniciarTemporizadorInactividad();
 }
 
 function iniciarControlInactividad() {
-  if (controlInactividadActivo) {
-    return;
-  }
-
+  if (controlInactividadActivo) return;
   controlInactividadActivo = true;
-  ultimaActualizacionActividad = Date.now();
-
-  EVENTOS_ACTIVIDAD.forEach((evento) => {
-    window.addEventListener(evento, registrarActividadUsuario, {
-      passive: true,
-    });
-  });
-
+  EVENTOS_ACTIVIDAD.forEach((evento) => window.addEventListener(evento, registrarActividadUsuario, { passive: true }));
   reiniciarTemporizadorInactividad();
-}
-
-function volverAlLogin(mensaje = "") {
-  eliminarRolActivoSesion();
-
-  const url = new URL("../login.html", window.location.href);
-
-  if (mensaje) {
-    url.searchParams.set("mensaje", mensaje);
-  }
-
-  window.location.replace(url.toString());
 }
 
 function normalizarCorreo(correo) {
@@ -262,35 +284,57 @@ function reemplazoDocenteVigente(reemplazo, fechaActual) {
   );
 }
 
-async function obtenerVinculosDocenteReemplazante(correo) {
-  const cicloInstitucional = await obtenerCicloVigente(db);
+function firmaVinculo(id, datos) {
+  // Solo en memoria, para detectar cambios de autorización entre reanudaciones.
+  const campos = ["estado", "cicloLectivo", "docenteCorreo", "titularCorreo", "reemplazanteCorreo",
+    "cursoId", "cursoAnio", "cursoDivision", "cursoIds", "espacioId", "grupoTaller",
+    "tipoHorario", "asignacionTitularId", "horarioId", "fechaDesde", "fechaHasta",
+    "estudianteCorreo", "estudianteId", "alumnoCorreo", "alumnoId"];
+  return [id, ...campos.map((campo) => Array.isArray(datos[campo]) ?
+    [...datos[campo]].sort() : (datos[campo] ?? null))];
+}
+
+async function obtenerVinculosDocenteReemplazante(correo, verificarCicloServidor = false) {
+  let cicloInstitucional;
+  if (verificarCicloServidor) {
+    const ciclo = await getDocFromServer(doc(db, "configuracion_institucional", "ciclo_lectivo"));
+    cicloInstitucional = ciclo.data()?.cicloVigente;
+    if (!ciclo.exists() || !Number.isInteger(cicloInstitucional)) {
+      throw new Error("No se pudo verificar el ciclo lectivo vigente.");
+    }
+  } else cicloInstitucional = await obtenerCicloVigente(db);
 
   const asignacionesPorId = new Map();
 
-  const consultasAsignaciones = [
-    query(
-      collection(db, "asignaciones_docentes"),
-      where("cicloLectivo", "==", cicloInstitucional),
-      where("docenteCorreo", "==", correo),
-      where("estado", "==", "ACTIVA"),
-    ),
-    query(
-      collection(db, "asignaciones_docentes"),
-      where("cicloLectivo", "==", cicloInstitucional),
-      where("docenteCorreo", "==", correo),
-      where("estado", "==", "ACTIVO"),
-    ),
+  const restricciones = [
+    where("cicloLectivo", "==", cicloInstitucional),
+    where("docenteCorreo", "==", correo),
   ];
-
-  for (const consultaAsignaciones of consultasAsignaciones) {
-    const resultado = await getDocs(consultaAsignaciones);
-
-    resultado.forEach((documento) => {
-      asignacionesPorId.set(documento.id, documento.data());
-    });
+  const agregarAsignaciones = (resultado) => resultado.forEach((documento) =>
+    asignacionesPorId.set(documento.id, documento.data()));
+  // La regla de asignaciones admite exactamente ACTIVA y ACTIVO.
+  // Conservar el método anterior si el entorno no admite la consulta combinada.
+  if (!usarConsultaAsignacionesSeparada) {
+    try {
+      agregarAsignaciones(await getDocsFromServer(query(
+        collection(db, "asignaciones_docentes"), ...restricciones,
+        where("estado", "in", ["ACTIVA", "ACTIVO"]),
+      )));
+    } catch (error) {
+      if (!["failed-precondition", "invalid-argument", "permission-denied"].includes(error?.code)) throw error;
+      usarConsultaAsignacionesSeparada = true;
+    }
+  }
+  if (usarConsultaAsignacionesSeparada) {
+    for (const estado of ["ACTIVA", "ACTIVO"]) {
+      agregarAsignaciones(await getDocsFromServer(query(
+        collection(db, "asignaciones_docentes"), ...restricciones,
+        where("estado", "==", estado),
+      )));
+    }
   }
 
-  const resultadoReemplazos = await getDocs(
+  const resultadoReemplazos = await getDocsFromServer(
     query(
       collection(db, "reemplazos_docentes"),
       where("reemplazanteCorreo", "==", correo),
@@ -298,17 +342,22 @@ async function obtenerVinculosDocenteReemplazante(correo) {
   );
 
   const fechaActual = fechaActualLocalIso();
-  let tieneReemplazoVigente = false;
+  const reemplazosVigentes = [];
 
   resultadoReemplazos.forEach((documento) => {
     if (reemplazoDocenteVigente(documento.data(), fechaActual)) {
-      tieneReemplazoVigente = true;
+      reemplazosVigentes.push(firmaVinculo(documento.id, documento.data()));
     }
   });
 
   return {
     tieneAsignacionDirecta: asignacionesPorId.size > 0,
-    tieneReemplazoVigente,
+    tieneReemplazoVigente: reemplazosVigentes.length > 0,
+    firma: [
+      cicloInstitucional,
+      [...asignacionesPorId].map(([id, datos]) => firmaVinculo(id, datos)).sort((a, b) => a[0].localeCompare(b[0])),
+      reemplazosVigentes.sort((a, b) => a[0].localeCompare(b[0])),
+    ],
   };
 }
 
@@ -644,21 +693,7 @@ if (btnCerrarSesionPortal) {
 
     if (!resultado.isConfirmed) return;
 
-    try {
-      eliminarRolActivoSesion();
-
-      await signOut(auth);
-      window.location.replace("../login.html");
-    } catch (error) {
-      console.error("Error al cerrar sesión:", error);
-
-      Swal.fire({
-        icon: "error",
-        title: "No se pudo cerrar sesión",
-        text: "Intentá nuevamente.",
-        confirmButtonText: "Entendido",
-      });
-    }
+    await cerrarSesionPortal();
   });
 }
 function accesoVencido(fechaFinAcceso) {
@@ -688,182 +723,270 @@ function accesoVencido(fechaFinAcceso) {
   return ahora > fechaVencimiento;
 }
 
-onAuthStateChanged(auth, async (user) => {
-  const rolesPermitidos = obtenerRolesPermitidos();
+class AccesoPortalError extends Error {
+  constructor(mensaje, requiereCerrar = true) {
+    super(mensaje);
+    this.requiereCerrar = requiereCerrar;
+  }
+}
 
-  if (!user || !rolesPermitidos.length) {
+async function obtenerAutorizacionServidor(user) {
+  const rolesPermitidos = obtenerRolesPermitidos();
+  const correo = normalizarCorreo(user.email);
+  if (!correo || !rolesPermitidos.length) throw new AccesoPortalError("No se pudo validar esta cuenta.");
+  const documento = await getDocFromServer(doc(db, "usuarios", correo));
+  if (!documento.exists()) throw new AccesoPortalError("Tu cuenta no está autorizada.");
+  const perfil = documento.data();
+  const estado = normalizarRol(perfil.estado);
+  if (estado !== "ACTIVO") throw new AccesoPortalError("Tu cuenta no se encuentra activa.");
+
+  const rolesUsuario = obtenerRolesPerfil(perfil);
+  let temporalVerificada = true;
+  if (rolesUsuario.includes("DOCENTE") && !rolesUsuario.includes("PRECEPTORIA")) {
+    const temporal = await tienePreceptoriaTemporal(correo);
+    temporalVerificada = temporal.verificada;
+    if (temporal.vigente) rolesUsuario.push("PRECEPTORIA");
+  }
+  if (!rolesUsuario.length) throw new AccesoPortalError("Tu cuenta no tiene roles válidos configurados.");
+  if (rolesUsuario.some((rol) => ["ALUMNO", "DOCENTE_APOYO"].includes(rol)) && rolesUsuario.length > 1) {
+    throw new AccesoPortalError("La configuración de roles de esta cuenta no es válida.");
+  }
+  const sesion = gestorSesionPortal.consultar(user);
+  if (sesion.estado !== "vigente") throw new AccesoPortalError("Tu sesión finalizó. Ingresá nuevamente.");
+  const perfilOrdinarioVerificado = permiteSesionPersonal(perfil, rolesUsuario, temporalVerificada);
+  if (sesion.modo === "personal" && !perfilOrdinarioVerificado) {
+    throw new AccesoPortalError("Tu cuenta requiere volver a ingresar por seguridad.");
+  }
+
+  let rolUsuario = obtenerRolActivoSesion();
+  if (!rolUsuario && rolesUsuario.length === 1) {
+    rolUsuario = rolesUsuario[0];
+    guardarRolActivoSesion(rolUsuario);
+  }
+  if (!rolUsuario) throw new AccesoPortalError("Elegí el rol con el que querés ingresar.", false);
+  if (!rolesUsuario.includes(rolUsuario)) throw new AccesoPortalError("El rol seleccionado no está autorizado para esta cuenta.", false);
+  if (!rolesPermitidos.includes(rolUsuario)) throw new AccesoPortalError("El rol seleccionado no tiene permiso para este portal.", false);
+
+  const tipoVinculoNormalizado = normalizarValorComparacion(perfil.tipoVinculo || perfil.situacionRevista);
+  const esDocenteReemplazante = rolUsuario === "DOCENTE" && tipoVinculoNormalizado === "REEMPLAZANTE";
+  let accesoDocenteLimitado = false;
+  if (accesoVencido(perfil.fechaFinAcceso)) {
+    if (!esDocenteReemplazante) throw new AccesoPortalError("Tu acceso al portal ha finalizado.");
+    accesoDocenteLimitado = true;
+  }
+  // Para una sesión extendida, comparar también las asignaciones vigentes.
+  // Esto no amplía lecturas ni permisos: son las mismas consultas autorizadas
+  // para el docente y sus vínculos. Las sesiones tradicionales conservan el
+  // control de reemplazantes ya existente.
+  let firmaAsignaciones = null;
+  if (!accesoDocenteLimitado && (esDocenteReemplazante || (rolUsuario === "DOCENTE" && sesion.modo === "personal"))) {
+    const vinculos = await obtenerVinculosDocenteReemplazante(correo, sesion.modo === "personal");
+    if (esDocenteReemplazante) accesoDocenteLimitado = !vinculos.tieneAsignacionDirecta && !vinculos.tieneReemplazoVigente;
+    firmaAsignaciones = vinculos.firma;
+  }
+  if (rolUsuario === "DOCENTE_APOYO" && sesion.modo === "personal") {
+    const resultado = await getDocsFromServer(query(collection(db, "apoyos_estudiantes"),
+      where("docenteCorreo", "==", correo), where("estado", "==", "ACTIVO")));
+    const links = [];
+    resultado.forEach((documento) => links.push(firmaVinculo(documento.id, documento.data())));
+    firmaAsignaciones = links.sort((a, b) => a[0].localeCompare(b[0]));
+  }
+  // Si cambia el perfil que determina qué información puede ver, no dejar en
+  // pantalla los datos de la autorización anterior. No se escriben matrículas.
+  const huella = JSON.stringify([
+    correo, estado, [...rolesUsuario].sort(), rolUsuario, accesoDocenteLimitado,
+    perfil.tipoVinculo || "", perfil.situacionRevista || "", perfil.fechaFinAcceso || "",
+    perfil.cursoId || "", perfil.cursoAnio || "", perfil.cursoDivision || "",
+    perfil.cicloLectivo || "", perfil.grupoTaller || "", firmaAsignaciones
+  ]);
+  return { perfil, correo, estado, rolesUsuario, rolUsuario, accesoDocenteLimitado, huella, modo: sesion.modo,
+    permiteReusoBreve: perfilOrdinarioVerificado && !accesoDocenteLimitado };
+}
+
+function mismaIdentidad(a, b) {
+  const x = identidadSesion(a), y = identidadSesion(b);
+  return !!(x && y && x.uid === y.uid && x.inicio === y.inicio);
+}
+
+function tiempoDesdeVerificacion() {
+  if (ultimaVerificacionServidor === null) return Infinity;
+  const diferencia = Date.now() - ultimaVerificacionServidor;
+  return diferencia >= 0 ? diferencia : Infinity;
+}
+
+function puedeReusarAutorizacion(sesion) {
+  // Solo perfiles ordinarios ya validados, en el mismo documento e identidad.
+  // No cambia la persistencia ni los límites de inactividad (15 min / 12 h).
+  // No extender la ventana al regresar: cuenta desde la última lectura exitosa.
+  return sesion.estado === "vigente" && !!autorizacionActual?.permiteReusoBreve &&
+    sesion.modo === autorizacionActual.modo &&
+    navigator.onLine !== false && document.visibilityState !== "hidden" &&
+    tiempoDesdeVerificacion() < VENTANA_REVALIDACION_ORDINARIA &&
+    ultimaFechaVerificada === fechaActualLocalIso() &&
+    obtenerRolActivoSesion() === autorizacionActual.rolUsuario &&
+    permiteSesionPersonal(autorizacionActual.perfil, autorizacionActual.rolesUsuario, true);
+}
+
+async function verificarAccesoActual(user, { reusoBreve = false, repetirSiEnCurso = false } = {}) {
+  if (cerrandoSesion || !user || !mismaIdentidad(user, auth.currentUser)) return;
+  const sesion = gestorSesionPortal.consultar(user);
+  if (sesion.estado !== "vigente") {
+    await cerrarSesionPorInactividad();
+    return;
+  }
+  if (validando) {
+    // Foco y visibilidad suelen llegar juntos. La validación en curso alcanza;
+    // una reconexión o reintento explícito sí requiere una nueva lectura.
+    if (repetirSiEnCurso) revisionPendiente = true;
+    return;
+  }
+  if (reusoBreve && puedeReusarAutorizacion(sesion)) {
+    desbloquearVista();
+    reiniciarTemporizadorInactividad();
+    return;
+  }
+  // Nunca reutilizar una comprobación anterior después de un error o desconexión.
+  ultimaVerificacionServidor = null;
+  revisionPendiente = false;
+  const generacion = generacionConexion;
+  validando = true;
+  bloquearVista();
+  try {
+    if (navigator.onLine === false) {
+      bloquearVista("Sin conexión a Internet", "Reconectate para verificar tu acceso. Si estabas guardando datos, esperá la confirmación; no cierres ni repitas la operación.", true);
+      return;
+    }
+
+    const acceso = await obtenerAutorizacionServidor(user);
+    if (cerrandoSesion || generacion !== generacionConexion || !mismaIdentidad(user, auth.currentUser)) return;
+    if (gestorSesionPortal.consultar(user).estado !== "vigente") {
+      await cerrarSesionPorInactividad();
+      return;
+    }
+
+    if (autorizacionActual) {
+      if (acceso.huella !== autorizacionActual.huella || acceso.modo !== autorizacionActual.modo) {
+        await cerrarSesionPortal("Tu autorización cambió. Ingresá nuevamente para actualizar tu portal.");
+        return;
+      }
+      // Una comprobación posterior puede perder la certeza de Preceptoría
+      // temporal. Conservar la sesión temporal, pero no reutilizar esa validación.
+      autorizacionActual = acceso;
+    } else {
+      if (acceso.modo === "temporal") await setPersistence(auth, browserSessionPersistence);
+      if (cerrandoSesion || generacion !== generacionConexion || !mismaIdentidad(user, auth.currentUser)) return;
+      const { perfil, correo, estado, rolesUsuario, rolUsuario, accesoDocenteLimitado } = acceso;
+      if (accesoDocenteLimitado) instalarVistaDocenteLimitada();
+      ajustarVistaPortalAlumno(perfil, rolUsuario);
+      window.portalUsuario = {
+        correo, nombreCompleto: perfil.nombreCompleto || user.displayName || correo,
+        rol: rolUsuario, roles: rolesUsuario, estado,
+        tipoVinculo: perfil.tipoVinculo || "", situacionRevista: perfil.situacionRevista || "", accesoDocenteLimitado,
+      };
+      autorizacionActual = acceso;
+      iniciarControlInactividad();
+      if (cerrandoSesion) return;
+      window.dispatchEvent(new CustomEvent("portalUsuarioListo", { detail: window.portalUsuario }));
+      mostrarDatosUsuario(perfil, user, correo, rolUsuario);
+      // El registro complementario no debe dejar bloqueado el portal mientras
+      // la conexión se restablece. Firebase confirma la escritura cuando puede.
+      registrarUltimoIngreso(user, perfil, correo, rolUsuario).catch(console.warn);
+    }
+    ultimaVerificacionServidor = Date.now();
+    ultimaFechaVerificada = fechaActualLocalIso();
+    if (!cerrandoSesion && document.visibilityState !== "hidden" && navigator.onLine !== false) desbloquearVista();
+    else if (!cerrandoSesion && navigator.onLine === false) bloquearVista("Sin conexión a Internet", "Reconectate para continuar. Si estabas guardando datos, esperá la confirmación; no cierres ni repitas la operación.", true);
+    reiniciarTemporizadorInactividad();
+  } catch (error) {
+    if (cerrandoSesion || generacion !== generacionConexion) return;
+    if (error instanceof AccesoPortalError && !error.requiereCerrar && !autorizacionActual) {
+      volverAlLogin(error.message);
+    } else if (esErrorConexion(error, navigator.onLine)) {
+      bloquearVista("No se pudo verificar la conexión", "Reconectate y reintentá. Se conserva la pantalla abierta; esperá la confirmación de cualquier guardado pendiente.", true);
+    } else {
+      console.error("Error al verificar acceso:", error);
+      await cerrarSesionPortal(error instanceof AccesoPortalError ? error.message : "No fue posible validar el acceso.");
+    }
+  } finally {
+    validando = false;
+    if (revisionPendiente && !cerrandoSesion && document.visibilityState !== "hidden" && navigator.onLine !== false) {
+      revisionPendiente = false;
+      verificarAccesoActual(usuarioControl);
+    }
+  }
+}
+
+bloquearVista();
+if (reintentarSesion) reintentarSesion.addEventListener("click", () =>
+  verificarAccesoActual(usuarioControl, { repetirSiEnCurso: true }));
+document.addEventListener("visibilitychange", () => {
+  if (!usuarioControl || cerrandoSesion) return;
+  if (document.visibilityState === "hidden") {
+    bloquearVista();
+    return;
+  }
+  verificarAccesoActual(usuarioControl, { reusoBreve: true });
+});
+window.addEventListener("pagehide", () => {
+  if (usuarioControl && !cerrandoSesion) bloquearVista();
+});
+window.addEventListener("pageshow", (evento) => {
+  if (evento.persisted) verificarAccesoActual(usuarioControl);
+});
+// Un diálogo del SO o la herramienta de captura puede quitar el foco sin
+// ocultar el portal. En perfiles ordinarios no se trata como un nuevo acceso.
+window.addEventListener("blur", () => { instantePerdidaFoco = Date.now(); });
+window.addEventListener("focus", () => {
+  const ausencia = instantePerdidaFoco === null ? 0 : Date.now() - instantePerdidaFoco;
+  instantePerdidaFoco = null;
+  if (!usuarioControl || cerrandoSesion || validando || document.visibilityState === "hidden") return;
+  const sesion = gestorSesionPortal.consultar(usuarioControl);
+  if (autorizacionActual?.permiteReusoBreve) {
+    // Los dispositivos que suspenden sin visibilitychange requieren una
+    // comprobación al despertar tras una ausencia apreciable. Los cambios
+    // locales de identidad/sesión y los errores invalidan incluso una pausa breve.
+    if (sesion.estado !== "vigente" || sesion.modo !== autorizacionActual.modo ||
+        ultimaVerificacionServidor === null || tiempoDesdeVerificacion() === Infinity ||
+        ultimaFechaVerificada !== fechaActualLocalIso() || navigator.onLine === false ||
+        obtenerRolActivoSesion() !== autorizacionActual.rolUsuario ||
+        ausencia < 0 || ausencia >= VENTANA_REVALIDACION_ORDINARIA) {
+      verificarAccesoActual(usuarioControl);
+    }
+  } else if (sesion.estado !== "vigente" || sesion.modo !== autorizacionActual?.modo ||
+      tiempoDesdeVerificacion() === Infinity || ultimaFechaVerificada !== fechaActualLocalIso() ||
+      navigator.onLine === false || obtenerRolActivoSesion() !== autorizacionActual?.rolUsuario ||
+      ausencia < 0 || ausencia >= 30000) {
+    // En cuentas privilegiadas la visibilidad real exige servidor siempre.
+    // Para pérdida de foco sin ocultar la ventana, conservar el umbral corto.
+    verificarAccesoActual(usuarioControl);
+  }
+});
+window.addEventListener("offline", () => {
+  generacionConexion++;
+  ultimaVerificacionServidor = null;
+  if (!cerrandoSesion) bloquearVista("Sin conexión a Internet", "Reconectate para continuar. Si estabas guardando datos, esperá la confirmación; no cierres ni repitas la operación.", true);
+});
+window.addEventListener("online", () =>
+  verificarAccesoActual(usuarioControl, { repetirSiEnCurso: true }));
+window.addEventListener("storage", (evento) => {
+  if ((evento.key !== CLAVE_PERSONAL && evento.key !== null) || !usuarioControl || autorizacionActual?.modo !== "personal") return;
+  reiniciarTemporizadorInactividad();
+});
+
+onAuthStateChanged(auth, async (user) => {
+  if (cerrandoSesion) return;
+  if (!user) {
+    if (usuarioControl) gestorSesionPortal.cerrar(usuarioControl);
     volverAlLogin();
     return;
   }
-
-  try {
-    const correo = normalizarCorreo(user.email);
-
-    if (!correo) {
-      await signOut(auth);
-      volverAlLogin("No se pudo validar el correo de la cuenta.");
-      return;
-    }
-
-    const referencia = doc(db, "usuarios", correo);
-    const documento = await getDoc(referencia);
-
-    if (!documento.exists()) {
-      await signOut(auth);
-      volverAlLogin("Tu cuenta no está autorizada.");
-      return;
-    }
-
-    const perfil = documento.data();
-
-    const estado = String(perfil.estado || "")
-      .trim()
-      .toUpperCase();
-
-    const rolesUsuario = obtenerRolesPerfil(perfil);
-    if (rolesUsuario.includes("DOCENTE") && !rolesUsuario.includes("PRECEPTORIA") && await tienePreceptoriaTemporal(correo)) rolesUsuario.push("PRECEPTORIA");
-
-    if (estado !== "ACTIVO") {
-      await signOut(auth);
-      volverAlLogin("Tu cuenta no se encuentra activa.");
-      return;
-    }
-
-    if (!rolesUsuario.length) {
-      await signOut(auth);
-      volverAlLogin("Tu cuenta no tiene roles válidos configurados.");
-      return;
-    }
-
-    /*
-     * El rol ALUMNO es exclusivo y no puede combinarse
-     * con ningún otro rol institucional.
-     */
-    if (
-      rolesUsuario.some((rol) => ["ALUMNO", "DOCENTE_APOYO"].includes(rol)) &&
-      rolesUsuario.length > 1
-    ) {
-      await signOut(auth);
-
-      volverAlLogin("La configuración de roles de esta cuenta no es válida.");
-
-      return;
-    }
-
-    let rolUsuario = obtenerRolActivoSesion();
-
-    /*
-     * Compatibilidad con usuarios que poseen un solo rol.
-     * Si ingresan sin una selección guardada, se toma automáticamente.
-     */
-    if (!rolUsuario && rolesUsuario.length === 1) {
-      rolUsuario = rolesUsuario[0];
-      guardarRolActivoSesion(rolUsuario);
-    }
-
-    /*
-     * Los usuarios con varios roles deben elegir uno
-     * desde la pantalla de ingreso.
-     */
-    if (!rolUsuario) {
-      volverAlLogin("Elegí el rol con el que querés ingresar.");
-
-      return;
-    }
-
-    /*
-     * sessionStorage no otorga permisos.
-     * El rol seleccionado debe existir realmente en Firestore.
-     */
-    if (!rolesUsuario.includes(rolUsuario)) {
-      volverAlLogin("El rol seleccionado no está autorizado para esta cuenta.");
-
-      return;
-    }
-
-    /*
-     * El rol elegido también debe estar permitido
-     * en el portal que se está intentando abrir.
-     */
-    if (!rolesPermitidos.includes(rolUsuario)) {
-      volverAlLogin("El rol seleccionado no tiene permiso para este portal.");
-
-      return;
-    }
-
-    const perfilConAccesoVencido = accesoVencido(perfil.fechaFinAcceso);
-    const tipoVinculoNormalizado = normalizarValorComparacion(
-      perfil.tipoVinculo || perfil.situacionRevista,
-    );
-
-    const esDocenteReemplazante =
-      rolUsuario === "DOCENTE" && tipoVinculoNormalizado === "REEMPLAZANTE";
-
-    let accesoDocenteLimitado = false;
-
-    if (perfilConAccesoVencido) {
-      /*
-       * Un reemplazante cuyo acceso temporal llegó a su fecha final puede
-       * seguir entrando al Portal Docente, pero únicamente a los recursos
-       * institucionales permanentes. Para cualquier otro perfil se conserva
-       * el comportamiento anterior de acceso vencido.
-       */
-      if (!esDocenteReemplazante) {
-        await signOut(auth);
-        volverAlLogin("Tu acceso al portal ha finalizado.");
-        return;
-      }
-
-      accesoDocenteLimitado = true;
-    } else if (esDocenteReemplazante) {
-      /*
-       * Mientras el perfil todavía está vigente, la colección de reemplazos
-       * es la fuente de verdad. Si el docente obtuvo una asignación directa o
-       * posee otro reemplazo vigente, mantiene el Portal Docente completo.
-       */
-      const vinculos = await obtenerVinculosDocenteReemplazante(correo);
-
-      accesoDocenteLimitado =
-        !vinculos.tieneAsignacionDirecta && !vinculos.tieneReemplazoVigente;
-    }
-
-    if (accesoDocenteLimitado) {
-      instalarVistaDocenteLimitada();
-    }
-
-    await registrarUltimoIngreso(user, perfil, correo, rolUsuario);
-    iniciarControlInactividad();
-    ajustarVistaPortalAlumno(perfil, rolUsuario);
-
-    window.portalUsuario = {
-      correo,
-      nombreCompleto: perfil.nombreCompleto || user.displayName || correo,
-      rol: rolUsuario,
-      roles: rolesUsuario,
-      estado,
-      tipoVinculo: perfil.tipoVinculo || "",
-      situacionRevista: perfil.situacionRevista || "",
-      accesoDocenteLimitado,
-    };
-
-    window.dispatchEvent(
-      new CustomEvent("portalUsuarioListo", {
-        detail: window.portalUsuario,
-      }),
-    );
-
-    mostrarDatosUsuario(perfil, user, correo, rolUsuario);
-
-    console.log("Acceso Autorizado:", {
-      correo,
-      nombreCompleto: perfil.nombreCompleto || "",
-      rol: rolUsuario,
-      fechaFinAcceso: perfil.fechaFinAcceso || null,
-    });
-  } catch (error) {
-    console.error("Error al verificar acceso:", error);
-
-    await signOut(auth);
-    volverAlLogin("No fue posible validar el acceso.");
+  if (usuarioControl && !mismaIdentidad(usuarioControl, user)) {
+    // No reutilizar el DOM de una cuenta anterior tras un cambio en otra pestaña.
+    // No cerrar globalmente la nueva identidad elegida desde la otra pestaña.
+    gestorSesionPortal.cerrar(usuarioControl);
+    volverAlLogin("La cuenta cambió. Verificá el nuevo acceso.");
+    return;
   }
+  usuarioControl = user;
+  await verificarAccesoActual(user);
 });

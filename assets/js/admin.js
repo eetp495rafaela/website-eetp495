@@ -3,7 +3,7 @@ import { cicloMatricula, activoCursando, matriculaInicial, datosMatricula, evalu
 import { validarPeriodos as validarPeriodosRecuperatorios } from "./recuperatorios-core.mjs";
 import { obtenerCicloVigente } from "./ciclo-lectivo.js";
 import { cambiarSeccionEstudiante } from "./cambio-seccion-estudiantes.mjs?v=matricula-20261221";
-import { tipoIngresoDisponible, asignarIngresante, asignarMatriculaInicial } from "./ingreso-estudiante-admin.mjs?v=matricula-20261221";
+import { tipoIngresoDisponible, asignarIngresante, asignarMatriculaInicial, esAltaSinMatricula } from "./ingreso-estudiante-admin.mjs?v=asignacion-inicial-20261223";
 
 import {
   getApps,
@@ -572,6 +572,15 @@ const CURSO_SIN_ASIGNAR = "__SIN_ASIGNAR__";
 let cicloFiltroAntesSinAsignar = null;
 let asignacionesCargadas = [];
 let estudianteEnAsignacion = null;
+let estudiantesEnAsignacionMasiva = [];
+const seleccionAltas = new Map();
+let altasVisibles = [];
+const barraAsignacionInicialMasiva = document.getElementById("barraAsignacionInicialMasiva");
+const columnaSeleccionInicial = document.getElementById("columnaSeleccionInicial");
+const seleccionarTodasAltas = document.getElementById("seleccionarTodasAltas");
+const contadorAsignacionInicial = document.getElementById("contadorAsignacionInicial");
+const btnAsignarCursoSeleccionados = document.getElementById("btnAsignarCursoSeleccionados");
+const tituloAsignarCursoEstudiante = document.getElementById("tituloAsignarCursoEstudiante");
 let cicloVigenteAsignacion = null;
 let guardandoAsignacionCurso = false;
 let cursoEnEdicion = null;
@@ -1205,8 +1214,47 @@ async function darDeBajaEstudiante(estudiante, origen = "estudiantes") {
   }
 }
 
+function actualizarSeleccionAltas() {
+  const total = altasVisibles.length, cantidad = seleccionAltas.size;
+  if (contadorAsignacionInicial) contadorAsignacionInicial.textContent = `${cantidad} estudiante(s) seleccionado(s)`;
+  if (btnAsignarCursoSeleccionados) btnAsignarCursoSeleccionados.disabled = !cantidad || guardandoAsignacionCurso;
+  if (seleccionarTodasAltas) {
+    seleccionarTodasAltas.disabled = !total || guardandoAsignacionCurso;
+    seleccionarTodasAltas.checked = total > 0 && cantidad === total;
+    seleccionarTodasAltas.indeterminate = cantidad > 0 && cantidad < total;
+  }
+}
+
+function prepararSeleccionAltas(estudiantes) {
+  // Nunca mantener selecciones ocultas al cambiar filtros o recargar.
+  seleccionAltas.clear();
+  const mostrar = filtroCursoEstudiante?.value === CURSO_SIN_ASIGNAR;
+  altasVisibles = mostrar ? estudiantes.filter(e => esAltaSinMatricula(e) && e.correo && e.id === e.correo) : [];
+  if (barraAsignacionInicialMasiva) barraAsignacionInicialMasiva.hidden = !mostrar;
+  if (columnaSeleccionInicial) columnaSeleccionInicial.hidden = !mostrar;
+  actualizarSeleccionAltas();
+  return mostrar;
+}
+
+seleccionarTodasAltas?.addEventListener("change", () => {
+  if (guardandoAsignacionCurso) return;
+  seleccionAltas.clear();
+  if (seleccionarTodasAltas.checked) for (const e of altasVisibles) seleccionAltas.set(e.correo, e);
+  cuerpoTablaEstudiantes.querySelectorAll("input[data-alta-inicial]").forEach(check => {
+    check.checked = seleccionAltas.has(check.value);
+  });
+  actualizarSeleccionAltas();
+});
+btnAsignarCursoSeleccionados?.addEventListener("click", () => {
+  if (guardandoAsignacionCurso || !seleccionAltas.size) return;
+  const lote = Array.from(seleccionAltas.values());
+  abrirModalAsignarCursoEstudiante(lote[0], lote);
+});
+
 function renderizarEstudiantes(estudiantes) {
   cuerpoTablaEstudiantes.innerHTML = "";
+  const mostrarSeleccion = prepararSeleccionAltas(estudiantes);
+  const elegibles = new Set(altasVisibles.map(e => e.correo));
 
   if (!estudiantes.length) {
     mostrarMensajeEstudiantes(
@@ -1217,6 +1265,25 @@ function renderizarEstudiantes(estudiantes) {
 
   estudiantes.forEach((estudiante) => {
     const fila = document.createElement("tr");
+    if (mostrarSeleccion) {
+      const celda = document.createElement("td");
+      celda.className = "col-seleccion-inicial";
+      if (elegibles.has(estudiante.correo)) {
+        const check = document.createElement("input");
+        check.type = "checkbox";
+        check.dataset.altaInicial = "";
+        check.value = estudiante.correo;
+        check.setAttribute("aria-label", `Seleccionar ${estudiante.nombreCompleto || estudiante.correo}`);
+        check.addEventListener("change", () => {
+          if (guardandoAsignacionCurso) { check.checked = seleccionAltas.has(estudiante.correo); return; }
+          if (check.checked) seleccionAltas.set(estudiante.correo, estudiante);
+          else seleccionAltas.delete(estudiante.correo);
+          actualizarSeleccionAltas();
+        });
+        celda.appendChild(check);
+      }
+      fila.appendChild(celda);
+    }
 
     const cursoActual = estudiante.cursoNombre || "Sin curso asignado";
 
@@ -1607,7 +1674,7 @@ function actualizarOpcionMovimientoIngreso() {
 asignarCursoEstudianteAnio.addEventListener("change",actualizarOpcionMovimientoIngreso);
 asignarCursoEstudianteCiclo.addEventListener("change",actualizarOpcionMovimientoIngreso);
 
-async function abrirModalAsignarCursoEstudiante(estudiante) {
+async function abrirModalAsignarCursoEstudiante(estudiante, lote = []) {
   if (guardandoAsignacionCurso) return;
   const tipoVinculo = String(estudiante.tipoVinculo || "")
     .trim()
@@ -1636,12 +1703,17 @@ async function abrirModalAsignarCursoEstudiante(estudiante) {
   ===================================================== */
 
   estudianteEnAsignacion = estudiante;
+  estudiantesEnAsignacionMasiva = lote.slice();
+  if (tituloAsignarCursoEstudiante) tituloAsignarCursoEstudiante.textContent = lote.length
+    ? "Asignar curso a seleccionados" : "Asignar curso al estudiante";
   cicloVigenteAsignacion = null;
   if (asignarMovimientoIngreso) asignarMovimientoIngreso.value="";
 
   asignarCursoEstudianteCorreo.value = estudiante.correo || "";
 
-  subtituloAsignarCursoEstudiante.textContent = `${
+  subtituloAsignarCursoEstudiante.textContent = lote.length
+    ? `${lote.length} estudiante(s) sin matrícula. Se les asignarán los mismos datos.`
+    : `${
     estudiante.nombreCompleto || "Estudiante"
   } — ${estudiante.correo || ""}`;
 
@@ -1713,6 +1785,7 @@ async function abrirModalAsignarCursoEstudiante(estudiante) {
 function cerrarModalAsignarCursoEstudiante(forzar=false) {
   if (guardandoAsignacionCurso && forzar!==true) return;
   estudianteEnAsignacion = null;
+  estudiantesEnAsignacionMasiva = [];
   cicloVigenteAsignacion = null;
   actualizarOpcionMovimientoIngreso();
 
@@ -1748,6 +1821,7 @@ formAsignarCursoEstudiante.addEventListener("submit", async (event) => {
     return;
   }
   const estudiante=estudianteEnAsignacion;
+  const lote = estudiantesEnAsignacionMasiva.slice();
 
   const anio = Number(asignarCursoEstudianteAnio.value);
   const division = String(asignarCursoEstudianteDivision.value || "")
@@ -1819,6 +1893,11 @@ formAsignarCursoEstudiante.addEventListener("submit", async (event) => {
     if (!curso) {
       mensajeAsignarCursoEstudiante.textContent = `No existe un curso activo para ${anio}º ${division}.`;
       mensajeAsignarCursoEstudiante.className = "mensaje-formulario error";
+      return;
+    }
+
+    if (lote.length) {
+      await guardarAsignacionInicialMasiva({lote, curso, anio, division, grupoTaller, cicloLectivoAsignacion, tipoIngreso});
       return;
     }
 
@@ -1894,8 +1973,76 @@ formAsignarCursoEstudiante.addEventListener("submit", async (event) => {
   } finally {
     guardandoAsignacionCurso=false;
     if(btnGuardarAsignacion) btnGuardarAsignacion.disabled=false;
+    actualizarSeleccionAltas();
   }
 });
+
+// Primera asignación por alumno, sin modificar matrículas existentes.
+// Las transacciones conservan las validaciones y la auditoría ya publicadas.
+async function guardarAsignacionInicialMasiva({lote, curso, anio, division, grupoTaller, cicloLectivoAsignacion, tipoIngreso}) {
+  const cicloEsperado = cicloVigenteAsignacion;
+  const resultadoConfirmacion = await Swal.fire({
+    title: "Confirmar asignación inicial",
+    text: `${lote.length} estudiante(s) → ${curso.nombre || anio + "° " + division} · Ciclo ${cicloLectivoAsignacion} · ${grupoTaller || "Exceptuado de Taller"} · ${tipoIngreso.replaceAll("_", " ") || "Sin registrar movimiento de ingreso"}. Solo se modificarán altas sin matrícula.`,
+    icon: "question", showCancelButton: true, confirmButtonText: "Asignar", cancelButtonText: "Cancelar",
+  });
+  if (!resultadoConfirmacion.isConfirmed) {
+    mensajeAsignarCursoEstudiante.textContent = "";
+    return;
+  }
+  let procesados = 0, exitos = 0, indice = 0;
+  const errores = [];
+  const campo = mensajeAsignarCursoEstudiante;
+  campo.className = "mensaje-formulario";
+  campo.textContent = `Asignando 0 de ${lote.length}...`;
+  // Concurrencia acotada: no se duplica una selección ni se reintenta el lote.
+  await Promise.all(Array.from({length: Math.min(3, lote.length)}, async () => {
+    while (indice < lote.length) {
+      const e = lote[indice++];
+      try {
+        if (!esAltaSinMatricula(e) || e.id !== e.correo) throw new Error("El perfil requiere revisión.");
+        await asignarMatriculaInicial({db, estudianteId:e.correo, cursoId:curso.id, anio, division, grupoTaller,
+          cicloDestino:cicloLectivoAsignacion, cicloEsperado, tipo:tipoIngreso || null, soloSinDatosAcademicos:true,
+          sdk:{doc,runTransaction,serverTimestamp}});
+        exitos++;
+      } catch (error) {
+        errores.push({estudiante:e, detalle: error instanceof Error && !error.code ? error.message : "No confirmado. Revisá la conexión o los permisos."});
+      } finally {
+        campo.textContent = `Procesados ${++procesados} de ${lote.length}...`;
+      }
+    }
+  }));
+  let aviso = "";
+  if (exitos && cicloLectivoAsignacion === cicloEsperado) {
+    try {
+      const resultado = await sincronizarAlumnosRegistroCalificacionesCursoActual(curso.id,cicloLectivoAsignacion);
+      if (resultado.actualizado) aviso = "Se actualizó la nómina de Calificaciones de Taller.";
+      else if (resultado.motivo === "TRANSICION") aviso = "Se conservó la nómina de calificaciones del ciclo de origen.";
+    } catch {
+      aviso = "Las matrículas confirmadas se guardaron. Revisá la sincronización de Calificaciones de Taller desde su módulo.";
+    }
+  }
+  cerrarModalAsignarCursoEstudiante(true);
+  const contenido = document.createElement("div");
+  const resumen = document.createElement("p");
+  resumen.textContent = `${exitos} asignación(es) confirmada(s), ${errores.length} no confirmada(s).`;
+  contenido.appendChild(resumen);
+  if (aviso) {
+    const nota = document.createElement("p"); nota.textContent = aviso; contenido.appendChild(nota);
+  }
+  if (errores.length) {
+    const lista = document.createElement("ul"); lista.className = "lista-reversion-masiva";
+    for (const error of errores) {
+      const item = document.createElement("li");
+      item.textContent = `${error.estudiante.nombreCompleto || error.estudiante.correo}: ${error.detalle}`;
+      lista.appendChild(item);
+    }
+    contenido.appendChild(lista);
+  }
+  await Swal.fire({title: errores.length ? "Resultado de la asignación" : "Cursos asignados",
+    html:contenido, icon: errores.length ? "warning" : "success", confirmButtonText:"Aceptar"});
+  await cargarEstudiantes();
+}
 
 async function cambiarEstadoCurso(curso) {
   const estaActivo = curso.estado !== "INACTIVO";
@@ -4656,6 +4803,7 @@ async function cargarEstudiantes() {
   }
 
   mostrarMensajeEstudiantes("Cargando estudiantes...");
+  prepararSeleccionAltas([]);
   cuerpoTablaEstudiantes.innerHTML = "";
 
   try {

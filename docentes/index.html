@@ -73,8 +73,24 @@
       rel="stylesheet"
       href="../assets/css/portales/tema-portales-2027.css?v=48"
     />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/img/pwa/apple-touch-icon.png?v=2" />
+    <meta name="apple-mobile-web-app-title" content="EETP 495" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="stylesheet" href="../assets/css/portales/pwa-2027.css?v=3" />
+    <script defer src="../assets/js/pwa.js?v=2"></script>
+    <link rel="stylesheet" href="../assets/css/portales/sesion-pwa-2027.css?v=1" />
+    <link rel="stylesheet" href="../assets/css/portales/responsive-pwa-2027.css?v=1" />
   </head>
-  <body data-rol-permitido="DOCENTE" class="portal-docentes-2027">
+  <body data-sesion-bloqueada="true" data-rol-permitido="DOCENTE" class="portal-docentes-2027">
+    <div id="estadoSesionPortal">
+      <div>
+        <strong role="status" id="mensajeEstadoSesionPortal">Verificando acceso institucional…</strong>
+        <p id="detalleEstadoSesionPortal">Aguardá un momento.</p>
+        <button id="btnReintentarSesionPortal" type="button" hidden>Reintentar</button>
+      </div>
+    </div>
     <a class="skip" href="#inicio">Saltar al contenido</a>
     <div class="demo-ribbon">
       <span>PORTAL INSTITUCIONAL · E.E.T.P. N° 495</span
@@ -572,6 +588,10 @@
           </div>
         </nav>
         <div class="side-footer">
+          <div class="pwa-install" data-pwa-install hidden>
+              <button type="button" class="pwa-install-button" data-pwa-install-button aria-expanded="false" aria-controls="pwa-install-help">Instalar aplicación</button>
+              <p id="pwa-install-help" class="pwa-install-help" data-pwa-install-help role="status" hidden></p>
+            </div>
           <a href="../index.html"
             ><svg
               class="icon"
@@ -2126,7 +2146,7 @@
     <script src="../assets/js/portales/docentes-2027.js" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.26.26" integrity="sha384-YSynQEAHJheMtXcWX0UbcX9moVoO5lqUapIunmQ0nJIYuYW3CdpHh4ckF/Loiasx" crossorigin="anonymous"></script>
     <script
-      src="../assets/js/proteger-portal.js?v=20260924-1"
+      src="../assets/js/proteger-portal.js?v=pwa-sesion-4"
       type="module"
     ></script>
     <script
@@ -2162,7 +2182,7 @@
     ></script>
     <script src="../assets/js/parte-sira-docente.js" type="module"></script>
     <script
-      src="../assets/js/situacion-asistencia-docente.js?v=est-02-20261210"
+      src="../assets/js/situacion-asistencia-docente.js?v=ciclo-vigente-20261223"
       type="module"
     ></script>
     <script src="https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js" integrity="sha384-qovJwSBbRDPP5cEjCp8S0UP66wrvnjaa60XMOGzTNanrThcrGfXfnZkvgY8N1KT3" crossorigin="anonymous"></script>
