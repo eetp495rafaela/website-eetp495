@@ -1,3 +1,4 @@
+import { TIPO_CLASSROOM, esAulaClassroom, enlaceAulaClassroom, detalleAulaClassroom, consultarAulasClassroom } from "./classroom-documentacion.mjs?v=1";
 import {
   getApps,
   getApp,
@@ -126,6 +127,7 @@ function obtenerEtiquetaTipoDocumento(tipoDocumento) {
     PROGRAMA_EXAMEN: "Programa de Examen",
     MATERIAL_ESTUDIO: "Material de Estudio",
     INFORME_PEDAGOGICO: "Informe Pedagógico",
+    AULA_CLASSROOM: "Aula virtual de Classroom",
   };
 
   return etiquetas[tipoDocumento] || "Sin tipo";
@@ -139,7 +141,7 @@ function actualizarEncabezadoTituloDocumentacionAdmin() {
     .toUpperCase();
 
   encabezadoTituloDocumentacionAdmin.textContent =
-    tipo === "PLAN_ANUAL" || tipo === "PROGRAMA_EXAMEN"
+    tipo === "PLAN_ANUAL" || tipo === "PROGRAMA_EXAMEN" || tipo === TIPO_CLASSROOM
       ? "Ciclo Lectivo"
       : tipo === "MATERIAL_ESTUDIO"
         ? "Título / Tema"
@@ -151,7 +153,7 @@ function obtenerCicloOTituloDocumentacionAdmin(documento) {
     .trim()
     .toUpperCase();
 
-  if (tipo === "PLAN_ANUAL" || tipo === "PROGRAMA_EXAMEN") {
+  if (tipo === "PLAN_ANUAL" || tipo === "PROGRAMA_EXAMEN" || tipo === TIPO_CLASSROOM) {
     return String(documento?.cicloLectivo || "").trim() || "—";
   }
 
@@ -334,12 +336,13 @@ function mostrarDocumentosEnTabla(documentos) {
       return `
         <tr>
           <td>${tipoVisible}</td>
-          <td>${escaparHtml(documento.espacioCurricular)}</td>
+          <td>${escaparHtml(documento.espacioCurricular)}${esAulaClassroom(documento) ? detalleAulaClassroom(documento) : ""}</td>
           <td>${escaparHtml(cicloOTitulo)}</td>
           <td>${escaparHtml(formatearFechaCarga(documento.fechaCarga))}</td>
           <td>
             <div class="acciones-documentacion-admin">
               ${
+                esAulaClassroom(documento) ? enlaceAulaClassroom(documento) :
                 String(documento.origen || "DOCUMENTACION_ACADEMICA")
                   .trim()
                   .toUpperCase() === "DOCUMENTACION_ACADEMICA"
@@ -420,6 +423,7 @@ async function cargarDocumentosAdministracion() {
     }
 
     documentosAdministracion = resultado.documentos || [];
+    documentosAdministracion.push(...await consultarAulasClassroom(enviarAlBackend, "soporte", idToken, document.getElementById("mensajeAulasClassroom")));
 
     cargarOpcionesFiltroCurso(documentosAdministracion);
 
@@ -444,7 +448,33 @@ async function cargarDocumentosAdministracion() {
   }
 }
 
+async function eliminarAulaClassroom(documento) {
+  const usuario = auth.currentUser;
+  if (!usuario) throw new Error("Volvé a iniciar sesión.");
+  const confirmacion = await Swal.fire({
+    title: "¿Eliminar enlace de Classroom?",
+    text: "Confirmá que el docente " + (documento.docenteNombre || documento.docenteCorreo || "responsable") +
+      " solicitó eliminar el enlace de " + documento.espacioCurricular + " · " + documento.curso +
+      (documento.grupo ? " · " + documento.grupo : "") + ". No se eliminará el aula de Google Classroom.",
+    icon: "warning", showCancelButton: true, confirmButtonText: "Eliminar a pedido del docente",
+    cancelButtonText: "Cancelar", confirmButtonColor: "#c0392b"
+  });
+  if (!confirmacion.isConfirmed) return;
+  const resultado = await enviarAlBackend({
+    accion: "eliminar_aula_classroom_soporte", idToken: await usuario.getIdToken(true),
+    idDocumento: documento.id, revision: documento.revision
+  });
+  if (!resultado.ok) throw new Error(resultado.mensaje || "No se pudo eliminar el enlace.");
+  await Swal.fire({ title: "Enlace eliminado", text: "El aula ya no se muestra en el portal para ese destinatario.", icon: "success" });
+  await cargarDocumentosAdministracion();
+}
+
 async function eliminarDocumentoAcademico(documento) {
+  if (esAulaClassroom(documento)) {
+    await eliminarAulaClassroom(documento);
+    return;
+  }
+
   const usuario = auth.currentUser;
 
   if (!usuario) {
