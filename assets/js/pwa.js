@@ -98,35 +98,116 @@
   function observarActualizaciones(registration) {
     if (!registration) return;
     let aviso = null;
+    let versionAnunciada = null;
     let ultimoChequeo = 0;
     let consultando = false;
+    let actualizando = false;
+    const mensajeInicial = "Guardá tu trabajo y verificá que los cambios estén guardados antes de actualizar. La app se recargará al pulsar el botón.";
 
-    function mostrarAviso() {
+    // Esperar tanto la autorización del worker como la activación completa.
+    // No depender de controllerchange (puede ocurrir durante la activación).
+    function activarVersion(worker) {
+      return new Promise((resolve, reject) => {
+        const canal = new MessageChannel();
+        let autorizado = false;
+        let terminado = false;
+        let temporizador;
+        function finalizar(error) {
+          if (terminado) return;
+          terminado = true;
+          window.clearTimeout(temporizador);
+          worker.removeEventListener("statechange", comprobar);
+          canal.port1.close();
+          if (error) reject(error);
+          else resolve();
+        }
+        function comprobar() {
+          if (worker.state === "redundant") finalizar(new Error("La versión cambió. Volvé a intentar."));
+          else if (autorizado && worker.state === "activated") finalizar();
+        }
+        canal.port1.onmessage = ({ data }) => {
+          if (data?.ok === true) {
+            autorizado = true;
+            comprobar();
+          } else {
+            finalizar(new Error(data?.reason === "other-windows"
+              ? "Guardá el trabajo en las otras pestañas o ventanas del portal, cerralas y volvé a pulsar Actualizar ahora."
+              : "No se pudo activar la actualización. Volvé a intentar."));
+          }
+        };
+        worker.addEventListener("statechange", comprobar);
+        temporizador = window.setTimeout(() => finalizar(new Error(
+          "No se confirmó la actualización. Volvé a intentar; si persiste, cerrá y reabrí el portal."
+        )), 15000);
+        try {
+          worker.postMessage({ type: "EETP495_ACTUALIZAR" }, [canal.port2]);
+          comprobar();
+        } catch (_) {
+          finalizar(new Error("No se pudo solicitar la actualización. Volvé a intentar."));
+        }
+      });
+    }
+
+    function mostrarAviso(worker) {
+      if (!worker) return;
+      versionAnunciada = worker;
       if (aviso) return;
       const ubicacion = document.querySelector(".portal-content > main") ||
         document.querySelector(".login-card") || document.querySelector("main");
       if (!ubicacion) return;
       aviso = document.createElement("div");
       aviso.className = "pwa-update-notice";
-      aviso.setAttribute("role", "status");
       const titulo = document.createElement("strong");
       titulo.textContent = "Actualización disponible";
       const mensaje = document.createElement("p");
-      mensaje.textContent = "Terminá tu trabajo y verificá que los cambios estén guardados. Después cerrá todas las ventanas del portal y volvé a abrirlo. No se recargará automáticamente.";
-      aviso.append(titulo, mensaje);
+      mensaje.setAttribute("role", "status");
+      mensaje.textContent = mensajeInicial;
+      const boton = document.createElement("button");
+      boton.type = "button";
+      boton.className = "pwa-update-button";
+      boton.textContent = "Actualizar ahora";
+      boton.addEventListener("click", async () => {
+        if (actualizando) return;
+        if (navigator.onLine === false) {
+          mensaje.textContent = "Necesitás conexión a Internet para actualizar. Volvé a intentar cuando se restablezca.";
+          return;
+        }
+        const version = registration.waiting || versionAnunciada;
+        actualizando = true;
+        boton.disabled = true;
+        boton.textContent = "Actualizando…";
+        mensaje.textContent = "Preparando la nueva versión…";
+        try {
+          if (version?.state === "installed") await activarVersion(version);
+          else if (version?.state !== "activated" || registration.active !== version) {
+            throw new Error("La versión todavía no está lista. Volvé a intentar.");
+          }
+          if (navigator.onLine === false) throw new Error(
+            "La versión está lista. Volvé a pulsar Actualizar ahora cuando tengas conexión."
+          );
+          // Única recarga: la ventana cuyo usuario decidió actualizar.
+          window.location.reload();
+        } catch (error) {
+          mensaje.textContent = error.message || "No se pudo actualizar. Volvé a intentar.";
+          actualizando = false;
+          boton.disabled = false;
+          boton.textContent = "Actualizar ahora";
+        }
+      });
+      aviso.append(titulo, mensaje, boton);
       ubicacion.before(aviso);
     }
 
     function revisarEspera() {
       // No anunciar la primera instalación como si fuese una actualización.
-      if (registration.waiting && registration.active) mostrarAviso();
+      if (registration.waiting && registration.active) mostrarAviso(registration.waiting);
     }
 
     function observarInstalacion() {
       const worker = registration.installing;
       if (!worker) return;
       worker.addEventListener("statechange", () => {
-        if (worker.state === "installed" && registration.active) mostrarAviso();
+        if (worker.state === "installed" && registration.active) mostrarAviso(worker);
       });
     }
 
@@ -148,12 +229,9 @@
     revisarEspera();
     observarInstalacion();
     registration.addEventListener("updatefound", observarInstalacion);
-    navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (!registration.waiting && aviso) {
-        aviso.remove();
-        aviso = null;
-      }
-    });
+    // Nunca recargar esta u otras ventanas al cambiar el controlador sin clic.
+    // Si ya se activó, conservar el aviso para que el usuario recargue cuando quiera.
+    navigator.serviceWorker.addEventListener("controllerchange", revisarEspera);
     document.addEventListener("visibilitychange", buscarActualizacion);
     window.addEventListener("online", buscarActualizacion);
     window.addEventListener("focus", buscarActualizacion);
@@ -162,7 +240,7 @@
 
   if ("serviceWorker" in navigator) {
     // El nombre del worker nunca se versiona; el navegador gestiona su ciclo de vida.
-    // updateViaCache none permite detectar cambios sin eludir el estado de espera.
+    // updateViaCache none permite detectar cambios; la activación espera al usuario o al cierre.
     navigator.serviceWorker.register(workerUrl.href, {
       scope: new URL("./", workerUrl).pathname,
       updateViaCache: "none"

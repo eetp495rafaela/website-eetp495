@@ -1,12 +1,12 @@
 /* PWA E.E.T.P. N° 495.
  * Política inicial: caché exclusivamente de una pantalla pública de error de red.
  * No cachear portales, HTML de acceso, scripts, APIs, documentos ni datos de usuario.
- * No activar anticipadamente el worker: esperar el cierre de los clientes anteriores.
+ * Activar solo al cerrar los clientes anteriores o por una solicitud explícita y segura.
  */
 const SCOPE = new URL(self.registration.scope);
 const CACHE_PREFIX = "eetp495-pwa-offline:" + SCOPE.href + ":";
 // Incrementar esta revisión en cada publicación institucional que deba anunciarse.
-const CACHE_NAME = CACHE_PREFIX + "v7";
+const CACHE_NAME = CACHE_PREFIX + "v8";
 const OFFLINE = new URL("offline.html", SCOPE).href;
 const ROUTES = new Set([
   "", "index.html", "login.html",
@@ -46,6 +46,33 @@ self.addEventListener("activate", (event) => {
     await Promise.all(names.filter((name) =>
       name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME
     ).map((name) => caches.delete(name)));
+  })());
+});
+
+// El botón solicita la activación únicamente para una ventana institucional abierta.
+self.addEventListener("message", (event) => {
+  if (event.data?.type !== "EETP495_ACTUALIZAR" || !event.ports?.[0]) return;
+  const port = event.ports[0];
+  const source = event.source;
+  event.waitUntil((async () => {
+    try {
+      if (source?.type !== "window" || !source.url.startsWith(SCOPE.href)) {
+        port.postMessage({ ok: false, reason: "invalid" });
+        return;
+      }
+      const windows = (await self.clients.matchAll({ type: "window", includeUncontrolled: true }))
+        .filter((client) => client.url.startsWith(SCOPE.href));
+      // Preferir esperar si otra pestaña o ventana puede tener una operación abierta.
+      if (!windows.some((client) => client.id === source.id) ||
+          windows.some((client) => client.id !== source.id)) {
+        port.postMessage({ ok: false, reason: "other-windows" });
+        return;
+      }
+      await self.skipWaiting();
+      port.postMessage({ ok: true });
+    } catch (_) {
+      port.postMessage({ ok: false, reason: "error" });
+    }
   })());
 });
 

@@ -44,7 +44,7 @@ for (const page of pages) {
   test(page + " vincula el mismo manifiesto y worker", () => {
     const html = read(page);
     const prefix = page.includes("/") ? "../" : "";
-    for (const file of ["manifest.webmanifest", "assets/img/pwa/apple-touch-icon.png?v=2", "assets/js/pwa.js?v=2"]) {
+    for (const file of ["manifest.webmanifest", "assets/img/pwa/apple-touch-icon.png?v=2", "assets/js/pwa.js?v=3"]) {
       assert.ok(html.includes(prefix + file), file);
       assert.ok(fs.existsSync(path.resolve(root, path.dirname(page), prefix + file.split("?")[0])));
     }
@@ -65,7 +65,17 @@ function setupWorker(scope = origin) {
   const deleted = [];
   let networkError = false;
   let offlineResponse = new Response("Pantalla offline", { headers: { "Content-Type": "text/html" } });
-  const self = { registration: { scope }, addEventListener: (event, cb) => listeners[event] = cb };
+  let windows = [], activations = 0;
+  const self = {
+    registration: { scope },
+    addEventListener: (event, cb) => listeners[event] = cb,
+    clients: { async matchAll(options) {
+      assert.equal(options.type, "window");
+      assert.equal(options.includeUncontrolled, true);
+      return windows;
+    } },
+    async skipWaiting() { activations++; }
+  };
   const fetch = async (request, options) => {
     fetches.push({ url: typeof request === "string" ? request : request.url, options });
     if (networkError) throw new Error("Sin conexión");
@@ -95,6 +105,15 @@ function setupWorker(scope = origin) {
   };
   return {
     navigate, lifecycle, fetches, stored, deleted,
+    activations: () => activations,
+    setWindows(value) { windows = value; },
+    async message(source, data = { type: "EETP495_ACTUALIZAR" }) {
+      let promise, reply;
+      listeners.message({ source, data, ports: [{ postMessage(value) { reply = value; } }],
+        waitUntil(value) { promise = value; } });
+      await promise;
+      return reply;
+    },
     offline() { networkError = true; },
     setOfflineResponse(value) { offlineResponse = value; }
   };
@@ -167,7 +186,8 @@ test("SW elimina exclusivamente sus cachés antiguos, no los de otros módulos o
 });
 
 test("SW desacopla actualizaciones de operaciones abiertas; si se purga caché falla sin datos", async () => {
-  assert.doesNotMatch(read("sw.js"), /\bskipWaiting\s*\(|\bclients\.claim\s*\(/);
+  assert.doesNotMatch(read("sw.js"), /\bclients\.claim\s*\(/);
+  assert.equal((read("sw.js").match(/self\.skipWaiting\s*\(/g) || []).length, 1);
   const worker = setupWorker();
   worker.offline();
   const response = await worker.navigate(origin + "login.html");
@@ -190,7 +210,7 @@ function setupPage({ ua = "Chrome/140", touch = 0, standalone = false, controls 
     addEventListener: (event, cb) => windowEvents[event] = cb };
   const navigator = { userAgent: ua, maxTouchPoints: touch,
     serviceWorker: { register(url, options) { registrations.push({ url, options }); return Promise.resolve(); } } };
-  const document = { currentScript: { src: site + "assets/js/pwa.js?v=2" },
+  const document = { currentScript: { src: site + "assets/js/pwa.js?v=3" },
     querySelectorAll: () => controls ? [element] : [] };
   vm.runInNewContext(read("assets/js/pwa.js"), { window, document, navigator, URL, console });
   return { windowEvents, buttonEvents, registrations, element, help, attrs };
@@ -244,50 +264,98 @@ test("Safari Mac ofrece instrucciones Dock; subpáginas y navegadores sin soport
 
 function setupUpdate({ active = true, waiting = false, installing = false } = {}) {
   const callbacks = {}, workerCallbacks = {}, winEvents = {}, docEvents = {}, swEvents = {};
-  const notices = [];
-  let updates = 0, interval;
-  const worker = { state: "installing",
-    addEventListener(event, cb) { workerCallbacks[event] = cb; } };
+  const notices = [], requests = [], timers = new Map();
+  let updates = 0, reloads = 0, interval, timerId = 0;
+  const handlers = new Set();
+  const worker = { state: waiting ? "installed" : "installing",
+    addEventListener(event, cb) {
+      handlers.add(cb);
+      workerCallbacks[event] = () => [...handlers].forEach(fn => fn());
+    },
+    removeEventListener(event, cb) { handlers.delete(cb); },
+    postMessage(data, ports) { requests.push({ data, port: ports[0] }); } };
   const registration = {
-    active: active ? {} : null, waiting: waiting ? {} : null, installing: installing ? worker : null,
+    active: active ? {} : null, waiting: waiting ? worker : null, installing: installing ? worker : null,
     addEventListener(event, cb) { callbacks[event] = cb; },
     async update() { updates++; }
   };
   const anchor = { before(node) { notices.push(node); } };
-  const window = { isSecureContext: true, location: { origin: new URL(origin).origin },
+  const window = { isSecureContext: true, location: { origin: new URL(origin).origin,
+      reload() { reloads++; } },
     matchMedia: () => ({ matches: false, addEventListener() {} }),
     addEventListener(event, cb) { winEvents[event] = cb; },
-    setInterval(cb, ms) { interval = { cb, ms }; } };
+    setInterval(cb, ms) { interval = { cb, ms }; },
+    setTimeout(cb) { timers.set(++timerId, cb); return timerId; },
+    clearTimeout(id) { timers.delete(id); } };
   const document = {
-    currentScript: { src: origin + "assets/js/pwa.js?v=2" },
+    currentScript: { src: origin + "assets/js/pwa.js?v=3" },
     visibilityState: "visible", querySelectorAll: () => [],
     querySelector: () => anchor, addEventListener(event, cb) { docEvents[event] = cb; },
-    createElement(tag) { return { tag, children: [], removed: false,
+    createElement(tag) { return { tag, children: [], events: {},
       setAttribute(key, value) { this[key] = value; },
-      append(...items) { this.children.push(...items); },
-      remove() { this.removed = true; } }; }
+      addEventListener(event, cb) { this.events[event] = cb; },
+      append(...items) { this.children.push(...items); } }; }
   };
-  const navigator = { online: true, onLine: true,
+  const navigator = { onLine: true,
     serviceWorker: { register: async () => registration,
       addEventListener(event, cb) { swEvents[event] = cb; } } };
-  vm.runInNewContext(read("assets/js/pwa.js"), { window, document, navigator, URL, console, Date });
-  return { callbacks, workerCallbacks, winEvents, docEvents, swEvents, notices,
-    registration, worker, navigator, document, updates: () => updates, interval: () => interval };
+  class MessageChannel {
+    constructor() {
+      this.port1 = { close() { this.closed = true; } };
+      this.port2 = { postMessage: data => {
+        if (!this.port1.closed) this.port1.onmessage({ data });
+      } };
+    }
+  }
+  vm.runInNewContext(read("assets/js/pwa.js"), { window, document, navigator, URL, console, Date, MessageChannel });
+  return { callbacks, workerCallbacks, winEvents, docEvents, swEvents, notices, requests, timers,
+    registration, worker, navigator, document,
+    updateButton: () => notices[0]?.children[2], reloads: () => reloads,
+    activate() { worker.state = "activated"; registration.waiting = null; registration.active = worker;
+      workerCallbacks.statechange?.(); swEvents.controllerchange(); },
+    updates: () => updates, interval: () => interval };
 }
 
-test("actualizaciones: trabajador en espera avisa cómo actualizar sin perder trabajo", async () => {
+test("SW: solo activa a pedido de una ventana institucional sin otras abiertas", async () => {
+  const site = origin + "website-eetp495/";
+  const w = setupWorker(site);
+  const source = { type: "window", id: "app", url: site + "docentes/" };
+  const external = { type: "window", id: "otra", url: origin + "otro-proyecto/" };
+  const other = { type: "window", id: "tab", url: site + "admin/" };
+  w.setWindows([source, other, external]);
+  assert.equal((await w.message(source)).reason, "other-windows");
+  assert.equal(w.activations(), 0);
+  w.setWindows([source, external]);
+  assert.equal((await w.message(external)).reason, "invalid");
+  assert.equal(await w.message(source, { type: "OTRO" }), undefined);
+  assert.equal(w.activations(), 0);
+  assert.equal((await w.message(source)).ok, true);
+  assert.equal(w.activations(), 1);
+});
+
+test("SW: instalación y activación normal no invocan skipWaiting", async () => {
+  const w = setupWorker();
+  await w.lifecycle("install");
+  await w.lifecycle("activate");
+  assert.equal(w.activations(), 0);
+});
+
+test("actualizaciones: aviso con un único botón y advertencia de guardado", async () => {
   const p = setupUpdate({ waiting: true });
   await Promise.resolve();
   assert.equal(p.notices.length, 1);
-  assert.equal(p.notices[0].role, "status");
+  assert.equal(p.notices[0].children[1].role, "status");
   assert.match(p.notices[0].children[0].textContent, /Actualización disponible/);
   assert.match(p.notices[0].children[1].textContent, /verificá que los cambios estén guardados/);
-  assert.match(p.notices[0].children[1].textContent, /No se recargará automáticamente/);
+  assert.equal(p.updateButton().textContent, "Actualizar ahora");
+  assert.equal(p.notices[0].children.filter(c => c.tag === "button").length, 1);
   await p.winEvents.focus();
   assert.equal(p.updates(), 0);
-  p.registration.waiting = null;
-  p.swEvents.controllerchange();
-  assert.equal(p.notices[0].removed, true);
+  assert.equal(p.requests.length, 0);
+  p.activate();
+  assert.equal(p.reloads(), 0);
+  await p.updateButton().events.click();
+  assert.equal(p.reloads(), 1);
 });
 
 test("actualizaciones: no hay aviso en primera instalación, sí al instalar nueva versión", async () => {
@@ -306,7 +374,69 @@ test("actualizaciones: no hay aviso en primera instalación, sí al instalar nue
   assert.equal(p.notices.length, 1);
 });
 
-test("actualizaciones: consulta con conexión y visibilidad; no recarga ni activa a la fuerza", async () => {
+test("actualizaciones: clic único, autorización y activación antes de recargar", async () => {
+  const p = setupUpdate({ waiting: true });
+  await Promise.resolve();
+  const updating = p.updateButton().events.click();
+  await p.updateButton().events.click();
+  assert.equal(p.requests.length, 1);
+  assert.equal(p.requests[0].data.type, "EETP495_ACTUALIZAR");
+  assert.equal(p.updateButton().disabled, true);
+  p.requests[0].port.postMessage({ ok: true });
+  assert.equal(p.reloads(), 0);
+  p.swEvents.controllerchange();
+  assert.equal(p.reloads(), 0);
+  p.activate();
+  await updating;
+  assert.equal(p.reloads(), 1);
+  assert.equal(p.timers.size, 0);
+});
+
+test("actualizaciones: activación que precede a la respuesta también espera autorización", async () => {
+  const p = setupUpdate({ waiting: true });
+  await Promise.resolve();
+  const updating = p.updateButton().events.click();
+  p.activate();
+  assert.equal(p.reloads(), 0);
+  p.requests[0].port.postMessage({ ok: true });
+  await updating;
+  assert.equal(p.reloads(), 1);
+});
+
+test("actualizaciones: otras ventanas, error o timeout no recargan y permiten reintentar", async () => {
+  for (const reason of ["other-windows", "error", "timeout"]) {
+    const p = setupUpdate({ waiting: true });
+    await Promise.resolve();
+    const updating = p.updateButton().events.click();
+    if (reason === "timeout") [...p.timers.values()][0]();
+    else p.requests[0].port.postMessage({ ok: false, reason });
+    await updating;
+    assert.equal(p.reloads(), 0);
+    assert.equal(p.updateButton().disabled, false);
+    assert.equal(p.updateButton().textContent, "Actualizar ahora");
+    if (reason === "other-windows") assert.match(p.notices[0].children[1].textContent, /otras pestañas o ventanas/);
+  }
+});
+
+test("actualizaciones: desconexión al tocar o antes de recargar no descarta pantalla", async () => {
+  const p = setupUpdate({ waiting: true });
+  await Promise.resolve();
+  p.navigator.onLine = false;
+  await p.updateButton().events.click();
+  assert.equal(p.requests.length, 0);
+  p.navigator.onLine = true;
+  const updating = p.updateButton().events.click();
+  p.requests[0].port.postMessage({ ok: true });
+  p.navigator.onLine = false;
+  p.activate();
+  await updating;
+  assert.equal(p.reloads(), 0);
+  p.navigator.onLine = true;
+  await p.updateButton().events.click();
+  assert.equal(p.reloads(), 1);
+});
+
+test("actualizaciones: consulta con conexión y visibilidad; no hay recarga automática", async () => {
   const p = setupUpdate();
   await Promise.resolve();
   assert.equal(p.interval().ms, 300000);
@@ -320,7 +450,9 @@ test("actualizaciones: consulta con conexión y visibilidad; no recarga ni activ
   await p.winEvents.online();
   await p.winEvents.focus();
   assert.equal(p.updates(), 1);
-  assert.doesNotMatch(read("assets/js/pwa.js"), /location\.reload\s*\(|skipWaiting\s*\(|postMessage\s*\(|window\.close\s*\(/);
+  assert.equal(p.requests.length, 0);
+  assert.equal(p.reloads(), 0);
+  assert.doesNotMatch(read("assets/js/pwa.js"), /window\.close\s*\(/);
   assert.match(read("assets/js/proteger-portal.js"), /esperá la confirmación; no cierres ni repitas la operación/);
 });
 
@@ -341,6 +473,6 @@ test("portales móviles: controles auxiliares quedan fuera del área de trabajo 
     const html = read(page);
     assert.match(html, /name="mobile-web-app-capable" content="yes"/);
     assert.match(html, /name="apple-mobile-web-app-capable" content="yes"/);
-    assert.ok(html.includes("assets/css/portales/pwa-2027.css?v=3"));
+    assert.ok(html.includes("assets/css/portales/pwa-2027.css?v=4"));
   }
 });
