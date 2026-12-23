@@ -81,6 +81,7 @@
     <link rel="stylesheet" href="../assets/css/portales/pwa-2027.css?v=4" />
     <script defer src="../assets/js/pwa.js?v=3"></script>
     <link rel="stylesheet" href="../assets/css/portales/sesion-pwa-2027.css?v=1" />
+    <link rel="stylesheet" href="../assets/css/portales/classroom-documentacion.css?v=1" />
     <link rel="stylesheet" href="../assets/css/portales/responsive-pwa-2027.css?v=1" />
   </head>
   <body data-sesion-bloqueada="true" data-rol-permitido="DOCENTE" class="portal-docentes-2027">
@@ -1474,7 +1475,7 @@
                   <h3>Subir documentación</h3>
                   <p>
                     Seleccioná el tipo de documento, el curso, el espacio
-                    curricular y el archivo PDF. Solo se mostrarán los espacios
+                    curricular y el archivo PDF o enlace de Classroom. Solo se mostrarán los espacios
                     que tengas asignados.
                   </p>
                 </div>
@@ -1494,6 +1495,7 @@
                       <option value="MATERIAL_ESTUDIO">
                         Material de Estudio
                       </option>
+                      <option value="AULA_CLASSROOM">Aula virtual de Classroom</option>
                     </select>
                   </div>
                   <div class="campo-documentacion">
@@ -1570,6 +1572,7 @@
                     </div>
                     <div
                       class="campo-documentacion campo-archivo-documentacion"
+                      id="campoArchivoDocumentoAcademico"
                     >
                       <label for="archivoDocumentoAcademico">
                         Archivo PDF *
@@ -1581,6 +1584,11 @@
                         type="file"
                       />
                       <small>Solo se permiten archivos PDF.</small>
+                    </div>
+                    <div class="campo-documentacion campo-archivo-documentacion" id="campoEnlaceClassroom" hidden>
+                      <label for="enlaceClassroom">Enlace de Google Classroom *</label>
+                      <input type="url" id="enlaceClassroom" maxlength="2048" placeholder="https://classroom.google.com/..." disabled />
+                      <small>Para modificar o eliminar un enlace publicado, solicitá la intervención de Soporte.</small>
                     </div>
                     <div class="acciones acciones-subir-documentacion">
                       <button
@@ -1640,10 +1648,12 @@
                         <option value="MATERIAL_ESTUDIO">
                           Material de Estudio
                         </option>
+                        <option value="AULA_CLASSROOM">Aula virtual de Classroom</option>
                       </select>
                     </div>
                   </div>
                 </div>
+                <p id="mensajeAulasClassroom" class="mensaje-aulas-classroom" role="status"></p>
                 <div class="tabla-documentos-contenedor">
                   <table class="tabla-documentos" id="tablaDocumentosDocente" role="table">
                     <thead role="rowgroup">
@@ -2158,7 +2168,7 @@
       type="module"
     ></script>
     <script
-      src="../assets/js/material-estudio.js?v=doc-movil-20261223"
+      src="../assets/js/material-estudio.js?v=classroom-20261223"
       type="module"
     ></script>
     <script src="../assets/js/volver-arriba.js"></script>
