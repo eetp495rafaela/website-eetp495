@@ -53,6 +53,7 @@
     <link rel="stylesheet" href="../assets/css/portales/pwa-2027.css?v=4" />
     <script defer src="../assets/js/pwa.js?v=3"></script>
     <link rel="stylesheet" href="../assets/css/portales/sesion-pwa-2027.css?v=1" />
+    <link rel="stylesheet" href="../assets/css/portales/classroom-documentacion.css?v=1" />
     <link rel="stylesheet" href="../assets/css/portales/responsive-pwa-2027.css?v=1" />
   </head>
   <body data-sesion-bloqueada="true" data-rol-permitido="ALUMNO" class="portal-alumnos-2027">
@@ -1024,6 +1025,7 @@
                       <option value="">Todos los tipos</option>
                       <option value="PROGRAMA_EXAMEN">Programa de Examen</option>
                       <option value="MATERIAL_ESTUDIO">Material de Estudio</option>
+                      <option value="AULA_CLASSROOM">Aula virtual de Classroom</option>
                     </select>
                   </div>
                   <div
@@ -1038,6 +1040,7 @@
                     </select>
                   </div>
                 </div>
+                <p id="mensajeAulasClassroom" class="mensaje-aulas-classroom" role="status"></p>
                 <div class="tabla-contenedor">
                   <table class="tabla-usuarios tabla-documentacion-alumno">
                     <thead>
@@ -1142,7 +1145,7 @@
     <script type="module" src="../assets/js/mesas-alumno.js"></script>
     <script
       type="module"
-      src="../assets/js/documentacion-alumno.js?v=20261219-ciclo-programas"
+      src="../assets/js/documentacion-alumno.js?v=classroom-20261223"
     ></script>
     <script type="module" src="../assets/js/sime-alumno.js"></script>
     <script src="../assets/js/volver-arriba.js"></script>

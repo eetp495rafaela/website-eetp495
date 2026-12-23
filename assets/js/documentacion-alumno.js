@@ -1,3 +1,4 @@
+import { TIPO_CLASSROOM, esAulaClassroom, enlaceAulaClassroom, detalleAulaClassroom, consultarAulasClassroom } from "./classroom-documentacion.mjs?v=1";
 import {
   getApps,
   getApp,
@@ -198,6 +199,7 @@ function obtenerEtiquetaTipoDocumento(tipoDocumento) {
   const etiquetas = {
     PROGRAMA_EXAMEN: "Programa de Examen",
     MATERIAL_ESTUDIO: "Material de Estudio",
+    AULA_CLASSROOM: "Aula virtual de Classroom",
   };
 
   return etiquetas[tipoDocumento] || "Sin tipo";
@@ -213,7 +215,7 @@ function actualizarEncabezadoCicloTemaDocumentacionAlumno() {
   encabezadoCicloTemaDocumentacionAlumno.textContent =
     esCursadaCompletaAlumno ||
     tipo === "PLAN_ANUAL" ||
-    tipo === "PROGRAMA_EXAMEN"
+    tipo === "PROGRAMA_EXAMEN" || tipo === TIPO_CLASSROOM
       ? "Ciclo Lectivo"
       : tipo === "MATERIAL_ESTUDIO"
         ? "Título / Tema"
@@ -225,7 +227,7 @@ function obtenerCicloOTituloDocumentoAlumno(documento) {
     .trim()
     .toUpperCase();
 
-  if (tipo === "PLAN_ANUAL" || tipo === "PROGRAMA_EXAMEN") {
+  if (tipo === "PLAN_ANUAL" || tipo === "PROGRAMA_EXAMEN" || tipo === TIPO_CLASSROOM) {
     return String(documento?.cicloLectivo || "").trim() || "—";
   }
 
@@ -358,7 +360,7 @@ function configurarVistaDocumentacionAlumno(resultado) {
   if (descripcionDocumentacionAlumno) {
     descripcionDocumentacionAlumno.textContent = esCursadaCompletaAlumno
       ? "Consultá los programas de examen disponibles de todos los años."
-      : "Consultá los programas de examen y el material de estudio correspondiente a tu curso.";
+      : "Consultá los programas de examen, el material de estudio y las aulas virtuales correspondientes a tu curso.";
   }
 
   /* =====================================================
@@ -505,18 +507,14 @@ function mostrarDocumentosEnTabla(documentos) {
       return `
         <tr>
           <td>${escaparHtml(primeraColumna)}</td>
-          <td>${escaparHtml(documento.espacioCurricular)}</td>
+          <td>${escaparHtml(documento.espacioCurricular)}${esAulaClassroom(documento) ? detalleAulaClassroom(documento) : ""}</td>
           <td>${escaparHtml(cicloOTitulo)}</td>
           <td>${escaparHtml(formatearFechaCarga(documento.fechaCarga))}</td>
           <td>
-            <button
-              class="btn-ver-documento-alumno"
-              type="button"
-              data-id-documento="${idDocumento}"
-            >
-              <i class="fa-solid fa-eye"></i>
-              Ver PDF
-            </button>
+            ${esAulaClassroom(documento) ? enlaceAulaClassroom(documento) : `
+            <button class="btn-ver-documento-alumno" type="button" data-id-documento="${idDocumento}">
+              <i class="fa-solid fa-eye"></i> Ver PDF
+            </button>`}
           </td>
         </tr>
       `;
@@ -602,6 +600,11 @@ async function cargarDocumentosAlumno() {
       ? resultado.documentos
       : [];
 
+    const mensajeAulas = document.getElementById("mensajeAulasClassroom");
+    if (mensajeAulas) mensajeAulas.textContent = "";
+    if (!esCursadaCompletaAlumno) {
+      documentosAlumno.push(...await consultarAulasClassroom(enviarAlBackend, "alumno", idToken, mensajeAulas));
+    }
     cargarOpcionesFiltroCursoDocumentacionAlumno();
     cargarOpcionesFiltroEspacioDocumentacionAlumno();
     actualizarEstadoFiltrosDocumentacionAlumno();
