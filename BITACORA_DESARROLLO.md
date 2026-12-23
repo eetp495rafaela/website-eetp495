@@ -1065,3 +1065,10 @@ El titular aprobó 15 convocados por grupo y área de Taller en una toma de asis
 - El responsable aportó el Apps Script vigente; la comparación byte a byte con la copia del 19/12 coincide salvo el salto de línea final. Confirma la instalación de `DocumentacionAcademica-Classroom.gs` y la actualización de la implementación existente.
 - La URL vigente de Apps Script responde a las acciones nuevas `obtener_opciones_classroom` y `obtener_aulas_classroom_soporte`, y a la acción existente `obtener_documentos_docente`. Las tres solicitudes sin token fueron rechazadas con «No se recibió el token de sesión», sin acceder a datos ni realizar escrituras. Se repitieron las 89 pruebas web y las 7 pruebas simuladas del servidor; todas aprobadas, sintaxis correcta.
 - Se autoriza integrar la PR #75 en main con revisión PWA v10. Se comprobará el despliegue de Pages mediante los archivos servidos; queda pendiente la prueba funcional autenticada Docente → Alumno → Soporte, incluida eliminación y republicación de un enlace de prueba. No se presupone funcionamiento con cuentas reales hasta que el responsable lo confirme. No ejecutar cambios sobre registros académicos reales para probar.
+
+
+### 23/12/2026 — Manual de Usuario del Portal Institucional: edición 4.0
+
+- El responsable revisó y aprobó expresamente la edición 4.0. Se reemplaza el PDF enlazado desde el login y se actualiza su fuente Markdown y el parámetro de versión del enlace.
+- Contenido: 13 páginas, índice, acceso y seguridad por rol, instalación y actualización PWA, portales, Classroom y documentación académica, matrícula y cambio de ciclo, importaciones y administración. Se conserva el PDF anterior en el historial Git. No se cambian permisos, datos académicos, código de backend, reglas Firestore ni service worker: el login y los PDF se consultan por red y el enlace lleva nueva versión.
+- Validación previa: se abrió el PDF de 13 páginas, se extrajo texto de todas ellas y se revisaron visualmente las páginas renderizadas. Se comprobó la coincidencia del blob binario con el PDF aprobado. La comprobación HTTP de producción se realizará después del despliegue de Pages.
