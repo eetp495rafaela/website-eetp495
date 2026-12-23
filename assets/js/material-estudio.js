@@ -720,8 +720,8 @@ function mostrarDocumentosEnTabla(
 
   if (!Array.isArray(documentos) || !documentos.length) {
     cuerpoTablaDocumentosDocente.innerHTML = `
-      <tr>
-        <td colspan="5" class="tabla-documentos-vacia">
+      <tr role="row">
+        <td role="cell" colspan="5" class="tabla-documentos-vacia">
           ${escaparHtml(mensajeVacio)}
         </td>
       </tr>
@@ -734,16 +734,21 @@ function mostrarDocumentosEnTabla(
     .map((documento) => {
       const idDocumento = escaparHtml(documento.id);
       const cicloOTitulo = obtenerCicloOTituloDocumentosDocente(documento);
+      const tipo = String(documento.tipoDocumento || "").trim().toUpperCase();
+      const etiquetaCicloOTitulo =
+        tipo === "MATERIAL_ESTUDIO" ? "Título / Tema"
+          : tipo === "PLAN_ANUAL" || tipo === "PROGRAMA_EXAMEN" ? "Ciclo Lectivo"
+            : "Ciclo Lectivo / Título / Tema";
 
       return `
-        <tr>
-          <td>${escaparHtml(
+        <tr role="row">
+          <td role="cell"><span class="etiqueta-documento-movil" aria-hidden="true">Tipo</span>${escaparHtml(
             obtenerEtiquetaTipoDocumento(documento.tipoDocumento),
           )}</td>
-          <td>${escaparHtml(documento.espacioCurricular)}</td>
-          <td>${escaparHtml(cicloOTitulo)}</td>
-          <td>${escaparHtml(formatearFechaCarga(documento.fechaCarga))}</td>
-          <td>
+          <td role="cell"><span class="etiqueta-documento-movil" aria-hidden="true">Espacio Curricular</span>${escaparHtml(documento.espacioCurricular)}</td>
+          <td role="cell"><span class="etiqueta-documento-movil" aria-hidden="true">${etiquetaCicloOTitulo}</span>${escaparHtml(cicloOTitulo)}</td>
+          <td role="cell"><span class="etiqueta-documento-movil" aria-hidden="true">Fecha de carga</span>${escaparHtml(formatearFechaCarga(documento.fechaCarga))}</td>
+          <td role="cell" class="acciones-documento-docente">
             <div style="display: flex; gap: 8px; flex-wrap: wrap;">
               <button
                 class="btn-ver-documento"
