@@ -1,0 +1,45 @@
+/* Aulas virtuales: controles solo de este recurso, sin alterar los PDF. */
+#panelDocumentacionAcademica :is(#campoEnlaceClassroom, #campoArchivoDocumentoAcademico)[hidden] {
+  display: none !important;
+}
+#panelDocumentacionAcademica #campoEnlaceClassroom input {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+#panelDocumentacionAcademica #campoEnlaceClassroom { min-width: 0; }
+#panelDocumentacionAcademica .ayuda-classroom { margin: 0; }
+:is(#panelDocumentacionAcademica, #documentacion-academica) .detalle-aula-classroom {
+  display: block;
+  margin-top: 4px;
+  font-size: .85em;
+  overflow-wrap: anywhere;
+}
+:is(#panelDocumentacionAcademica, #documentacion-academica) .btn-aula-classroom {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 0;
+  padding: 8px 12px;
+  gap: 7px;
+  border-radius: 9px;
+  font-weight: 800;
+  background: #137333;
+  color: #fff !important;
+  text-decoration: none;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  box-sizing: border-box;
+}
+:is(#panelDocumentacionAcademica, #documentacion-academica) .btn-aula-classroom:hover {
+  background: #0b5728;
+}
+:is(#panelDocumentacionAcademica, #documentacion-academica) .mensaje-aulas-classroom:empty {
+  display: none;
+}
+@media (max-width: 770px) {
+  #panelDocumentacionAcademica .btn-aula-classroom { width: 100%; }
+  #panelDocumentacionAcademica .fila-carga-documentacion .acciones-subir-documentacion .btn-accion { white-space: normal; }
+}
