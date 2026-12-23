@@ -124,7 +124,7 @@ function fakeElement() {
 }
 function harness({ profile = role("DOCENTE"), currentUser = null, mode = null, page = "login", tempRole = false } = {}) {
   const f = fixture(), callbacks = {}, eventHandlers = {}, ids = new Map(), calls = [];
-  let data = profile, network = true, temporalElevado = tempRole, asignaciones = [];
+  let data = profile, network = true, temporalElevado = tempRole, asignaciones = [], falloCombinada = false, pausaPerfil = null;
   const login = page === "login";
   for (const id of login
     ? ["btnGoogle", "mantenerSesionPersonal", "vistaLogin", "vistaSeleccionRol", "vistaSolicitudAlumno",
@@ -150,7 +150,10 @@ function harness({ profile = role("DOCENTE"), currentUser = null, mode = null, p
     calls.push(["server", ref[0]]);
     if (!network) throw Object.assign(Error("offline"), { code: "unavailable" });
     if (ref[0] === "configuracion_institucional") return { exists: () => true, data: () => ({ cicloVigente: 2026 }) };
-    if (ref[0] === "usuarios") return { exists: () => !!data, data: () => data };
+    if (ref[0] === "usuarios") {
+      if (pausaPerfil) await pausaPerfil;
+      return { exists: () => !!data, data: () => data };
+    }
     if (ref[0] === "accesos_preceptoria_temporales") return { exists: () => temporalElevado, data: () => ({ reemplazoId: "p" }) };
     if (ref[0] === "reemplazos_docentes") return { exists: () => temporalElevado, data: () => ({
       tipoHorario: "PRECEPTORIA", estado: "ACTIVO", reemplazanteCorreo: user.email, fechaDesde: "2020-01-01", fechaHasta: "2099-01-01" }) };
@@ -172,8 +175,19 @@ function harness({ profile = role("DOCENTE"), currentUser = null, mode = null, p
     signOut: async () => { calls.push(["signOut"]); auth.currentUser = null; },
     doc: (_, ...p) => p, getDocFromServer, getDoc: getDocFromServer,
     setDoc: async () => {}, serverTimestamp: () => ({}),
-    collection: (_, name) => name, where() {}, query: (name) => name,
-    getDocsFromServer: async (name) => ({ forEach(cb) { if (name === "asignaciones_docentes") asignaciones.forEach(cb); } }),
+    collection: (_, name) => name, where: (...args) => args, query: (name, ...restricciones) => ({ name, restricciones }),
+    getDocsFromServer: async ({name, restricciones}) => {
+      calls.push(["serverQuery", name, restricciones]);
+      if (!network) throw Object.assign(Error("offline"), { code: "unavailable" });
+      const estado = restricciones.find(r => r[0] === "estado");
+      if (name === "asignaciones_docentes" && estado?.[1] === "in" && falloCombinada)
+        throw Object.assign(Error("index"), { code: "failed-precondition" });
+      return { forEach(cb) {
+        if (name === "asignaciones_docentes") asignaciones
+          .filter(d => !estado || (estado[1] === "in" ? estado[2].includes(d.data().estado) : d.data().estado === estado[2]))
+          .forEach(cb);
+      } };
+    },
     obtenerCicloVigente: async () => 2026,
     Swal: { fire: async () => ({ isConfirmed: true }) }
   };
@@ -183,7 +197,8 @@ function harness({ profile = role("DOCENTE"), currentUser = null, mode = null, p
   };
   return { f, callbacks, eventHandlers, ids, calls, auth, document, window, load,
     setProfile(v) { data = v; }, setNetwork(v) { network = v; }, setTempRole(v) { temporalElevado = v; },
-    setAsignaciones(v) { asignaciones = v; } };
+    setAsignaciones(v) { asignaciones = v; },
+    setFalloCombinada(v) { falloCombinada = v; }, setPausaPerfil(v) { pausaPerfil = v; } };
 }
 
 test("login opt-in: OAuth temporal, validación del servidor y después persistencia local", async () => {
@@ -254,6 +269,7 @@ test("portal vencido antes de reabrir o perfil dado de baja durante pausa: cerra
   await active.load();
   await active.callbacks.auth(user);
   active.setProfile(role("DOCENTE", { estado: "INACTIVO" }));
+  active.f.advance(60000);
   active.eventHandlers.visibilitychange();
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(active.calls.some(c => c[0] === "signOut"), true);
@@ -265,6 +281,7 @@ test("portal personal con privilegio temporal nuevo: no conserva la credencial",
   await h.load();
   await h.callbacks.auth(user);
   h.setTempRole(true);
+  h.f.advance(60000);
   h.eventHandlers.visibilitychange();
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(h.calls.some(c => c[0] === "signOut"), true);
@@ -279,6 +296,7 @@ test("portal personal: cambios en asignaciones autorizadas invalidan datos abier
   await h.callbacks.auth(user);
   assert.equal(h.ids.get("estadoSesionPortal").hidden, true);
   h.setAsignaciones([]);
+  h.f.advance(60000);
   h.eventHandlers.visibilitychange();
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(h.calls.some(c => c[0] === "signOut"), true);
@@ -294,7 +312,7 @@ test("checkbox inicial sin selección y gate presente en cada portal", () => {
     const html = read(page + "/index.html");
     assert.match(html, /<body data-sesion-bloqueada="true"/);
     assert.match(html, /id="estadoSesionPortal"/);
-    assert.match(html, /proteger-portal\.js\?v=pwa-sesion-2/);
+    assert.match(html, /proteger-portal\.js\?v=pwa-sesion-3/);
   }
 });
 
@@ -320,4 +338,141 @@ test("portal personal mantiene bloqueada la vista ante error transitorio y reint
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(h.ids.get("estadoSesionPortal").hidden, true);
   assert.equal(h.f.g.consultar(user).modo, "personal");
+});
+
+const settle = () => new Promise(resolve => setImmediate(resolve));
+const lecturas = h => h.calls.filter(c => c[0] === "server" || c[0] === "serverQuery").length;
+async function volver(h) {
+  h.document.visibilityState = "hidden";
+  h.eventHandlers.visibilitychange();
+  assert.equal(h.ids.get("estadoSesionPortal").hidden, false);
+  h.document.visibilityState = "visible";
+  h.eventHandlers.visibilitychange();
+  h.eventHandlers.focus();
+  await settle();
+}
+
+test("portal personal: retornos breves no generan lecturas ni amplían los 60 s", async () => {
+  const h = harness({ page: "portal", currentUser: user, mode: "personal" });
+  await h.load();
+  await h.callbacks.auth(user);
+  const inicial = lecturas(h);
+  assert.equal(inicial, 5);
+  for (let i = 0; i < 5; i++) {
+    h.f.advance(10000);
+    await volver(h);
+    assert.equal(lecturas(h), inicial);
+    assert.equal(h.ids.get("estadoSesionPortal").hidden, true);
+  }
+  h.f.advance(10000);
+  await volver(h);
+  assert.equal(lecturas(h), inicial * 2);
+  assert.equal(h.calls.filter(c => c[0] === "event" && c[1] === "portalUsuarioListo").length, 1);
+  assert.equal(h.f.g.consultar(user).actividad, h.f.clock() - 60000);
+});
+
+test("portal personal: reconexión y retorno BFCache exigen servidor aunque falten segundos", async () => {
+  const h = harness({ page: "portal", currentUser: user, mode: "personal" });
+  await h.load();
+  await h.callbacks.auth(user);
+  const inicial = lecturas(h);
+  h.f.advance(1000);
+  h.setNetwork(false);
+  h.eventHandlers.offline();
+  h.setNetwork(true);
+  h.eventHandlers.online();
+  await settle();
+  assert.equal(lecturas(h), inicial * 2);
+  h.eventHandlers.pageshow({ persisted: true });
+  await settle();
+  assert.equal(lecturas(h), inicial * 3);
+});
+
+test("cualquier sesión temporal conserva revalidación completa en cada retorno", async () => {
+  for (const profile of [role("DOCENTE"), role("DOCENTE", { roles: ["DOCENTE", "DIRECCION"] })]) {
+    const h = harness({ page: "portal", currentUser: user, mode: "temporal", profile });
+    await h.load();
+    await h.callbacks.auth(user);
+    const inicial = lecturas(h);
+    assert.ok(inicial > 0);
+    h.f.advance(1000);
+    await volver(h);
+    assert.equal(lecturas(h), inicial * 2);
+  }
+});
+
+test("asignaciones: combinación exacta de ambos estados y fallback por índice sin nuevos permisos", async () => {
+  const h = harness({ page: "portal", currentUser: user, mode: "personal" });
+  h.setAsignaciones([
+    { id: "a", data: () => ({ estado: "ACTIVA", cursoId: "4-C" }) },
+    { id: "b", data: () => ({ estado: "ACTIVO", cursoId: "4-A" }) },
+  ]);
+  await h.load();
+  await h.callbacks.auth(user);
+  const consultas = () => h.calls.filter(c => c[0] === "serverQuery" && c[1] === "asignaciones_docentes");
+  assert.equal(consultas().length, 1);
+  assert.equal(JSON.stringify(consultas()[0][2].at(-1)), JSON.stringify(["estado", "in", ["ACTIVA", "ACTIVO"]]));
+  h.setFalloCombinada(true);
+  h.f.advance(60000);
+  await volver(h);
+  assert.equal(consultas().length, 4);
+  assert.equal(h.calls.some(c => c[0] === "signOut"), false);
+  h.f.advance(60000);
+  await volver(h);
+  assert.equal(consultas().length, 6);
+  assert.equal(h.ids.get("estadoSesionPortal").hidden, true);
+});
+
+test("revalidación en curso: visibilidad y foco no disparan un segundo ciclo de lecturas", async () => {
+  const h = harness({ page: "portal", currentUser: user, mode: "personal" });
+  await h.load();
+  await h.callbacks.auth(user);
+  const inicial = lecturas(h);
+  let liberar;
+  h.setPausaPerfil(new Promise(resolve => { liberar = resolve; }));
+  h.f.advance(60000);
+  h.eventHandlers.visibilitychange();
+  h.eventHandlers.focus();
+  h.eventHandlers.visibilitychange();
+  assert.equal(lecturas(h), inicial + 1);
+  liberar();
+  await settle();
+  assert.equal(lecturas(h), inicial * 2);
+  assert.equal(h.ids.get("estadoSesionPortal").hidden, true);
+});
+
+test("una reconexión durante comprobación invalida el resultado anterior", async () => {
+  const h = harness({ page: "portal", currentUser: user, mode: "personal" });
+  await h.load();
+  await h.callbacks.auth(user);
+  const inicial = lecturas(h);
+  let liberar;
+  h.setPausaPerfil(new Promise(resolve => { liberar = resolve; }));
+  h.f.advance(60000);
+  h.eventHandlers.visibilitychange();
+  h.setNetwork(false);
+  h.eventHandlers.offline();
+  h.setNetwork(true);
+  h.eventHandlers.online();
+  assert.equal(h.ids.get("estadoSesionPortal").hidden, false);
+  liberar();
+  await settle();
+  assert.equal(lecturas(h), inicial * 3);
+  assert.equal(h.ids.get("estadoSesionPortal").hidden, true);
+});
+
+test("no reutilizar autorización si se revocó marca de sesión o si retrocede reloj", async () => {
+  for (const invalidar of [
+    h => h.f.g.cerrar(user),
+    h => h.f.advance(-1000)
+  ]) {
+    const h = harness({ page: "portal", currentUser: user, mode: "personal" });
+    await h.load();
+    await h.callbacks.auth(user);
+    invalidar(h);
+    h.eventHandlers.visibilitychange();
+    await settle();
+    assert.equal(h.calls.some(c => c[0] === "signOut"), true);
+    assert.equal(h.ids.get("estadoSesionPortal").hidden, false);
+  }
 });

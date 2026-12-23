@@ -31,8 +31,9 @@ test("manifiesto único con inicio en login e identidad estable en raíz y subru
 test("íconos PNG reales de 192, 512, maskable y Apple 180 px", () => {
   const icons = [...manifest.icons, { src: "assets/img/pwa/apple-touch-icon.png", sizes: "180x180", purpose: "apple" }];
   assert.equal(manifest.icons.filter((icon) => icon.purpose === "maskable").length, 1);
+  assert.ok(manifest.icons.every(icon => icon.src.endsWith("?v=2")));
   for (const icon of icons) {
-    const png = fs.readFileSync(path.join(root, icon.src));
+    const png = fs.readFileSync(path.join(root, icon.src.split("?")[0]));
     assert.equal(png.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
     assert.equal(png.subarray(12, 16).toString(), "IHDR");
     assert.equal(png.readUInt32BE(16) + "x" + png.readUInt32BE(20), icon.sizes);
@@ -43,7 +44,7 @@ for (const page of pages) {
   test(page + " vincula el mismo manifiesto y worker", () => {
     const html = read(page);
     const prefix = page.includes("/") ? "../" : "";
-    for (const file of ["manifest.webmanifest", "assets/img/pwa/apple-touch-icon.png", "assets/js/pwa.js?v=2"]) {
+    for (const file of ["manifest.webmanifest", "assets/img/pwa/apple-touch-icon.png?v=2", "assets/js/pwa.js?v=2"]) {
       assert.ok(html.includes(prefix + file), file);
       assert.ok(fs.existsSync(path.resolve(root, path.dirname(page), prefix + file.split("?")[0])));
     }

@@ -154,7 +154,11 @@ let autorizacionActual = null;
 let validando = false;
 let cerrandoSesion = false;
 let revisionPendiente = false;
-let ultimaVerificacionServidor = 0;
+const VENTANA_REVALIDACION_PERSONAL = 60 * 1000;
+let ultimaVerificacionServidor = null;
+let ultimaFechaVerificada = "";
+let generacionConexion = 0;
+let usarConsultaAsignacionesSeparada = false;
 
 const pantallaSesion = document.getElementById("estadoSesionPortal");
 const mensajeSesion = document.getElementById("mensajeEstadoSesionPortal");
@@ -301,27 +305,32 @@ async function obtenerVinculosDocenteReemplazante(correo, verificarCicloServidor
 
   const asignacionesPorId = new Map();
 
-  const consultasAsignaciones = [
-    query(
-      collection(db, "asignaciones_docentes"),
-      where("cicloLectivo", "==", cicloInstitucional),
-      where("docenteCorreo", "==", correo),
-      where("estado", "==", "ACTIVA"),
-    ),
-    query(
-      collection(db, "asignaciones_docentes"),
-      where("cicloLectivo", "==", cicloInstitucional),
-      where("docenteCorreo", "==", correo),
-      where("estado", "==", "ACTIVO"),
-    ),
+  const restricciones = [
+    where("cicloLectivo", "==", cicloInstitucional),
+    where("docenteCorreo", "==", correo),
   ];
-
-  for (const consultaAsignaciones of consultasAsignaciones) {
-    const resultado = await getDocsFromServer(consultaAsignaciones);
-
-    resultado.forEach((documento) => {
-      asignacionesPorId.set(documento.id, documento.data());
-    });
+  const agregarAsignaciones = (resultado) => resultado.forEach((documento) =>
+    asignacionesPorId.set(documento.id, documento.data()));
+  // La regla de asignaciones admite exactamente ACTIVA y ACTIVO.
+  // Conservar el método anterior si el entorno no admite la consulta combinada.
+  if (!usarConsultaAsignacionesSeparada) {
+    try {
+      agregarAsignaciones(await getDocsFromServer(query(
+        collection(db, "asignaciones_docentes"), ...restricciones,
+        where("estado", "in", ["ACTIVA", "ACTIVO"]),
+      )));
+    } catch (error) {
+      if (!["failed-precondition", "invalid-argument", "permission-denied"].includes(error?.code)) throw error;
+      usarConsultaAsignacionesSeparada = true;
+    }
+  }
+  if (usarConsultaAsignacionesSeparada) {
+    for (const estado of ["ACTIVA", "ACTIVO"]) {
+      agregarAsignaciones(await getDocsFromServer(query(
+        collection(db, "asignaciones_docentes"), ...restricciones,
+        where("estado", "==", estado),
+      )));
+    }
   }
 
   const resultadoReemplazos = await getDocsFromServer(
@@ -796,14 +805,45 @@ function mismaIdentidad(a, b) {
   return !!(x && y && x.uid === y.uid && x.inicio === y.inicio);
 }
 
-async function verificarAccesoActual(user) {
-  if (cerrandoSesion || !user) return;
-  if (validando) { revisionPendiente = true; return; }
-  if (!mismaIdentidad(user, auth.currentUser)) return;
-  if (gestorSesionPortal.consultar(user).estado !== "vigente") {
+function tiempoDesdeVerificacion() {
+  if (ultimaVerificacionServidor === null) return Infinity;
+  const diferencia = Date.now() - ultimaVerificacionServidor;
+  return diferencia >= 0 ? diferencia : Infinity;
+}
+
+function puedeReusarAutorizacion(sesion) {
+  // Solo sesiones personales ya validadas, en el mismo documento e identidad.
+  // No extender la ventana al regresar: cuenta desde la última lectura exitosa.
+  return sesion.estado === "vigente" && sesion.modo === "personal" && autorizacionActual?.modo === "personal" &&
+    navigator.onLine !== false && document.visibilityState !== "hidden" &&
+    tiempoDesdeVerificacion() < VENTANA_REVALIDACION_PERSONAL &&
+    ultimaFechaVerificada === fechaActualLocalIso() &&
+    obtenerRolActivoSesion() === autorizacionActual.rolUsuario &&
+    permiteSesionPersonal(autorizacionActual.perfil, autorizacionActual.rolesUsuario, true);
+}
+
+async function verificarAccesoActual(user, { reusoBreve = false, repetirSiEnCurso = false } = {}) {
+  if (cerrandoSesion || !user || !mismaIdentidad(user, auth.currentUser)) return;
+  const sesion = gestorSesionPortal.consultar(user);
+  if (sesion.estado !== "vigente") {
     await cerrarSesionPorInactividad();
     return;
   }
+  if (validando) {
+    // Foco y visibilidad suelen llegar juntos. La validación en curso alcanza;
+    // una reconexión o reintento explícito sí requiere una nueva lectura.
+    if (repetirSiEnCurso) revisionPendiente = true;
+    return;
+  }
+  if (reusoBreve && puedeReusarAutorizacion(sesion)) {
+    desbloquearVista();
+    reiniciarTemporizadorInactividad();
+    return;
+  }
+  // Nunca reutilizar una comprobación anterior después de un error o desconexión.
+  ultimaVerificacionServidor = null;
+  revisionPendiente = false;
+  const generacion = generacionConexion;
   validando = true;
   bloquearVista();
   try {
@@ -813,7 +853,7 @@ async function verificarAccesoActual(user) {
     }
 
     const acceso = await obtenerAutorizacionServidor(user);
-    if (cerrandoSesion || !mismaIdentidad(user, auth.currentUser)) return;
+    if (cerrandoSesion || generacion !== generacionConexion || !mismaIdentidad(user, auth.currentUser)) return;
     if (gestorSesionPortal.consultar(user).estado !== "vigente") {
       await cerrarSesionPorInactividad();
       return;
@@ -826,7 +866,7 @@ async function verificarAccesoActual(user) {
       }
     } else {
       if (acceso.modo === "temporal") await setPersistence(auth, browserSessionPersistence);
-      if (cerrandoSesion || !mismaIdentidad(user, auth.currentUser)) return;
+      if (cerrandoSesion || generacion !== generacionConexion || !mismaIdentidad(user, auth.currentUser)) return;
       const { perfil, correo, estado, rolesUsuario, rolUsuario, accesoDocenteLimitado } = acceso;
       if (accesoDocenteLimitado) instalarVistaDocenteLimitada();
       ajustarVistaPortalAlumno(perfil, rolUsuario);
@@ -845,11 +885,12 @@ async function verificarAccesoActual(user) {
       registrarUltimoIngreso(user, perfil, correo, rolUsuario).catch(console.warn);
     }
     ultimaVerificacionServidor = Date.now();
+    ultimaFechaVerificada = fechaActualLocalIso();
     if (!cerrandoSesion && document.visibilityState !== "hidden" && navigator.onLine !== false) desbloquearVista();
     else if (!cerrandoSesion && navigator.onLine === false) bloquearVista("Sin conexión a Internet", "Reconectate para continuar. Si estabas guardando datos, esperá la confirmación; no cierres ni repitas la operación.", true);
     reiniciarTemporizadorInactividad();
   } catch (error) {
-    if (cerrandoSesion) return;
+    if (cerrandoSesion || generacion !== generacionConexion) return;
     if (error instanceof AccesoPortalError && !error.requiereCerrar && !autorizacionActual) {
       volverAlLogin(error.message);
     } else if (esErrorConexion(error, navigator.onLine)) {
@@ -868,14 +909,15 @@ async function verificarAccesoActual(user) {
 }
 
 bloquearVista();
-if (reintentarSesion) reintentarSesion.addEventListener("click", () => verificarAccesoActual(usuarioControl));
+if (reintentarSesion) reintentarSesion.addEventListener("click", () =>
+  verificarAccesoActual(usuarioControl, { repetirSiEnCurso: true }));
 document.addEventListener("visibilitychange", () => {
   if (!usuarioControl || cerrandoSesion) return;
   if (document.visibilityState === "hidden") {
     bloquearVista();
     return;
   }
-  verificarAccesoActual(usuarioControl);
+  verificarAccesoActual(usuarioControl, { reusoBreve: true });
 });
 window.addEventListener("pagehide", () => {
   if (usuarioControl && !cerrandoSesion) bloquearVista();
@@ -887,14 +929,20 @@ window.addEventListener("pageshow", (evento) => {
 // de forma fiable. Verificar al recuperar el foco tras una pausa apreciable.
 window.addEventListener("focus", () => {
   if (usuarioControl && !cerrandoSesion && !validando &&
-      document.visibilityState !== "hidden" && Date.now() - ultimaVerificacionServidor >= 30000) {
-    verificarAccesoActual(usuarioControl);
+      document.visibilityState !== "hidden" &&
+      (autorizacionActual?.modo === "personal"
+        ? !puedeReusarAutorizacion(gestorSesionPortal.consultar(usuarioControl))
+        : tiempoDesdeVerificacion() >= 30000)) {
+    verificarAccesoActual(usuarioControl, { reusoBreve: true });
   }
 });
 window.addEventListener("offline", () => {
+  generacionConexion++;
+  ultimaVerificacionServidor = null;
   if (!cerrandoSesion) bloquearVista("Sin conexión a Internet", "Reconectate para continuar. Si estabas guardando datos, esperá la confirmación; no cierres ni repitas la operación.", true);
 });
-window.addEventListener("online", () => verificarAccesoActual(usuarioControl));
+window.addEventListener("online", () =>
+  verificarAccesoActual(usuarioControl, { repetirSiEnCurso: true }));
 window.addEventListener("storage", (evento) => {
   if ((evento.key !== CLAVE_PERSONAL && evento.key !== null) || !usuarioControl || autorizacionActual?.modo !== "personal") return;
   reiniciarTemporizadorInactividad();
