@@ -3700,6 +3700,20 @@ body.swal2-shown {
 }
 
 /* Gestionar / editar asignaciones de Referentes Institucionales. */
+/* Conservar los colores semánticos del estado dentro del modal en tema oscuro.
+   La regla genérica de texto de SweetAlert2 no debe teñir estas etiquetas. */
+html[data-public-theme="dark"] body.portal-soporte-2027
+.swal2-popup.modal-gestion-referente-admin #estadoAsignacionReferente .estado.estado-activo {
+  color: #0d6b3b !important;
+  background: #dcf7e8 !important;
+}
+html[data-public-theme="dark"] body.portal-soporte-2027
+.swal2-popup.modal-gestion-referente-admin #estadoAsignacionReferente .estado.estado-inactivo {
+  color: #a52020 !important;
+  background: #fde4e4 !important;
+}
+
+
 .swal2-container.contenedor-gestion-referente-admin {
   position: fixed !important;
   inset: 0 !important;
