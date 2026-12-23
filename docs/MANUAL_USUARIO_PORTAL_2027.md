@@ -1,193 +1,344 @@
 ---
 title: "Manual de Usuario del Portal Institucional"
-subtitle: "E.E.T.P. N° 495 «Malvinas Argentinas»\nEdición 3.0 · 16 de diciembre de 2026\nRafaela, Santa Fe · https://eetp495rafaela.edu.ar/"
+subtitle: "E.E.T.P. N° 495 «Malvinas Argentinas» | Edición 4.0 | 23 de diciembre de 2026"
 lang: es-AR
 ---
 
-Esta guía describe las secciones de los portales y las acciones habilitadas por rol. Se elaboró cotejando la interfaz, la autenticación y las reglas de acceso del repositorio del Portal Institucional.
+# Índice de consulta
 
-## Cómo usar esta guía
+Esta guía explica las herramientas disponibles en el Portal Institucional y las acciones que puede realizar cada rol. Buscá el capítulo de tu perfil y utilizá los nombres de las secciones para localizar las opciones en el menú. Al ingresar con más de un rol, seleccioná el que corresponda a la tarea.
 
-Buscá tu rol en el capítulo correspondiente. Los nombres de las secciones coinciden con los menús del portal. Una sección permite únicamente las consultas o acciones descriptas para ese rol. Si una herramienta o acción no está disponible en tu sesión, no intentes acceder con otra cuenta: consultá a Soporte Institucional.
+| Capítulo | Página |
+|---|---:|
+| 1. Ingreso, cuentas y roles | 3 |
+| 2. Aplicación institucional (PWA) y sitio público | 4 |
+| 3. Portal Alumnos | 5 |
+| 4. Portal Docentes | 6 |
+| 4.1. Documentación Académica y Classroom | 7 |
+| 5. Portal Docentes de Apoyo | 8 |
+| 6. Portal Gestión | 9 |
+| 7. Portal Soporte | 10 |
+| 7.1. Estudiantes y ciclo lectivo | 11 |
+| 7.2. Documentación, contactos y mantenimiento | 12 |
+| 8. Seguridad y términos del portal | 13 |
 
-## 1. Ingreso, cuentas y roles
+**Acceso al portal:** [https://eetp495rafaela.edu.ar/](https://eetp495rafaela.edu.ar/)
 
-El Portal Institucional requiere iniciar sesión con la cuenta de Google registrada por la escuela. La cuenta debe estar activa. Si una cuenta tiene más de un rol, la pantalla de ingreso permite elegir cuál usar en esa sesión. Cada rol abre su portal y aplica sus propios permisos.
+## Antes de comenzar
 
-| Nombre mostrado al ingresar | Rol | Portal |
-|---|---|---|
-| Estudiante | ALUMNO | Portal Alumnos |
-| Docente | DOCENTE | Portal Docentes |
-| Docente de Apoyo | DOCENTE_APOYO | Portal Docentes de Apoyo |
-| Preceptoría | PRECEPTORIA | Portal Gestión |
-| Secretaría | SECRETARIA | Portal Gestión |
-| Auxiliar Administrativo | ASISTENTE_ADMINISTRATIVO | Portal Gestión |
-| Dirección | DIRECCION | Portal Gestión |
-| Soporte Institucional | SOPORTE | Portal Soporte |
+- Usá tu cuenta de Google registrada por la escuela.
+- Consultá el ciclo lectivo, el curso y el rol activo antes de iniciar una tarea.
+- Si una herramienta no está disponible para tu cuenta, comunicate con Soporte Institucional. No intentes entrar con la cuenta de otra persona.
+- Los portales requieren conexión a Internet. Esperá la confirmación de guardado antes de abandonar una pantalla.
 
-**Reglas de acceso:**
+<!-- page -->
 
-- ALUMNO y DOCENTE_APOYO son roles exclusivos: no se combinan con otros roles.
-- El rol DOCENTE habilita herramientas según las asignaciones docentes activas y las autorizaciones correspondientes.
-- Un reemplazo temporal de Preceptoría puede habilitar ese rol durante las fechas registradas. El permiso vence al terminar el período y no convierte el vínculo temporal en un rol permanente.
-- Una opción visible no concede por sí sola permiso para guardar, publicar, editar o eliminar información. El permiso depende del rol y se valida al ejecutar la acción.
-- Cerrar la pestaña no cierra la sesión. En equipos compartidos, usá «Cerrar sesión».
+# 1. Ingreso, cuentas y roles
 
-## 2. Sitio público
+1. Abrí el sitio institucional y elegí **Portal Institucional**.
+2. En la pantalla de ingreso, seleccioná la opción para iniciar sesión con Google y elegí la cuenta registrada por la escuela.
+3. Si la cuenta tiene varios roles habilitados, seleccioná el correspondiente. Cada rol aplica sus propios permisos.
 
-El sitio institucional se consulta sin iniciar sesión.
-
-| Sección | Contenido |
+| Nombre al ingresar | Portal y rol |
 |---|---|
-| La Escuela | Identidad, historia y comunidad educativa. |
-| Oferta | Tecnicatura en Informática Profesional y Personal. |
-| Plan | Espacios curriculares de los seis años y descarga del plan en PDF. En 1° y 2° año, Taller es un solo espacio con tres áreas internas. |
-| Proyectos | Trabajos y experiencias institucionales publicados. |
-| Galería | Fotografías institucionales publicadas. |
-| Calendario | Eventos y fechas difundidos por la escuela. |
-| Contacto | Teléfono, WhatsApp, correos, horarios y ubicación institucional. |
-| Portal Institucional | Acceso a la pantalla de ingreso. |
+| Estudiante | Portal Alumnos · ALUMNO |
+| Docente | Portal Docentes · DOCENTE |
+| Docente de Apoyo | Portal Docentes de Apoyo · DOCENTE_APOYO |
+| Preceptoría | Portal Gestión · PRECEPTORIA |
+| Secretaría | Portal Gestión · SECRETARIA |
+| Auxiliar Administrativo | Portal Gestión · ASISTENTE_ADMINISTRATIVO |
+| Dirección | Portal Gestión · DIRECCION |
+| Soporte Institucional | Portal Soporte · SOPORTE |
 
-## 3. Portal Alumnos · rol ALUMNO
+## Sesión y permisos
 
-El portal muestra información vinculada con el perfil académico del estudiante. Las consultas de curso se limitan al curso propio. Quien tiene estado CURSADA COMPLETA conserva las herramientas de exámenes y documentación que correspondan, pero no un curso activo para consultar horarios, docentes o compañeros.
+- ALUMNO y DOCENTE_APOYO son roles exclusivos: no se combinan con otros. El acceso docente a las herramientas de cursado depende de las asignaciones y reemplazos vigentes.
+- Los reemplazos temporales de Preceptoría habilitan el acceso correspondiente durante las fechas registradas; no otorgan un rol permanente.
+- En un dispositivo personal protegido, podés marcar **Mantener mi sesión iniciada en este dispositivo**. Solo se admite para perfiles de rol exclusivo Estudiante, Docente o Docente de Apoyo sin permisos administrativos, y se vence luego de 12 horas de inactividad.
+- Si no marcás la opción, o si la cuenta tiene permisos de Soporte, Gestión (incluida Preceptoría temporal) u otros permisos privilegiados, la sesión es temporal y vence luego de 15 minutos de inactividad.
+- La sesión personal permite volver a abrir la aplicación sin elegir Google nuevamente mientras siga vigente y autorizada. El portal revalida el acceso; una cuenta inactiva o un permiso vencido pueden exigir un nuevo ingreso o impedirlo.
+- Para salir, utilizá **Cerrar sesión**, especialmente en equipos compartidos. Cerrar una pestaña o la aplicación no garantiza cerrar una sesión personal.
+
+<!-- page -->
+
+# 2. Aplicación institucional (PWA) y sitio público
+
+La aplicación web instalable (PWA) permite abrir el Portal Institucional desde un ícono, sin necesidad de buscar la página. La instalación es opcional; el sitio sigue funcionando desde el navegador.
+
+## Instalar la aplicación
+
+| Dispositivo | Pasos |
+|---|---|
+| Android (Chrome) | Abrí el sitio institucional y pulsá **Instalar aplicación** si está disponible. Confirmá la instalación y buscá EETP 495 en tu pantalla de inicio. |
+| iPhone / iPad (Safari) | Abrí el sitio, tocá Compartir y elegí Agregar a pantalla de inicio. Activá Abrir como app web si el navegador lo ofrece. |
+| Computadora (Chrome / Edge) | En el sitio o login, pulsá **Instalar aplicación** cuando aparezca o utilizá la opción de instalación del navegador. Confirmá y abrí el acceso creado. |
+| Otros navegadores | Si no ofrecen instalación, ingresá normalmente desde el navegador. |
+
+Al abrir la aplicación por primera vez, iniciá sesión con tu cuenta institucional. No es necesario descargar la aplicación desde una tienda. En una app ya instalada puede no aparecer el botón de instalación.
+
+## Actualizar y trabajar con conexión
+
+- Si aparece **Actualización disponible**, guardá el trabajo, verificá que las operaciones se hayan confirmado y pulsá **Actualizar ahora**.
+- La aplicación se recarga en su ventana con la nueva versión. Si hay otras pestañas o ventanas del portal abiertas, guardá el trabajo en ellas, cerralas y reintentá. No hace falta desinstalar la PWA.
+- Sin Internet no se pueden consultar datos académicos ni confirmar nuevas operaciones. Si perdés conexión durante un guardado, esperá la confirmación al reconectar; no repitas la operación ni cierres la aplicación mientras está pendiente.
+
+## Sitio público
+
+| Sección | Qué se puede consultar sin iniciar sesión |
+|---|---|
+| La Escuela / Oferta | Historia, identidad y comunidad educativa; Tecnicatura en Informática Profesional y Personal. |
+| Plan de Estudios | Espacios curriculares de los seis años y PDF del plan. En 1° y 2° año, Taller comprende tres áreas. |
+| Proyectos / Galería | Experiencias y fotografías publicadas por la institución. |
+| Calendario / Contacto | Fechas difundidas, datos de contacto, horarios y ubicación. |
+| Portal Institucional | Ingreso a los portales y acceso al manual. |
+
+<!-- page -->
+
+# 3. Portal Alumnos
+
+**Rol:** ALUMNO. Las funciones de cursado muestran la información del curso asignado. La consulta de programas de examen es una excepción: permite buscar materias de otros cursos y ciclos.
 
 | Sección | Qué permite hacer |
 |---|---|
-| Inicio · Mi cursado | Ver accesos principales del portal y la información de cursado asociada a la cuenta. |
-| Mis horarios | Consultar los horarios de Aula, Taller y Educación Física asociados al curso. |
-| Ver horario completo | Consultar la pizarra general de horarios institucionales. No permite modificar horarios. |
-| Mis docentes | Consultar los docentes asociados al curso y los contactos habilitados. |
-| Mis compañeros | Consultar la nómina visible del curso propio. Los datos son para uso escolar. |
-| Documentación Académica | Buscar y abrir documentos publicados para el curso, por tipo y espacio curricular. |
-| S.I.M.E. · Inscripción a Exámenes | Registrar inscripciones propias cuando el período está abierto; consultar el estado y obtener el comprobante disponible. Una mesa publicada no equivale a una inscripción. |
-| Mesas de Examen | Consultar mesas publicadas, sus fechas, horarios, cursos y espacios curriculares. |
-| Desbloqueo de Netbooks | Abrir el recurso institucional de orientación para desbloqueo. Es un acceso informativo; no modifica la cuenta del Portal. |
-| Portal Ciudadano | Abrir el servicio externo correspondiente. Puede requerir una cuenta propia de ese servicio. |
+| Inicio | Consultar información de cursado y abrir herramientas. |
+| Mis horarios | Consultar horarios de Aula, Taller y Educación Física correspondientes al curso. |
+| Ver horario completo | Consultar la pizarra institucional sin modificarla. |
+| Mis docentes | Consultar docentes del curso y contactos habilitados. |
+| Mis compañeros | Consultar la nómina visible del curso propio. |
+| Documentación Académica | Buscar programas de examen, material de estudio y aulas virtuales de Classroom según los permisos del estudiante. |
+| S.I.M.E. · Inscripción a Exámenes | Inscribirse cuando el período está abierto, consultar inscripciones propias y obtener el permiso disponible. |
+| Mesas de Examen | Consultar mesas publicadas correspondientes a los espacios de las inscripciones habilitadas. |
+| Desbloqueo de Netbooks | Abrir la orientación institucional para desbloqueo. |
+| Portal Ciudadano | Acceder al servicio externo, que puede requerir su propia cuenta. |
 
-## 4. Portal Docentes · rol DOCENTE
+## Documentación Académica
 
-El portal docente no administra cursos ni asignaciones institucionales. Las listas, clases y registros se limitan a asignaciones activas y permisos vigentes.
+| Tipo | Qué puede consultar el estudiante |
+|---|---|
+| Programa de Examen | De cualquier curso y ciclo lectivo publicado. Se indica el ciclo del programa. |
+| Material de Estudio | Del ciclo vigente y los cursos exactos seleccionados por quien lo publicó. Se identifica por título o tema. |
+| Aula virtual de Classroom | Del ciclo vigente, el curso propio y el grupo de Taller correspondiente cuando aplique. El enlace abre Google Classroom; el acceso depende también de sus permisos. |
+
+Usá los filtros de tipo, curso y espacio curricular para encontrar lo que necesitás. Abrí el PDF o el enlace disponible. El Plan Anual no está disponible desde el portal Alumno.
+
+**Cursada Completa:** permite consultar programas de examen y utilizar las herramientas de inscripción y mesas habilitadas. No habilita material de estudio, Classroom, horarios, docentes ni compañeros de un curso activo. Una mesa publicada no equivale a una inscripción.
+
+<!-- page -->
+
+# 4. Portal Docentes
+
+**Rol:** DOCENTE. Las tareas de cursado se limitan a las asignaciones activas y reemplazos que habiliten cada función. Este portal no administra cursos ni asignaciones institucionales.
 
 | Sección | Qué permite hacer |
 |---|---|
-| Inicio · Mi actividad | Abrir las herramientas principales habilitadas para la cuenta. |
-| Mis Horarios | Consultar los horarios de Aula, Taller o Educación Física asignados. |
-| Ver Horario Completo | Consultar la pizarra institucional completa. No permite editarla. |
-| Si.R.A. · Registro de Asistencia | Registrar P (Presente), A (Ausente) o T (Tarde) para una clase habilitada y asignada; agregar observaciones y guardar. En Educación Física, Modo Lluvia aplica la observación prevista por el sistema. |
-| Parte de Asistencia | Consultar el parte semanal disponible de Taller o Educación Física, por curso y semana. |
-| Situación de Asistencia | Consultar presentes, ausentes y tardanzas para los cursos habilitados, por período anual o trimestral. El sistema considera cuatro tardanzas como una falta. |
-| Listas de Estudiantes | Consultar las nóminas de cursos vinculados con las asignaciones habilitadas. |
-| Registro de Calificaciones | Consultar y cargar calificaciones de Taller de 1° y 2° año únicamente para cursos y espacios asignados, durante los períodos habilitados. |
-| Documentación Académica | Cargar y consultar Plan Anual, Programa de Examen y Material de Estudio en PDF para los cursos y espacios permitidos. Material de Estudio permite identificar cada archivo por título o tema. |
-| Informes Pedagógico-Didácticos | Consultar los informes de estudiantes autorizados. No es un módulo para crear informes desde el rol DOCENTE. |
-| Mesas de Examen · S.I.M.E. | Consultar mesas publicadas. El rol DOCENTE no crea ni publica mesas desde este portal. |
-| Agenda Institucional | Consultar colegas docentes, administración institucional, referentes activos y alumnos propios, con los filtros de curso que ofrece la pantalla. |
-| Gestiones Docentes | Abrir los documentos PDF de uso frecuente para trámites docentes. Son accesos a documentos, no un formulario de presentación de trámites. |
-| Normativa Vigente | Consultar las normas y reglamentos enlazados. Los documentos pueden abrirse en servicios externos. |
-| Inventario Escolar | Abrir el acceso institucional al inventario. Las operaciones disponibles dependen de la herramienta vinculada y sus permisos. |
-| Enlaces Institucionales | Abrir servicios provinciales y educativos enlazados, como Mi Legajo, Mi Escuela y Campus Educativo. Cada servicio puede requerir credenciales propias. |
+| Inicio / Mis Horarios | Abrir las herramientas habilitadas y consultar horarios asignados de Aula, Taller o Educación Física. |
+| Ver Horario Completo | Consultar la pizarra institucional. |
+| Si.R.A. · Registro de Asistencia | Registrar P (Presente), A (Ausente) o T (Tarde) en una clase habilitada, agregar observaciones y guardar. Usar Modo Lluvia en los tipos de clase habilitados. |
+| Parte de Asistencia | Consultar el parte semanal de Taller o Educación Física. |
+| Situación de Asistencia | Consultar presentes, ausentes y tardanzas por período anual o trimestral, con la nómina del ciclo institucional vigente. Cuatro tardanzas equivalen a una falta. |
+| Listas de Estudiantes | Consultar las listas de los cursos asignados y copiar los nombres. La vista indica el ciclo consultado. |
+| Registro de Calificaciones | Cargar y consultar calificaciones de Taller de 1° y 2° año para cursos, espacios y períodos habilitados; incluye recuperatorios cuando corresponda. |
+| Documentación Académica | Publicar y consultar PDF académicos y enlaces de Classroom (apartado 4.1). |
+| Informes Pedagógico-Didácticos | Consultar informes autorizados; el rol Docente no los crea. |
+| Mesas de Examen - S.I.M.E. | Consultar las mesas publicadas de los espacios autorizados. |
+| Agenda Institucional | Consultar docentes, referentes y estudiantes autorizados; utilizar los filtros de curso. |
+| Gestiones Docentes / Normativa Vigente | Abrir documentos de trámites y normativa institucional. No presenta trámites automáticamente. |
+| Inventario Escolar / Enlaces Institucionales | Abrir herramientas y servicios vinculados; cada uno aplica sus propias credenciales y permisos. |
 
-**Acceso docente limitado:** si no hay una asignación activa ni un reemplazo vigente que habilite tareas de aula, Taller o Educación Física, quedan disponibles Gestiones Docentes, Normativa Vigente y Enlaces Institucionales. La ausencia de una herramienta de cursado no habilita a consultar otros cursos.
+## Listas durante el cambio de ciclo
 
-## 5. Portal Docentes de Apoyo · rol DOCENTE_APOYO
+Si ya existe matrícula activa del ciclo siguiente en al menos un curso asignado al docente para ese ciclo, las listas consultan exclusivamente ese próximo ciclo. De lo contrario, muestran el vigente. Los cursos futuros aún sin matrícula figuran sin estudiantes; no se mezclan ambos ciclos. Situación de Asistencia conserva la nómina del ciclo vigente.
 
-DOCENTE_APOYO es un rol exclusivo y no hereda los permisos de DOCENTE. Soporte vincula a cada docente con los estudiantes que acompaña. Los cambios de curso del estudiante no eliminan por sí solos ese vínculo.
+**Acceso docente limitado:** si no hay asignaciones o reemplazos que habiliten el cursado, quedan disponibles Gestiones Docentes, Normativa Vigente y Enlaces Institucionales.
+
+<!-- page -->
+
+# 4.1. Documentación Académica y Classroom
+
+Ingresá a **Documentación Académica**. En la carga, seleccioná el tipo correspondiente, el espacio curricular y los destinos que permite tu asignación del ciclo vigente.
+
+## Publicar archivos PDF
+
+| Tipo | Cómo cargarlo |
+|---|---|
+| Plan Anual | Seleccioná año y espacio curricular asignado. Adjuntá el PDF correspondiente al ciclo vigente. |
+| Programa de Examen | Seleccioná año y espacio curricular asignado. Adjuntá el programa en PDF. Los programas de distintos ciclos se conservan. |
+| Material de Estudio | Seleccioná el espacio curricular y uno o varios cursos habilitados. Escribí el título o tema y adjuntá el PDF. |
+
+Confirmá la publicación y comprobá el listado. Si hay un error, revisá el mensaje antes de volver a intentar. Podés eliminar tu propio Material de Estudio. Para retirar un Plan Anual o Programa de Examen, solicitá la intervención de Soporte.
+
+## Publicar un aula virtual de Classroom
+
+1. En el selector de tipo, elegí **Aula virtual de Classroom**.
+2. Seleccioná el espacio curricular y uno o varios destinos autorizados del mismo espacio. Para Taller, se distingue el grupo G1/G2 cuando corresponde.
+3. Pegá el enlace HTTPS oficial de tu aula en classroom.google.com. Verificá que los destinos coincidan con los estudiantes que deben recibirlo.
+4. Publicá y comprobá que el aula figure en el listado.
+
+**Una sola aula por destino:** no se admite otro enlace para el mismo ciclo lectivo, curso, espacio curricular y grupo (si corresponde), aunque lo intente publicar otra persona. Si la selección incluye un destino que ya cuenta con un aula, no se publica el conjunto hasta resolver el conflicto.
+
+El docente puede cargar y consultar sus aulas autorizadas, pero **no puede modificarlas ni eliminarlas**. Para cambiar un enlace, solicitá a Soporte que elimine el anterior; recién entonces publicá el nuevo. Eliminar la publicación del portal no elimina el aula de Google Classroom.
+
+El portal no crea aulas, no inscribe estudiantes ni concede permisos de acceso a Classroom. El docente debe gestionar los permisos correspondientes en Google Classroom.
+
+<!-- page -->
+
+# 5. Portal Docentes de Apoyo
+
+**Rol:** DOCENTE_APOYO. Es exclusivo y no hereda los permisos del Portal Docentes. Soporte vincula cada docente de apoyo con los estudiantes a quienes acompaña. Un cambio de curso no elimina por sí mismo el vínculo.
 
 | Sección | Qué permite hacer |
 |---|---|
-| Inicio | Abrir las consultas habilitadas para este rol. |
-| Informes Pedagógico-Didácticos | Leer informes únicamente de estudiantes vinculados. El portal no habilita su edición. |
+| Inicio | Abrir las consultas habilitadas para el rol. |
+| Informes Pedagógico-Didácticos | Leer informes exclusivamente de estudiantes vinculados. No permite crearlos ni editarlos. |
 | Ver Horario Completo | Consultar la pizarra institucional. No permite modificar horarios. |
-| Agenda Institucional | Consultar docentes activos, espacios curriculares, referentes institucionales activos y estudiantes vinculados; filtrar la agenda por curso. No habilita la nómina general de estudiantes. |
-| Situación de Asistencia · Si.R.A. | Consultar la situación de asistencia únicamente de estudiantes vinculados. No habilita la lectura general de registros de asistencia de los cursos. |
+| Agenda Institucional | Consultar docentes, espacios curriculares, referentes activos y estudiantes vinculados; filtrar por curso. No habilita la nómina general. |
+| Situación de Asistencia · Si.R.A. | Consultar la asistencia de estudiantes vinculados. No habilita la lectura general de los registros de todos los cursos. |
 
-El alta, cambio o baja de los vínculos corresponde a Soporte. La integración de informes con Google Drive conserva como pendiente la comprobación real de revocación efectiva del acceso al desvincular una persona y de acceso negativo a documentos ajenos; ante un informe que no corresponda, no lo compartas y avisá a Soporte.
+## Vínculos y acceso a documentación
 
-## 6. Portal Gestión · roles PRECEPTORIA, SECRETARIA, ASISTENTE_ADMINISTRATIVO y DIRECCION
+El alta, cambio y baja de un vínculo corresponden a Soporte Institucional. La consulta de un informe también está sujeta a los permisos del archivo en Google Drive. Si no podés abrir un informe que te corresponde o encontrás información de un estudiante no vinculado, comunicate con Soporte; no descargues, compartas ni conserves información ajena.
 
-Los cuatro roles ingresan al mismo portal. Comparten consultas institucionales, pero no tienen las mismas facultades de administración.
+## Consultas externas y datos personales
 
-| Sección | Función |
+- Las pantallas de consulta no habilitan a administrar estudiantes, registrar asistencia general o publicar documentación académica.
+- Los datos de estudiantes y los informes pedagógicos son de uso institucional. No deben compartirse en cuentas personales ni en servicios ajenos a la escuela.
+- Para solicitar asistencia por un vínculo o informe, indicá a Soporte la sección y el problema sin difundir datos innecesarios.
+
+<!-- page -->
+
+# 6. Portal Gestión
+
+**Roles:** Preceptoría, Secretaría, Auxiliar Administrativo y Dirección. Comparten un portal, con permisos distintos según el rol elegido.
+
+| Sección | Qué permite hacer |
 |---|---|
-| Inicio | Acceder a las herramientas institucionales habilitadas para el rol. |
-| Estudiantes | Consultar estudiantes por curso, división y grupo; ver la información que el rol tiene autorizada. La baja administrativa de estudiantes activos está habilitada para Preceptoría, Secretaría y Dirección. Auxiliar Administrativo no ejecuta bajas desde esta sección. |
-| Docentes | Consultar docentes y datos institucionales disponibles para Gestión. No modifica asignaciones docentes desde este portal. |
-| Contactos Institucionales | Buscar y filtrar contactos activos. Generar una planilla imprimible PDF de los contactos elegibles, con o sin datos de reunión, y con todos los contactos o una etiqueta seleccionada. El PDF contiene datos personales; conservarlo y distribuirlo solo con fines institucionales. |
-| Reemplazos Docentes | Consultar registros de reemplazos. Dirección, Secretaría y Auxiliar Administrativo pueden registrar y finalizar reemplazos temporales. Preceptoría puede consultar, pero no registrar ni finalizar desde esta sección. Al registrar, verificar titular, reemplazante, tipo de horario, asignación y fechas. |
-| Organización Institucional | Consultar horarios, pizarra institucional, docentes libres de Taller y Calendario Escolar, con filtros por curso, turno, día, tipo o espacio que correspondan. «Libre de Taller» no significa disponible para cualquier reemplazo: se debe comprobar el horario completo. |
-| Si.R.A. · Asistencias | Consultar partes y registros de asistencia institucionales permitidos al rol. |
-| Situación de Asistencia | Consultar la situación de estudiantes y períodos que el rol está autorizado a ver. |
-| Documentación Académica | Buscar documentación publicada por curso, tipo y espacio curricular. |
-| S.I.M.E. · Exámenes | Consultar inscripciones y permisos de examen. La apertura y cierre del período los determina la configuración institucional. |
-| Informes Pedagógico-Didácticos | Consultar informes autorizados. La administración de informes desde Gestión corresponde a Dirección. |
-| Mesas de Examen | Consultar las mesas registradas. En Gestión, solo Dirección crea, edita y publica u oculta mesas. La eliminación técnica corresponde a Soporte. Estudiantes y docentes consultan únicamente mesas publicadas. |
+| Inicio | Acceder a las herramientas habilitadas. |
+| Estudiantes | Consultar por curso, división, grupo y ciclo. El PDF respeta el ciclo seleccionado. Ver movimiento registrado: Promoción, Repitencia, Ingresante o De otra escuela; cambios de sección/grupo cuando consten. |
+| Docentes | Consultar docentes y sus datos institucionales; no modificar asignaciones. |
+| Contactos Institucionales | Buscar contactos activos, filtrar etiquetas y generar PDF imprimibles, con o sin datos de reunión. |
+| Reemplazos Docentes | Consultar reemplazos; los roles habilitados pueden registrarlos y finalizarlos verificando titular, asignación, reemplazante y fechas. |
+| Horarios y Calendario Escolar | Consultar horarios, pizarra, docentes libres de Taller y calendario. Revisar el horario completo antes de atribuir disponibilidad. |
+| Si.R.A. · Asistencias / Situación de Asistencia | Consultar partes, registros de asistencia y períodos autorizados. |
+| Documentación Académica | Consultar PDF publicados por curso, tipo y espacio. Planes y programas indican ciclo lectivo. No carga documentos ni administra Classroom. |
+| S.I.M.E. - Exámenes | Consultar inscripciones y permisos del turno configurado. |
+| Informes Pedagógico-Didácticos | Consultar informes autorizados; Dirección puede administrarlos. |
+| Mesas de Examen | Consultar mesas registradas; Dirección puede crear, editar, publicar u ocultar. Eliminar es competencia de Soporte. |
 
-### Diferencias entre roles de Gestión
+**Consulta de matrículas:** el filtro Ciclo lectivo muestra por defecto el vigente y permite elegir otro disponible sin mezclar nóminas. «Sin registro» significa que no consta un movimiento verificable; «No disponible» indica que no pudo consultarse. No se debe inferir un movimiento a partir de esos estados.
 
-| Acción | Preceptoría | Secretaría | Auxiliar Administrativo | Dirección |
-|---|---:|---:|---:|---:|
-| Consultar las secciones institucionales habilitadas | Sí | Sí | Sí | Sí |
-| Dar de baja a un estudiante activo | Sí | Sí | No | Sí |
-| Registrar o finalizar un reemplazo docente | No | Sí | Sí | Sí |
-| Consultar reemplazos docentes | Sí | Sí | Sí | Sí |
-| Administrar informes pedagógico-didácticos desde Gestión | No | No | No | Sí |
-| Crear, editar, publicar u ocultar mesas desde Gestión | No | No | No | Sí |
+## Diferencias entre roles
 
-Las acciones sobre información sensible o pública deben ejecutarse después de verificar estudiante, curso, ciclo, fechas y estado. Los cambios de rol o de configuración general corresponden a Soporte.
+| Acción | Precept. | Secr. | Aux. Adm. | Dirección |
+|---|---|---|---|---|
+| Baja administrativa de estudiantes | Sí | Sí | No | Sí |
+| Registrar/finalizar reemplazos docentes | No | Sí | Sí | Sí |
+| Consultar reemplazos | Sí | Sí | Sí | Sí |
+| Administrar informes pedagógicos | No | No | No | Sí |
+| Crear, editar, publicar u ocultar mesas | No | No | No | Sí |
 
-## 7. Portal Soporte · rol SOPORTE
+<!-- page -->
 
-Este portal es para mantenimiento y administración técnica del sistema. Una operación puede afectar cuentas o información de toda la escuela. Utilizá las herramientas solo dentro del procedimiento institucional autorizado.
+# 7. Portal Soporte
+
+**Rol:** SOPORTE. Administra el sistema institucional. Antes de confirmar una operación, verificá sus destinatarios, el ciclo y las consecuencias; no ejecutes cambios masivos sin revisar el alcance.
 
 | Sección | Qué administra o consulta |
 |---|---|
-| Inicio | Resumen y accesos a las herramientas de Soporte. |
-| Usuarios | Altas, roles, roles adicionales, estado y vigencia de las cuentas institucionales. Verificar identidad y necesidad del acceso antes de guardar. |
-| Contactos Institucionales | Consultar y administrar contactos y etiquetas; generar planillas PDF; revisar la sincronización con cuentas institucionales mediante las herramientas disponibles. |
-| Referentes Institucionales | Registrar y actualizar autoridades, personal institucional y preceptores con el alcance institucional o curso que corresponda; activar o inactivar registros. |
-| Estudiantes | Administrar registros, cursos, grupos y situaciones académicas, y realizar las operaciones autorizadas de ciclo lectivo. CURSADA COMPLETA y EGRESADO son estados distintos. |
-| Espacios Curriculares | Mantener el catálogo institucional de espacios curriculares. |
-| Cursos | Mantener cursos, divisiones, grupos y sus datos de organización. |
-| Asignaciones Docentes | Vincular docentes, cursos, espacios curriculares y ciclo lectivo; comprobar la asignación activa que habilita las herramientas docentes. |
-| Horario de Aula | Consultar y administrar la estructura horaria de Aula. |
-| Horario de Taller | Consultar y administrar franjas y grupos de Taller. |
-| Docentes libres de Taller | Consultar disponibilidad de franjas de Taller y la aclaración de clases de Aula. La vista no reemplaza la verificación del horario completo. |
-| Horario de Educación Física | Consultar y administrar horarios y asignaciones de Educación Física. |
-| Calificaciones de Taller | Administrar los registros de calificaciones de Taller de 1° y 2° año y revisar las cargas vinculadas al ciclo, curso, grupo y espacio. |
-| Documentación Académica | Administrar los documentos académicos publicados para estudiantes y docentes. |
-| S.I.M.E. · Inscripción a Mesas de Examen | Configurar el período de inscripción y consultar inscripciones y permisos. |
-| Mesas de Examen | Crear, revisar, publicar, ocultar o eliminar mesas según los controles del Portal Soporte. Publicar una mesa la hace visible en las consultas de estudiantes y docentes. |
-| Si.R.A. · Registro de Asistencia | Consultar y administrar la función institucional de registros de asistencia según herramientas disponibles. |
-| Galería Institucional | Administrar fotografías institucionales y su publicación en las galerías habilitadas. |
-| Configuración del Portal | Mantener parámetros institucionales del portal, entre ellos el ciclo lectivo y los períodos de asistencia que utiliza Si.R.A. |
-| Accesos Recientes | Consultar el registro de accesos recientes disponible en el portal. |
+| Inicio | Resumen y accesos a herramientas de Soporte. |
+| Usuarios | Altas e importación de usuarios, roles, estado, vigencia, usuarios inactivos y vínculos de Docentes de Apoyo. |
+| Contactos Institucionales | Contactos, etiquetas, planillas PDF y sincronización con cuentas institucionales. |
+| Referentes Institucionales | Autoridades, personal y preceptores; alcance institucional o por curso, estado y vigencia. |
+| Estudiantes | Matrículas, grupos, situaciones académicas y cambio de ciclo lectivo (apartado 7.1). |
+| Espacios Curriculares / Cursos | Catálogo institucional, cursos, divisiones y grupos. |
+| Asignaciones Docentes | Vincular docente, curso, espacio y ciclo; verificar que las asignaciones estén activas. |
+| Horario de Aula / Horario de Taller / Horario de Educación Física | Administrar los horarios, franjas, grupos y asignaciones correspondientes. |
+| Docentes libres de Taller | Consultar las franjas disponibles y la aclaración de Aula; no reemplaza la revisión de todo el horario. |
+| Calificaciones de Taller | Administrar registros y revisar cargas por curso, espacio, grupo, ciclo y período. |
+| Documentación Académica | Cargar y administrar PDF; consultar y retirar enlaces Classroom (apartado 7.2). |
+| S.I.M.E. - Inscripción a Mesas de Examen | Configurar año, turno y período de inscripción; consultar inscripciones y permisos. |
+| Mesas de Examen | Crear, editar, publicar, ocultar o eliminar mesas. |
+| Si.R.A. - Registro de Asistencia | Consultar y administrar registros de asistencia según las opciones disponibles. |
+| Galería Institucional | Administrar fotografías y su publicación en galerías. |
+| Configuración del Portal | Ciclo, períodos, recuperatorios, calendario, solicitudes de alta, respaldo y otros parámetros institucionales. |
+| Accesos Recientes | Consultar registros de acceso disponibles. |
 
-Las tareas técnicas de respaldo, migración o limpieza de datos requieren autorización, un respaldo comprobado y revisión de los datos de destino. No ejecutes una operación masiva para corregir un único registro.
+<!-- page -->
 
-## 8. Seguridad, privacidad y buenas prácticas
+# 7.1. Estudiantes y ciclo lectivo
 
-- Usá únicamente tu cuenta institucional autorizada; no compartas credenciales ni prestes la sesión.
-- Antes de guardar, revisá persona, curso, espacio curricular, ciclo lectivo, fecha y período.
-- Los listados, informes, contactos y planillas contienen datos de uso institucional. No los publiques ni los envíes a servicios o grupos ajenos a la escuela.
-- En una acción que publica información, comprobá el contenido y el alcance antes de confirmar.
-- Cerrá sesión en equipos compartidos.
-- Los enlaces externos tienen sus propias condiciones y pueden solicitar credenciales adicionales.
-- Para solicitar ayuda, informá tu nombre, la cuenta utilizada, el rol activo, la sección, los pasos realizados y el mensaje de error. No envíes contraseñas ni datos personales que no hagan falta.
+## Altas y primeras matrículas
 
-## 9. Términos del portal
+- Desde **Usuarios**, podés dar de alta o importar usuarios, incluso estudiantes sin curso. La importación no debe utilizarse para sobrescribir matrículas existentes.
+- En **Estudiantes**, elegí **Sin asignar** en el filtro Curso para ver estudiantes activos aptos para una primera matrícula. Al seleccionar esta opción se consultan todos los ciclos y se suspende temporalmente el filtro de ciclo.
+- Asigná curso, división, ciclo y grupo de Taller si corresponde. Para una incorporación real, elegí Movimiento: **INGRESANTE** en 1° año o **DE OTRA ESCUELA** en 2° a 6° año. Una asignación ordinaria puede quedar sin registrar ese movimiento.
+- Para un destino común, seleccioná los estudiantes visibles y pulsá **Asignar curso a seleccionados**. Confirmá cantidad y destino antes de guardar. Revisá el resultado por estudiante; no repitas las operaciones ya confirmadas.
+- Importar cursos permite primeras asignaciones y cambios compatibles dentro del mismo año y ciclo, previa confirmación. Las matrículas incompatibles requieren revisión individual.
+
+## Preparación del ciclo siguiente
+
+1. Revisá la matrícula del ciclo vigente y el destino de cada estudiante.
+2. En Cambio de ciclo lectivo, registrá las promociones, repitencias o Cursada Completa según corresponda. Los estudiantes preparados se identifican con el ciclo de destino, sin activar ese ciclo.
+3. Para corregir una promoción o repitencia antes de activar el nuevo ciclo, ingresá a **Movimientos realizados**. Podés revertir uno o varios movimientos elegibles hacia el mismo origen. Verificá curso, grupo y ciclo de origen. Si no consta el origen de un registro heredado, confirmá manualmente los datos reales.
+4. Los cambios de división o grupo mantienen el movimiento interanual de origen cuando está registrado. Cursada Completa, Egreso e ingresos iniciales no se revierten mediante esta herramienta.
+5. La activación del ciclo se realiza únicamente en la fecha autorizada, tras revisar pendientes e inconsistencias, contar con respaldo y confirmar que no haya operaciones de matrícula en ejecución. No activa un ciclo quien solo prepara los movimientos.
+
+## Baja de estudiantes
+
+La baja administrativa no es lo mismo que una baja global. En **Administrar usuarios inactivos**, Soporte puede seleccionar estudiantes con rol exclusivo ALUMNO, estado INACTIVO y vínculo BAJA o EGRESADO. La baja global valida restricciones de conservación, permite excluir bloqueados y exige una confirmación explícita. Si se interrumpe, revisar los resultados antes de reintentar. Es definitiva; no usarla para corregir curso, grupo o promoción.
+
+<!-- page -->
+
+# 7.2. Documentación, contactos y mantenimiento
+
+## Documentación Académica
+
+- Soporte consulta Plan Anual, Programa de Examen y Material de Estudio con los filtros disponibles. Para planes y programas se indica el ciclo lectivo; para materiales, el título o tema.
+- Para publicar un PDF, pulsá **Cargar documentación**, seleccioná el tipo, espacio y destinatarios que correspondan, adjuntá el archivo y confirmá. Los programas de distintos ciclos no se reemplazan entre sí.
+- Soporte puede visualizar y eliminar PDF publicados, respetando los procedimientos institucionales. Verificá el tipo, curso, espacio y ciclo antes de eliminar.
+- Los enlaces de **Aula virtual de Classroom** también se consultan desde Soporte. **Solo el docente los publica.** Soporte puede eliminar el enlace a pedido de quien lo cargó, no crear ni editar aulas. El docente podrá publicar el nuevo enlace una vez eliminado el anterior. La eliminación no borra el aula en Google.
+
+## Contactos, referentes y reemplazos
+
+- En Contactos Institucionales, filtrá por etiqueta (incluida Sin etiquetas) o generá planillas según los destinatarios autorizados. La etiqueta Docentes puede incorporarse automáticamente por un reemplazo vigente y retirarse al finalizarlo si no corresponde conservarla por otro motivo. Las etiquetas de agenda no otorgan roles de acceso.
+- Verificá vigencia, ciclo y curso al administrar referentes y asignaciones. Para un cambio de preceptor, conservá la trazabilidad del registro que deja de estar vigente y registrá la nueva designación según las fechas y alcance correspondientes.
+- En reemplazos temporales, verificá las fechas, titular y reemplazante. Los accesos se limitan a los permisos del reemplazo vigente.
+
+## Configuración y tareas especiales
+
+- S.I.M.E. tiene configuración propia de año, turno y período de inscripción. Revisala antes de cada llamado; el cambio de ciclo del portal no sustituye esa comprobación.
+- Definí períodos de asistencia, calificaciones y recuperatorios según las fechas institucionales aprobadas. No reconstruyas registros históricos con nóminas que ya cambiaron de ciclo.
+- Las solicitudes de alta de estudiantes se consultan desde Configuración del Portal. Revisá identidad y estado antes de autorizar el acceso.
+- Los respaldos, migraciones o limpiezas requieren autorización institucional y verificación del respaldo y de los datos de destino. No limpies registros históricos para iniciar un ciclo lectivo.
+
+<!-- page -->
+
+# 8. Seguridad y términos del portal
+
+## Buenas prácticas
+
+- Usá tu propia cuenta autorizada. No compartas contraseñas, credenciales ni acceso a una sesión iniciada.
+- Confirmá persona, rol, curso, grupo, espacio curricular, ciclo y fecha antes de guardar o publicar información.
+- No difundas listados, contactos, informes, asistencia ni permisos de examen fuera de los canales institucionales.
+- Si tenés un problema, indicá a Soporte el rol, la sección, los pasos y el mensaje de error. Evitá incluir contraseñas o datos de terceros que no hagan falta.
+- Guardá el trabajo, esperá la confirmación y cerrá sesión cuando termines en dispositivos compartidos.
+
+## Glosario
 
 | Término | Significado |
 |---|---|
-| Rol | Perfil que define el portal y las acciones habilitadas para una cuenta. |
-| Asignación docente | Vínculo activo entre un docente, un curso, un espacio curricular y un ciclo lectivo. |
-| Reemplazo vigente | Reemplazo en estado activo y dentro de sus fechas registradas. El acceso temporal termina con la fecha final. |
-| CURSANDO | Estudiante con curso activo. |
-| CURSADA COMPLETA | Terminó el cursado y puede tener exámenes pendientes. |
-| EGRESADO | Situación administrativa de trayectoria concluida, registrada por la institución. |
+| Rol / asignación docente | El rol define el portal y permisos; la asignación vincula docente, curso, espacio y ciclo. |
+| Ciclo lectivo | Año académico de vigencia de matrícula, asignaciones y registros. No equivale necesariamente al turno de S.I.M.E. |
+| Reemplazo vigente | Reemplazo activo dentro de las fechas registradas. El acceso temporal finaliza al vencer. |
+| CURSANDO | Estudiante con matrícula activa de cursado; puede estar pendiente de asignación inicial. |
+| CURSADA COMPLETA / EGRESADO | Cursado finalizado con posibles exámenes pendientes / trayectoria concluida según registro institucional. |
+| Promoción / Repitencia | Movimiento al año siguiente / permanencia en el mismo año del próximo ciclo. |
+| Ingresante / De otra escuela | Primera matrícula de 1° año / primera incorporación de 2° a 6° año. |
+| Cambio de sección / grupo | Cambio de división dentro del año / cambio de grupo de Taller. |
+| PWA | Aplicación web instalable desde el navegador. |
+| Classroom | Aula virtual externa de Google, accesible desde el enlace publicado. |
 | Si.R.A. | Sistema de Registro de Asistencia. |
-| S.I.M.E. | Sistema de Inscripción a Mesas de Exámenes. |
-| Mesa publicada | Mesa visible para estudiantes y docentes en sus portales de consulta. |
+| S.I.M.E. | Sistema de Inscripción a Mesas de Examen. |
+| Mesa publicada | Mesa visible en las consultas habilitadas; no implica inscripción automática. |
 | Pizarra | Vista general de horarios institucionales. |
 
-**Fin del manual · Edición 3.0 · 16 de diciembre de 2026**
+**Fin del manual · Edición 4.0 · 23 de diciembre de 2026**
