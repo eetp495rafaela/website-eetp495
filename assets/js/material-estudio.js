@@ -1,3 +1,4 @@
+import { TIPO_CLASSROOM, esAulaClassroom, enlaceClassroomValido, enlaceAulaClassroom, detalleAulaClassroom, consultarAulasClassroom } from "./classroom-documentacion.mjs?v=1";
 import {
   getApps,
   getApp,
@@ -98,6 +99,103 @@ const campoTituloMaterialEstudio = document.getElementById(
 );
 
 const tituloMaterialEstudio = document.getElementById("tituloMaterialEstudio");
+
+const campoArchivoDocumentoAcademico = document.getElementById("campoArchivoDocumentoAcademico");
+const campoEnlaceClassroom = document.getElementById("campoEnlaceClassroom");
+const enlaceClassroom = document.getElementById("enlaceClassroom");
+const mensajeAulasClassroom = document.getElementById("mensajeAulasClassroom");
+let destinosClassroom = [];
+let solicitudOpcionesClassroom = 0;
+
+function esClassroomSeleccionado() {
+  return tipoDocumentoAcademico?.value === TIPO_CLASSROOM;
+}
+function cargarEspaciosClassroom() {
+  espacioDocumentoAcademico.innerHTML = '<option value="">Seleccionar espacio curricular</option>';
+  const espacios = new Map(destinosClassroom.map(d => [d.espacioId, d.espacioNombre]));
+  for (const [id, nombre] of espacios) {
+    const opcion = document.createElement("option");
+    opcion.value = id;
+    opcion.textContent = nombre;
+    espacioDocumentoAcademico.appendChild(opcion);
+  }
+  espacioDocumentoAcademico.disabled = !espacios.size;
+  limpiarCursosMaterialEstudio("Primero seleccioná un espacio curricular.");
+}
+function cargarDestinosClassroom() {
+  limpiarCursosMaterialEstudio();
+  const destinos = destinosClassroom.filter(d => d.espacioId === espacioDocumentoAcademico.value);
+  if (!destinos.length) return;
+  listaCursosMaterialEstudio.innerHTML = "";
+  for (const destino of destinos) {
+    const etiqueta = document.createElement("label");
+    etiqueta.className = "opcion-curso-material-estudio";
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.name = "destinosClassroom";
+    checkbox.value = destino.id;
+    const texto = document.createElement("span");
+    texto.textContent = destino.cursoNombre + (destino.grupo ? " · " + destino.grupo : "");
+    etiqueta.append(checkbox, texto);
+    listaCursosMaterialEstudio.appendChild(etiqueta);
+  }
+}
+async function cargarOpcionesClassroom() {
+  const solicitud = ++solicitudOpcionesClassroom;
+  destinosClassroom = [];
+  cargarCursosDisponibles();
+  mostrarMensajeDocumentacion("Cargando los cursos y grupos habilitados para Classroom...");
+  btnSubirDocumentoAcademico.disabled = true;
+  try {
+    const usuario = auth.currentUser;
+    if (!usuario) throw new Error("Volvé a iniciar sesión.");
+    const resultado = await enviarAlBackend({ accion: "obtener_opciones_classroom", idToken: await usuario.getIdToken(true) });
+    if (solicitud !== solicitudOpcionesClassroom || !esClassroomSeleccionado()) return;
+    if (!resultado.ok || !Array.isArray(resultado.destinos)) throw new Error(resultado.mensaje || "No se pudieron consultar tus asignaciones.");
+    destinosClassroom = resultado.destinos;
+    cicloLectivoDocumento.value = resultado.cicloLectivoActual;
+    cargarEspaciosClassroom();
+    mostrarMensajeDocumentacion(destinosClassroom.length ? "Seleccioná el espacio curricular y los destinatarios." : "No tenés cursos o grupos habilitados para publicar aulas virtuales.", destinosClassroom.length ? "" : "error");
+  } catch (error) {
+    if (solicitud === solicitudOpcionesClassroom && esClassroomSeleccionado()) mostrarMensajeDocumentacion(error.message, "error");
+  } finally {
+    if (solicitud === solicitudOpcionesClassroom && esClassroomSeleccionado()) btnSubirDocumentoAcademico.disabled = false;
+  }
+}
+async function publicarClassroomDocente() {
+  const enlace = enlaceClassroomValido(enlaceClassroom.value);
+  const destinatarios = [...listaCursosMaterialEstudio.querySelectorAll('input[name="destinosClassroom"]:checked')].map(i => i.value);
+  if (!enlace || !espacioDocumentoAcademico.value || !destinatarios.length) {
+    mostrarMensajeDocumentacion("Seleccioná el espacio, los cursos destinatarios e ingresá un enlace válido de Classroom.", "error");
+    return;
+  }
+  const usuario = auth.currentUser;
+  if (!usuario) { mostrarMensajeDocumentacion("Volvé a iniciar sesión.", "error"); return; }
+  btnSubirDocumentoAcademico.disabled = true;
+  tipoDocumentoAcademico.disabled = true;
+  mostrarMensajeDocumentacion("Publicando el aula virtual...");
+  try {
+    const resultado = await enviarAlBackend({
+      accion: "publicar_aula_classroom", idToken: await usuario.getIdToken(true),
+      cicloLectivo: cicloLectivoDocumento.value, espacioId: espacioDocumentoAcademico.value,
+      destinosClassroom: destinatarios, enlaceClassroom: enlace
+    });
+    if (!resultado.ok) throw new Error(resultado.mensaje || "No se pudo publicar el aula virtual.");
+    enlaceClassroom.value = "";
+    cargarDestinosClassroom();
+    mostrarMensajeDocumentacion("Aula virtual publicada correctamente.", "ok");
+    await Swal.fire({ title: "Aula virtual publicada", text: "El enlace está disponible para los destinatarios seleccionados.", icon: "success", confirmButtonText: "Aceptar" });
+    try { await cargarDocumentosDisponibles(); } catch (_) {
+      mostrarMensajeDocumentacion("El aula fue publicada. Actualizá el listado para consultarla.", "ok");
+    }
+  } catch (error) {
+    mostrarMensajeDocumentacion(error.message || "No se pudo publicar el aula virtual.", "error");
+    await Swal.fire({ title: "No se pudo publicar", text: error.message, icon: "warning", confirmButtonText: "Aceptar" });
+  } finally {
+    tipoDocumentoAcademico.disabled = false;
+    btnSubirDocumentoAcademico.disabled = false;
+  }
+}
 
 let opcionesDocumentacion = [];
 let asignacionesExactasDocumentacion = [];
@@ -347,6 +445,15 @@ function obtenerIdsAsignacionesMaterialEstudio(seleccion) {
 function cargarCursosDisponibles() {
   if (!cursoDocumentoAcademico || !espacioDocumentoAcademico) return;
 
+  if (esClassroomSeleccionado()) {
+    campoCursoDocumentoAcademico.hidden = true;
+    cursoDocumentoAcademico.disabled = true;
+    cursoDocumentoAcademico.required = false;
+    campoCursosMaterialEstudio.hidden = false;
+    cargarEspaciosClassroom();
+    return;
+  }
+
   const esMaterialEstudio = esMaterialEstudioSeleccionado();
 
   if (campoCursoDocumentoAcademico) {
@@ -401,6 +508,10 @@ function cargarCursosDisponibles() {
 function cargarEspaciosDisponibles() {
   if (!cursoDocumentoAcademico || !espacioDocumentoAcademico) return;
 
+  if (esClassroomSeleccionado()) {
+    cargarDestinosClassroom();
+    return;
+  }
   if (esMaterialEstudioSeleccionado()) {
     cargarCursosMaterialEstudio();
     return;
@@ -482,7 +593,7 @@ async function cargarOpcionesDocumentacion() {
 
   cicloLectivoDocumento.value = String(ciclo);
 
-  cargarCursosDisponibles();
+  if (!esClassroomSeleccionado()) cargarCursosDisponibles();
 
   return resultado;
 }
@@ -492,6 +603,7 @@ function obtenerEtiquetaTipoDocumento(tipoDocumento) {
     PLAN_ANUAL: "Plan Anual",
     PROGRAMA_EXAMEN: "Programa de Examen",
     MATERIAL_ESTUDIO: "Material de Estudio",
+    AULA_CLASSROOM: "Aula virtual de Classroom",
   };
 
   return etiquetas[tipoDocumento] || "Sin tipo";
@@ -505,7 +617,7 @@ function actualizarEncabezadoTituloTemaDocumentosDocente() {
     .toUpperCase();
 
   encabezadoTituloTemaDocumentosDocente.textContent =
-    tipo === "PLAN_ANUAL" || tipo === "PROGRAMA_EXAMEN"
+    tipo === "PLAN_ANUAL" || tipo === "PROGRAMA_EXAMEN" || tipo === TIPO_CLASSROOM
       ? "Ciclo Lectivo"
       : tipo === "MATERIAL_ESTUDIO"
         ? "Título / Tema"
@@ -517,7 +629,7 @@ function obtenerCicloOTituloDocumentosDocente(documento) {
     .trim()
     .toUpperCase();
 
-  if (tipo === "PLAN_ANUAL" || tipo === "PROGRAMA_EXAMEN") {
+  if (tipo === "PLAN_ANUAL" || tipo === "PROGRAMA_EXAMEN" || tipo === TIPO_CLASSROOM) {
     return String(documento?.cicloLectivo || "").trim() || "—";
   }
 
@@ -646,6 +758,9 @@ function documentoCoincideConCurso(documento, cursoSeleccionado) {
    * curricular. Por eso un Plan de 4º también debe aparecer cuando
    * el docente filtra, por ejemplo, por 4º C.
    */
+  if (tipoDocumento === TIPO_CLASSROOM) {
+    return normalizarCursoFiltro(documento.curso) === normalizarCursoFiltro(cursoSeleccionado);
+  }
   if (tipoDocumento !== "MATERIAL_ESTUDIO") {
     return Boolean(anioSeleccionado) && anioDocumento === anioSeleccionado;
   }
@@ -737,7 +852,7 @@ function mostrarDocumentosEnTabla(
       const tipo = String(documento.tipoDocumento || "").trim().toUpperCase();
       const etiquetaCicloOTitulo =
         tipo === "MATERIAL_ESTUDIO" ? "Título / Tema"
-          : tipo === "PLAN_ANUAL" || tipo === "PROGRAMA_EXAMEN" ? "Ciclo Lectivo"
+          : tipo === "PLAN_ANUAL" || tipo === "PROGRAMA_EXAMEN" || tipo === TIPO_CLASSROOM ? "Ciclo Lectivo"
             : "Ciclo Lectivo / Título / Tema";
 
       return `
@@ -745,22 +860,18 @@ function mostrarDocumentosEnTabla(
           <td role="cell"><span class="etiqueta-documento-movil" aria-hidden="true">Tipo</span>${escaparHtml(
             obtenerEtiquetaTipoDocumento(documento.tipoDocumento),
           )}</td>
-          <td role="cell"><span class="etiqueta-documento-movil" aria-hidden="true">Espacio Curricular</span>${escaparHtml(documento.espacioCurricular)}</td>
+          <td role="cell"><span class="etiqueta-documento-movil" aria-hidden="true">Espacio Curricular</span>${escaparHtml(documento.espacioCurricular)}${esAulaClassroom(documento) ? detalleAulaClassroom(documento) : ""}</td>
           <td role="cell"><span class="etiqueta-documento-movil" aria-hidden="true">${etiquetaCicloOTitulo}</span>${escaparHtml(cicloOTitulo)}</td>
           <td role="cell"><span class="etiqueta-documento-movil" aria-hidden="true">Fecha de carga</span>${escaparHtml(formatearFechaCarga(documento.fechaCarga))}</td>
           <td role="cell" class="acciones-documento-docente">
             <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-              <button
-                class="btn-ver-documento"
-                type="button"
-                data-id-documento="${idDocumento}"
-              >
-                <i class="fa-solid fa-eye"></i>
-                Ver
-              </button>
+              ${esAulaClassroom(documento) ? enlaceAulaClassroom(documento) : `
+              <button class="btn-ver-documento" type="button" data-id-documento="${idDocumento}">
+                <i class="fa-solid fa-eye"></i> Ver
+              </button>`}
 
               ${
-                documento.puedeEliminar === true
+                !esAulaClassroom(documento) && documento.puedeEliminar === true
                   ? `
                     <button
                       class="btn-eliminar-material-docente"
@@ -1007,6 +1118,7 @@ async function cargarDocumentosDisponibles() {
     ? resultado.documentos
     : [];
 
+  documentosDisponiblesDocente.push(...await consultarAulasClassroom(enviarAlBackend, "docente", idToken, mensajeAulasClassroom));
   configurarFiltrosDocumentosDocente(documentosDisponiblesDocente);
   aplicarFiltrosDocumentosDocente();
 }
@@ -1025,6 +1137,17 @@ function actualizarCampoTituloMaterialEstudio() {
       .trim()
       .toUpperCase() === "MATERIAL_ESTUDIO";
 
+  const esClassroom = esClassroomSeleccionado();
+  campoArchivoDocumentoAcademico.hidden = esClassroom;
+  archivoDocumentoAcademico.disabled = esClassroom;
+  archivoDocumentoAcademico.required = !esClassroom;
+  campoEnlaceClassroom.hidden = !esClassroom;
+  enlaceClassroom.disabled = !esClassroom;
+  enlaceClassroom.required = esClassroom;
+  if (!esClassroom) enlaceClassroom.value = "";
+  btnSubirDocumentoAcademico.innerHTML = esClassroom
+    ? '<i class="fa-solid fa-link"></i> Publicar aula virtual'
+    : '<i class="fa-solid fa-cloud-arrow-up"></i> Subir documento';
   campoTituloMaterialEstudio.hidden = !esMaterialEstudio;
 
   tituloMaterialEstudio.required = esMaterialEstudio;
@@ -1170,7 +1293,13 @@ if (btnProbarConexionDocumentacion) {
 if (tipoDocumentoAcademico) {
   tipoDocumentoAcademico.addEventListener("change", () => {
     actualizarCampoTituloMaterialEstudio();
-    cargarCursosDisponibles();
+    if (esClassroomSeleccionado()) {
+      cargarOpcionesClassroom();
+    } else {
+      solicitudOpcionesClassroom++;
+      btnSubirDocumentoAcademico.disabled = false;
+      cargarCursosDisponibles();
+    }
   });
 
   actualizarCampoTituloMaterialEstudio();
@@ -1182,7 +1311,9 @@ if (cursoDocumentoAcademico) {
 
 if (espacioDocumentoAcademico) {
   espacioDocumentoAcademico.addEventListener("change", () => {
-    if (esMaterialEstudioSeleccionado()) {
+    if (esClassroomSeleccionado()) {
+      cargarDestinosClassroom();
+    } else if (esMaterialEstudioSeleccionado()) {
       cargarCursosMaterialEstudio();
     }
   });
@@ -1191,6 +1322,11 @@ if (espacioDocumentoAcademico) {
 if (formDocumentacionAcademica) {
   formDocumentacionAcademica.addEventListener("submit", async (event) => {
     event.preventDefault();
+
+    if (esClassroomSeleccionado()) {
+      await publicarClassroomDocente();
+      return;
+    }
 
     const usuario = auth.currentUser;
 
