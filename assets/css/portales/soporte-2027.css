@@ -880,13 +880,41 @@ body.portal-soporte-2027 #usuarios .acciones-tabla > .btn-activar:focus-visible 
   white-space: nowrap;
 }
 
+/* Cabecera adaptable: la base flex de 520px es horizontal en escritorio,
+   pero no debe reservar altura cuando la cabecera pasa a una columna. */
 @media (max-width: 980px) {
+  #documentacion-academica > .panel-info > .encabezado-listado {
+    gap: 12px;
+  }
+
+  #documentacion-academica > .panel-info > .encabezado-listado > div:first-child {
+    flex: 0 1 auto;
+    width: 100%;
+  }
+
   #documentacion-academica .acciones-cabecera-documentacion-admin {
     width: 100%;
+  }
+
+  #documentacion-academica .acciones-cabecera-documentacion-admin .btn-accion {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: center;
+  }
+
+  #documentacion-academica > .panel-info > .tabla-contenedor {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto;
   }
 }
 
 @media (max-width: 620px) {
+  #documentacion-academica .acciones-cabecera-documentacion-admin {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   #documentacion-academica .acciones-formulario-carga-admin {
     padding-top: 0;
   }
