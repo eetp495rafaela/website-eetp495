@@ -1,6 +1,6 @@
 import { obtenerCicloVigente } from "./ciclo-lectivo.js";
 
-// Consulta de solo lectura de docentes libres de Taller para el Portal Admin.
+// Consulta de solo lectura de M.E.T. en día de Mantenimiento para el Portal Admin.
 // La lógica de disponibilidad es equivalente a la del Portal Gestión.
 // No escribe en Firestore ni altera horarios/asignaciones.
 import {
@@ -169,7 +169,7 @@ function construirPanelDocentesLibresTallerAdmin(disponibilidadTurno, turno) {
         ${
           cantidad
             ? `<ul class="docentes-libres-lista">${tarjetas}</ul>`
-            : `<p class="docentes-libres-vacio">Sin docentes libres de Taller</p>`
+            : `<p class="docentes-libres-vacio">Sin M.E.T. en día de Mantenimiento</p>`
         }
       </section>
     `;
@@ -452,7 +452,7 @@ async function cargarDocentesLibresTallerAdmin() {
             <i class="fa-solid fa-users-viewfinder" aria-hidden="true"></i>
             Consulta semanal
           </span>
-          <h3>Docentes libres de Taller</h3>
+          <h3>M.E.T. en día de Mantenimiento</h3>
           <p>
             Docentes de Taller sin alumnos a cargo. Si tienen clases de aula, se indica junto a sus horarios.
           </p>
@@ -471,7 +471,7 @@ async function cargarDocentesLibresTallerAdmin() {
     docentesLibresTallerAdminCargados = true;
   } catch (error) {
     console.error(
-      "Error al consultar docentes libres de Taller en Portal Admin:",
+      "Error al consultar M.E.T. en día de Mantenimiento en Portal Admin:",
       error,
     );
 
