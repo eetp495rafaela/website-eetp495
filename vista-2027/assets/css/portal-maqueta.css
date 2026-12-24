@@ -327,6 +327,23 @@ textarea {
 .side-footer a:hover {
   background: #f2f7fc;
 }
+/* Acceso al manual: independiente de la navegación y legible en ambos temas. */
+.side-footer a.manual-usuario-link {
+  min-height: 44px;
+  box-sizing: border-box;
+  color: #365a7a;
+}
+.side-footer a.manual-usuario-link:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+html[data-public-theme="dark"] .sidebar .side-footer a.manual-usuario-link {
+  color: #aec5dd;
+}
+html[data-public-theme="dark"] .sidebar .side-footer a.manual-usuario-link:is(:hover, :focus-visible) {
+  background: #264261;
+  color: #fff;
+}
 .portal-content {
   min-width: 0;
   display: flex;
