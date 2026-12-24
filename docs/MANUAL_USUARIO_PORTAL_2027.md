@@ -217,7 +217,7 @@ El alta, cambio y baja de un vínculo corresponden a Soporte Institucional. La c
 | Docentes | Consultar docentes y sus datos institucionales; no modificar asignaciones. |
 | Contactos Institucionales | Buscar contactos activos, filtrar etiquetas y generar PDF imprimibles, con o sin datos de reunión. |
 | Reemplazos Docentes | Consultar reemplazos; los roles habilitados pueden registrarlos y finalizarlos verificando titular, asignación, reemplazante y fechas. |
-| Horarios y Calendario Escolar | Consultar horarios, pizarra, docentes libres de Taller y calendario. Revisar el horario completo antes de atribuir disponibilidad. |
+| Horarios y Calendario Escolar | Consultar horarios, pizarra, M.E.T. en día de Mantenimiento y calendario. Revisar el horario completo antes de atribuir disponibilidad. |
 | Si.R.A. · Asistencias / Situación de Asistencia | Consultar partes, registros de asistencia y períodos autorizados. |
 | Documentación Académica | Consultar PDF publicados por curso, tipo y espacio. Planes y programas indican ciclo lectivo. No carga documentos ni administra Classroom. |
 | S.I.M.E. - Exámenes | Consultar inscripciones y permisos del turno configurado. |
@@ -252,7 +252,7 @@ El alta, cambio y baja de un vínculo corresponden a Soporte Institucional. La c
 | Espacios Curriculares / Cursos | Catálogo institucional, cursos, divisiones y grupos. |
 | Asignaciones Docentes | Vincular docente, curso, espacio y ciclo; verificar que las asignaciones estén activas. |
 | Horario de Aula / Horario de Taller / Horario de Educación Física | Administrar los horarios, franjas, grupos y asignaciones correspondientes. |
-| Docentes libres de Taller | Consultar las franjas disponibles y la aclaración de Aula; no reemplaza la revisión de todo el horario. |
+| M.E.T. en día de Mantenimiento | Consultar las franjas disponibles y la aclaración de Aula; no reemplaza la revisión de todo el horario. |
 | Calificaciones de Taller | Administrar registros y revisar cargas por curso, espacio, grupo, ciclo y período. |
 | Documentación Académica | Cargar y administrar PDF; consultar y retirar enlaces Classroom (apartado 7.2). |
 | S.I.M.E. - Inscripción a Mesas de Examen | Configurar año, turno y período de inscripción; consultar inscripciones y permisos. |

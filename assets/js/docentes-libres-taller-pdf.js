@@ -73,7 +73,7 @@
       <div class="pagina-contenido">
         <header>
           <div class="institucion">E.E.T.P. N° 495 · Malvinas Argentinas</div>
-          <h1>Docentes libres de Taller <span>— ${escapar(nombre)}</span></h1>
+          <h1>M.E.T. en día de Mantenimiento <span>— ${escapar(nombre)}</span></h1>
           <p>Disponibilidad semanal por día. Las clases de aula se indican con espacio, curso y horario.</p>
         </header>
         <main class="dias">${dias
@@ -81,7 +81,7 @@
             <h2>${escapar(dia.nombre)} <small>${dia.docentes.length} ${dia.docentes.length === 1 ? "docente" : "docentes"}</small></h2>
             ${dia.docentes.length
               ? `<ul class="docentes">${dia.docentes.map(tarjetaDocente).join("")}</ul>`
-              : `<p class="vacio">Sin docentes libres de Taller</p>`}
+              : `<p class="vacio">Sin M.E.T. en día de Mantenimiento</p>`}
           </section>`)
           .join("")}</main>
         <footer>Consulta generada: ${escapar(fecha)} <span>Página ${numero} de 2</span></footer>
@@ -102,7 +102,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Docentes libres de Taller · EETP 495</title>
+<title>M.E.T. en día de Mantenimiento · EETP 495</title>
 <style>
   @page { size: A4 landscape; margin: 8mm; }
   * { box-sizing: border-box; }
@@ -184,7 +184,7 @@ ${paginas}
     const tarde = vista && leerTurno(vista, "docentes-libres-tarde");
 
     if (!manana || !tarde || vista?.querySelector(".mensaje-formulario.error, .mensaje-gestion.error")) {
-      window.alert("Primero realizá la consulta de docentes libres de Taller para generar el PDF.");
+      window.alert("Primero realizá la consulta de M.E.T. en día de Mantenimiento para generar el PDF.");
       return;
     }
 

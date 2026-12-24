@@ -5194,7 +5194,7 @@ function construirPanelDocentesLibresTallerGestion(disponibilidadTurno, turno) {
         ${
           cantidad
             ? `<ul class="docentes-libres-lista">${tarjetas}</ul>`
-            : `<p class="docentes-libres-vacio">Sin docentes libres de Taller</p>`
+            : `<p class="docentes-libres-vacio">Sin M.E.T. en día de Mantenimiento</p>`
         }
       </section>
     `;
@@ -5479,7 +5479,7 @@ async function cargarDocentesLibresTallerGestion() {
             <i class="fa-solid fa-users-viewfinder" aria-hidden="true"></i>
             Consulta semanal
           </span>
-          <h3>Docentes libres de Taller</h3>
+          <h3>M.E.T. en día de Mantenimiento</h3>
           <p>
             Docentes de Taller sin alumnos a cargo. Si tienen clases de aula, se indica junto a sus horarios.
           </p>
@@ -5503,7 +5503,7 @@ async function cargarDocentesLibresTallerGestion() {
     docentesLibresTallerGestionCargados = true;
   } catch (error) {
     console.error(
-      "Error al consultar docentes libres de Taller en Portal Gestión:",
+      "Error al consultar M.E.T. en día de Mantenimiento en Portal Gestión:",
       error,
     );
 
@@ -5522,7 +5522,7 @@ async function cargarDocentesLibresTallerGestion() {
         textoOriginal ||
         `
           <i class="fa-solid fa-user-clock"></i>
-          Ver docentes libres de Taller
+          Ver M.E.T. en día de Mantenimiento
         `;
     }
   }
@@ -5538,7 +5538,7 @@ async function alternarDocentesLibresTallerGestion() {
 
     btnDocentesLibresTallerGestion.innerHTML = `
       <i class="fa-solid fa-user-clock"></i>
-      Ver docentes libres de Taller
+      Ver M.E.T. en día de Mantenimiento
     `;
 
     return;
@@ -5549,7 +5549,7 @@ async function alternarDocentesLibresTallerGestion() {
 
     btnDocentesLibresTallerGestion.innerHTML = `
       <i class="fa-solid fa-eye-slash"></i>
-      Ocultar docentes libres de Taller
+      Ocultar M.E.T. en día de Mantenimiento
     `;
 
     return;
@@ -5560,7 +5560,7 @@ async function alternarDocentesLibresTallerGestion() {
   if (docentesLibresTallerGestionCargados) {
     btnDocentesLibresTallerGestion.innerHTML = `
       <i class="fa-solid fa-eye-slash"></i>
-      Ocultar docentes libres de Taller
+      Ocultar M.E.T. en día de Mantenimiento
     `;
   }
 }
