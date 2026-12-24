@@ -229,7 +229,7 @@ window.EETP_CURRICULUM = [
         group: "tecnica",
       },
       {
-        name: "Lengua Extranjera: Inglés",
+        name: "Inglés Técnico",
         group: "general",
       },
       {
