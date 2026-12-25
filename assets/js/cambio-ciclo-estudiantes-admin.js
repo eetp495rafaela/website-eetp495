@@ -1,3 +1,4 @@
+import { llamarBackendBajaGlobal } from "./usuarios-inactivos-admin.js?v=egresos-20261225";
 import { obtenerCicloVigente } from "./ciclo-lectivo.js";
 import { obtenerCicloSiguiente } from "./ciclo-lectivo-core.mjs";
 import {
@@ -39,7 +40,6 @@ import {
   runTransaction,
   serverTimestamp,
   where,
-  writeBatch,
 } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -985,7 +985,7 @@ async function cargarCursadaCompleta() {
   }
 
   try {
-    const resultado = await getDocs(
+    const resultado = await getDocsFromServer(
       query(
         collection(db, "usuarios"),
         where("rol", "==", "ALUMNO"),
@@ -1075,6 +1075,11 @@ async function marcarSeleccionadosComoEgresados() {
     return;
   }
 
+  if (idsSeleccionados.length > 225) {
+    mostrarMensaje(mensajeCursadaCompletaAdmin,"Seleccioná hasta 225 estudiantes por operación.","error");
+    return;
+  }
+
   const confirmado = await confirmarConSweetAlert({
     icon: "warning",
     title: "Marcar estudiantes como EGRESADOS",
@@ -1106,25 +1111,15 @@ async function marcarSeleccionadosComoEgresados() {
   `;
 
   try {
-    const lote = writeBatch(db);
-    const correoSoporte = normalizarCorreo(usuarioActual.email);
-
-    idsSeleccionados.forEach((estudianteId) => {
-      lote.update(doc(db, "usuarios", estudianteId), {
-        estado: "INACTIVO",
-        tipoVinculo: "EGRESADO",
-        cursoId: null,
-        cursoAnio: null,
-        cursoDivision: null,
-        cursoNombre: null,
-        grupoTaller: null,
-        fechaEgreso: serverTimestamp(),
-        actualizadoEn: serverTimestamp(),
-        actualizadoPor: correoSoporte,
-      });
+    const estudiantes = idsSeleccionados.map(id => {
+      const p = estudiantesCursadaCompleta.find(a => a.id === id);
+      if (!p) throw new Error("Volvé a consultar Cursada Completa.");
+      return { correo:normalizarCorreo(p.correo || p.id), cicloLectivo:p.cicloLectivo ?? null,
+        matricula:Object.fromEntries(CAMPOS_EGRESO.map(k=>[k,p[k] == null || p[k] === "" ? null : p[k]])) };
     });
-
-    await lote.commit();
+    const respuesta = await solicitarEgreso({accion:"registrar_egresos", estudiantes,
+      confirmacion:"EGRESAR "+estudiantes.length});
+    if (respuesta.cantidad !== estudiantes.length) throw new Error("No se confirmó el egreso. Volvé a consultar sin reintentar automáticamente.");
 
     await confirmarConSweetAlert({
       icon: "success",
@@ -1134,12 +1129,13 @@ async function marcarSeleccionadosComoEgresados() {
     });
 
     await cargarCursadaCompleta();
+    if (egresadosConsultados) await cargarEgresados();
   } catch (error) {
     console.error("Error al marcar estudiantes como egresados:", error);
 
     mostrarMensaje(
       mensajeCursadaCompletaAdmin,
-      error?.message || "No se pudieron actualizar los estudiantes.",
+      (error?.message || "No se pudieron actualizar los estudiantes.") + " Volvé a consultar antes de intentar nuevamente.",
       "error",
     );
   } finally {
@@ -1640,3 +1636,120 @@ seleccionarTodosMovimientos?.addEventListener("change",()=>{
   actualizarSeleccionReversionMasiva();
 });
 btnRevertirSeleccionados?.addEventListener("click",confirmarReversionMasiva);
+
+/* =====================================================
+   REVERSIÓN INDIVIDUAL DE EGRESO (EXCLUSIVA SOPORTE)
+===================================================== */
+const CAMPOS_EGRESO = ["cursoId","cursoAnio","cursoDivision","cursoNombre","grupoTaller"];
+const botonEgresados = document.getElementById("btnVerEgresadosAdmin");
+const tablaEgresados = document.getElementById("cuerpoEgresadosAdmin");
+const mensajeEgresados = document.getElementById("mensajeEgresadosAdmin");
+const filtroEgresados = document.getElementById("buscarEgresadoAdmin");
+let egresados = [], egresadosConsultados = false, egresoOcupado = false;
+
+async function solicitarEgreso(datos) {
+  const u = auth.currentUser;
+  if (!u || !usuarioActual || u.uid !== usuarioActual.uid) throw new Error("La sesión de Soporte cambió. Volvé a ingresar.");
+  const idToken = await u.getIdToken(true);
+  if (auth.currentUser?.uid !== u.uid) throw new Error("La sesión cambió.");
+  return llamarBackendBajaGlobal({...datos,idToken});
+}
+function normalizarBusquedaEgreso(s) { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase(); }
+function fechaEgresoVisible(p) {
+  const f = p.fechaEgreso?.toDate?.();
+  return f instanceof Date && !isNaN(f) ? f.toLocaleDateString("es-AR",{timeZone:"America/Argentina/Buenos_Aires"}) : "Sin fecha registrada";
+}
+function renderizarEgresados() {
+  if (!tablaEgresados) return;
+  const q = normalizarBusquedaEgreso(filtroEgresados?.value).trim();
+  const visibles = egresados.filter(p=>normalizarBusquedaEgreso((p.nombreCompleto||"")+" "+(p.correo||p.id)).includes(q));
+  tablaEgresados.innerHTML = visibles.length ? visibles.map(p=>`
+    <tr><td><strong>${escaparHtml(p.nombreCompleto || "Estudiante sin nombre")}</strong><br><small>${escaparHtml(p.correo||p.id)}</small></td>
+      <td>${escaparHtml(fechaEgresoVisible(p))}</td><td>EGRESADO</td>
+      <td><button type="button" class="btn-tabla btn-revertir-ciclo" data-revertir-egreso="${escaparHtml(p.id)}" ${egresoOcupado?"disabled":""}>
+        <i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Revertir egreso</button></td></tr>`).join("") :
+    '<tr><td colspan="4" class="tabla-vacia">No hay egresados que coincidan con la consulta.</td></tr>';
+  tablaEgresados.querySelectorAll("[data-revertir-egreso]").forEach(b=>b.addEventListener("click",()=>confirmarReversionEgreso(b.dataset.revertirEgreso)));
+}
+function bloquearEgresados(ocupado) {
+  egresoOcupado=ocupado;
+  if (botonEgresados) botonEgresados.disabled=ocupado;
+  if (filtroEgresados) filtroEgresados.disabled=ocupado || !egresadosConsultados;
+  tablaEgresados?.querySelectorAll("[data-revertir-egreso]").forEach(b=>b.disabled=ocupado);
+}
+async function cargarEgresados() {
+  if (egresoOcupado || !botonEgresados || !tablaEgresados) return;
+  bloquearEgresados(true);
+  mostrarMensaje(mensajeEgresados,"Consultando egresados...");
+  try {
+    const r=await getDocsFromServer(query(collection(db,"usuarios"),where("rol","==","ALUMNO"),where("tipoVinculo","==","EGRESADO")));
+    egresados=r.docs.map(d=>({...d.data(),id:d.id})).filter(p=>p.estado==="INACTIVO" &&
+      normalizarCorreo(p.correo)===normalizarCorreo(p.id) &&
+      (!Array.isArray(p.roles)||p.roles.every(r=>r==="ALUMNO")))
+      .sort((a,b)=>String(a.nombreCompleto||a.id).localeCompare(String(b.nombreCompleto||b.id),"es"));
+    egresadosConsultados=true;
+    renderizarEgresados();
+    mostrarMensaje(mensajeEgresados,`Se encontraron ${egresados.length} egresados.`,"ok");
+  } catch(error) {
+    egresados=[]; egresadosConsultados=false;
+    tablaEgresados.innerHTML='<tr><td colspan="4" class="tabla-vacia">No se pudo consultar el listado.</td></tr>';
+    mostrarMensaje(mensajeEgresados,error?.message||"No se pudieron consultar los egresados.","error");
+  } finally { bloquearEgresados(false); }
+}
+async function confirmarReversionEgreso(id) {
+  if (egresoOcupado || !window.Swal?.fire) return;
+  const p=egresados.find(a=>a.id===id);
+  if (!p) return;
+  const correo=normalizarCorreo(p.correo||id);
+  bloquearEgresados(true);
+  let realizado=false;
+  try {
+    mostrarMensaje(mensajeEgresados,"Verificando identidad y egreso...");
+    const previa=await solicitarEgreso({accion:"prevalidar_reversion_egreso",correoObjetivo:correo});
+    if (previa.correo!==correo || !previa.ticket) throw new Error("La vista previa no coincide con el estudiante.");
+    let opciones="";
+    if (!previa.registrado) {
+      const r=await getDocsFromServer(query(collection(db,"cursos"),where("estado","==","ACTIVO")));
+      const cursos=r.docs.map(d=>({...d.data(),id:d.id})).filter(c=>Number(c.anio)===6).sort(ordenarCursos);
+      opciones=`<label for="origenEgreso">Último curso comprobado</label>
+        <select id="origenEgreso" class="swal2-select" style="width:100%;margin:0 0 12px"><option value="">Seleccionar curso</option>
+          ${cursos.map(c=>`<option value="${escaparHtml(c.id)}">${escaparHtml(nombreCurso(c))}</option>`).join("")}
+          <option value="__SIN_CURSO__">Sin curso (solo si no tenía asignación)</option></select>
+        <label for="grupoEgreso">Último grupo comprobado</label>
+        <select id="grupoEgreso" class="swal2-select" style="width:100%;margin:0 0 12px"><option value="">Seleccionar grupo</option>
+          <option>G1</option><option>G2</option><option value="__SIN_GRUPO__">Sin grupo</option></select>
+        <label style="display:block"><input id="origenEgresoComprobado" type="checkbox"> Verifiqué la matrícula anterior en los registros institucionales.</label>`;
+    }
+    const detalle=previa.registrado? `<p>Último curso: <strong>${escaparHtml(previa.matricula?.cursoNombre||"Sin curso")}</strong> · Grupo: ${escaparHtml(previa.matricula?.grupoTaller||"Sin grupo")}</p>` :
+      '<p>No existe una copia de la matrícula anterior. Seleccioná únicamente datos comprobados; no se infiere el curso.</p>'+opciones;
+    const r=await window.Swal.fire({title:"Revertir egreso",icon:"warning",
+      html:`<div style="text-align:left"><p><strong>${escaparHtml(p.nombreCompleto||correo)}</strong><br>${escaparHtml(correo)}</p>
+        <p>EGRESADO → <strong>CURSADA COMPLETA</strong> · Ciclo registrado: ${escaparHtml(previa.cicloLectivo??"Sin dato")}</p>
+        ${detalle}<p>El estudiante recuperará su condición ACTIVO, sin volver a CURSANDO. No se modificará el historial académico.</p>
+        <label style="display:block"><input id="sinBajaPreviaEgreso" type="checkbox"> Confirmo que no se inició una Baja Global sobre esta cuenta.</label></div>`,
+      showCancelButton:true,confirmButtonText:"Sí, revertir egreso",cancelButtonText:"Cancelar",reverseButtons:true,
+      preConfirm:()=>{
+        const sinBajaPrevia=document.getElementById("sinBajaPreviaEgreso")?.checked===true;
+        const cursoId=document.getElementById("origenEgreso")?.value||"";
+        const grupo=document.getElementById("grupoEgreso")?.value||"";
+        const origenComprobado=document.getElementById("origenEgresoComprobado")?.checked===true;
+        if (!sinBajaPrevia || (!previa.registrado && (!cursoId||!grupo||!origenComprobado ||
+          (cursoId==="__SIN_CURSO__" && grupo!=="__SIN_GRUPO__")))) {
+          window.Swal.showValidationMessage("Confirmá que no se inició Baja Global y verificá todos los datos requeridos."); return false;
+        }
+        return {sinBajaPrevia,cursoId,grupo,origenComprobado};
+      }});
+    if (!r.isConfirmed) { mostrarMensaje(mensajeEgresados,"Operación cancelada."); return; }
+    const resultado=await solicitarEgreso({accion:"revertir_egreso",correoObjetivo:correo,confirmacionCorreo:correo,ticket:previa.ticket,...r.value});
+    if (resultado.correo!==correo || resultado.estado!=="ACTIVO" || resultado.tipoVinculo!=="CURSADA_COMPLETA")
+      throw new Error("No se confirmó la reversión. Volvé a consultar.");
+    realizado=true;
+    await window.Swal.fire({title:"Egreso revertido",icon:"success",text:"El estudiante volvió a Cursada Completa."});
+  } catch(error) {
+    mostrarMensaje(mensajeEgresados,(error?.message||"No se pudo revertir el egreso.")+" Volvé a consultar antes de reintentar.","error");
+    await window.Swal.fire({title:"No se pudo completar",icon:"error",text:error?.message||"Revisá el estado del estudiante."});
+  } finally { bloquearEgresados(false); }
+  if (realizado) { await cargarEgresados(); await cargarCursadaCompleta(); }
+}
+botonEgresados?.addEventListener("click",cargarEgresados);
+filtroEgresados?.addEventListener("input",renderizarEgresados);
