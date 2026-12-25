@@ -1128,3 +1128,9 @@ El titular aprobó 15 convocados por grupo y área de Taller en una toma de asis
 - Verificación del endpoint público tras publicar v28: `ping` HTTP 200 y respuesta ok=true; la acción presencial sin sesión devuelve HTTP 200 con ok=false («No se recibió una sesión válida»), sin consultar datos personales ni crear registros.
 
 - Publicación web verificada: PR #84 integrada en `main` (merge `999fc4ad12c57437dcdd8355860afc53e24a6343`), GitHub Pages 51796763167 concluido con éxito. Se descargaron los 12 recursos públicos modificados desde el dominio institucional (seis HTML, tres JS, CSS, service worker v14 y PDF); todos HTTP 200, coincidentes byte por byte con la versión probada. La prueba autenticada de altas y permisos reales sigue pendiente de una ventana controlada; la modalidad permanece ONLINE y el período cerrado según el diagnóstico, sin cambiar fechas, datos ni inscripciones.
+
+### 25/12/2026 — Ajuste visual del selector de modalidad S.I.M.E.
+
+- Por pedido del responsable, ONLINE y PRESENCIAL se distribuyen en dos columnas de igual ancho que, junto con su separación, ocupan el ancho completo de la columna del formulario (igual al campo Fecha de apertura). Contenido centrado, altura táctil mínima de 44 px y dimensiones adaptables a pantallas estrechas. Se conservan colores, radios, texto, posición, selección, accesibilidad y lógica de guardado.
+- Cambio limitado al CSS del selector; se versiona el recurso compartido en Soporte y Gestión y se incrementa la revisión PWA a v15. No se modifica el backend, Firestore, las fechas, la modalidad vigente ni el manual.
+- Pruebas anteriores y nueva prueba de distribución, versiones y estilos: 106 pruebas web aprobadas; sintaxis del service worker correcta. El entorno local no dispone del ejecutable Chromium funcional; la revisión visual autenticada queda pendiente del responsable. Publicación desde PR con verificación de los archivos públicos.

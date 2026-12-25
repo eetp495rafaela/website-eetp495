@@ -20,5 +20,19 @@ test("Gestión: panel oculto inicialmente y solo Dirección o Secretaría con se
 });
 test("Manual vigente en los seis accesos y nueva revisión PWA",()=>{
  for (const p of ["login.html","admin/index.html","gestion/index.html","alumnos/index.html","docentes/index.html","docentes-apoyo/index.html"]) assert.match(read(p),/Manual_Usuario_Completo_Portal_EETP495_2027\.pdf\?v=20261225-sime/);
- assert.match(read("sw.js"),/CACHE_PREFIX \+ "v14"/);
+ assert.match(read("sw.js"),/CACHE_PREFIX \+ "v15"/);
+});
+
+test("Soporte: ambas opciones de modalidad se distribuyen en dos columnas iguales y de ancho completo",()=>{
+ const css=read("assets/css/sime-modalidad.css");
+ const grupo=css.match(/\.sime-modalidad-opciones\s*\{([^}]+)\}/)?.[1]||"";
+ const opcion=css.match(/\.sime-modalidad-opciones label\s*\{([^}]+)\}/)?.[1]||"";
+ assert.match(grupo,/display:\s*grid/);
+ assert.match(grupo,/grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/);
+ assert.match(grupo,/width:\s*100%/);
+ assert.match(opcion,/justify-content:\s*center/);
+ assert.match(opcion,/min-width:\s*0/);
+ assert.match(opcion,/min-height:\s*44px/);
+ assert.match(opcion,/overflow-wrap:\s*anywhere/);
+ for(const p of ["admin/index.html","gestion/index.html"]) assert.match(read(p),/sime-modalidad\.css\?v=20261225-2/);
 });
