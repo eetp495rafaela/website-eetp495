@@ -5,7 +5,8 @@ const vm = require("node:vm");
 const { randomUUID } = require("node:crypto");
 const path = require("node:path");
 const source = readFileSync(path.join(__dirname, "../assets/js/usuarios-inactivos-admin.js"), "utf8")
-  .replace(/import\s+[\s\S]*?\s+from\s+"[^"]+";/g, "");
+  .replace(/import\s+[\s\S]*?\s+from\s+"[^"]+";/g, "")
+  .replace(/export \{ llamarBackendBajaGlobal \};/, "");
 
 function fixture({ modo = "normal", cancelar = false } = {}) {
   const ids = new Map(), llamadas = [], modales = [], eliminados = [];

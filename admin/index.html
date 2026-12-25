@@ -2461,6 +2461,29 @@
                 class="mensaje-formulario"
                 id="mensajeCursadaCompletaAdmin"
               ></p>
+              <div class="separador-cambio-ciclo-admin"></div>
+              <div class="encabezado-listado encabezado-finalizacion-ciclo-admin">
+                <div class="descripcion-finalizacion-ciclo-admin">
+                  <h3>Egresados</h3>
+                  <p>Revertí un egreso registrado por error para recuperar Cursada Completa, antes de una Baja Global.</p>
+                </div>
+                <div class="acciones-finalizacion-ciclo-admin">
+                  <button class="btn-accion btn-ver-cursada-completa-admin" id="btnVerEgresadosAdmin" type="button">
+                    <i class="fa-solid fa-user-graduate" aria-hidden="true"></i> Ver egresados
+                  </button>
+                </div>
+              </div>
+              <div class="campo-formulario">
+                <label for="buscarEgresadoAdmin">Buscar egresado</label>
+                <input id="buscarEgresadoAdmin" type="search" placeholder="Nombre o correo" disabled />
+              </div>
+              <div class="tabla-contenedor tabla-egresados-admin">
+                <table class="tabla-usuarios">
+                  <thead><tr><th>Estudiante</th><th>Fecha de egreso</th><th>Situación</th><th>Acción</th></tr></thead>
+                  <tbody id="cuerpoEgresadosAdmin"><tr><td colspan="4" class="tabla-vacia">Presioná “Ver egresados” para consultar.</td></tr></tbody>
+                </table>
+              </div>
+              <p class="mensaje-formulario" id="mensajeEgresadosAdmin" role="status" aria-live="polite"></p>
             </div>
             <a class="btn-volver" href="#inicio">
               <i class="fa-solid fa-arrow-up"></i>
@@ -5143,7 +5166,7 @@
       type="module"
     ></script>
     <script
-      src="../assets/js/cambio-ciclo-estudiantes-admin.js?v=matricula-20261221"
+      src="../assets/js/cambio-ciclo-estudiantes-admin.js?v=egresos-20261225"
       type="module"
     ></script>
     <script
@@ -5205,7 +5228,7 @@
     ></script>
     <script src="../assets/js/solicitudes-alta-admin.js" type="module"></script>
     <script
-      src="../assets/js/usuarios-inactivos-admin.js?v=baja-masiva-20261219"
+      src="../assets/js/usuarios-inactivos-admin.js?v=egresos-20261225"
       type="module"
     ></script>
     <script

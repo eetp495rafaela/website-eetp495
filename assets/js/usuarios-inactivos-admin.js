@@ -1579,3 +1579,6 @@ async function iniciarBajaMasivaAlumnos() {
 }
 
 btnBajaMasiva?.addEventListener("click", iniciarBajaMasivaAlumnos);
+
+// Comparte el transporte institucional con la reversión de egreso.
+export { llamarBackendBajaGlobal };
