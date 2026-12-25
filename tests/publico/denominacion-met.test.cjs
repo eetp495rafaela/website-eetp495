@@ -41,6 +41,6 @@ test("M.E.T.: scripts modificados y manual común versionados", () => {
     assert.match(read(p), /docentes-libres-taller-pdf\.js\?v=20261224-met/);
   }
   for (const p of ["login.html","admin/index.html","gestion/index.html","docentes/index.html","docentes-apoyo/index.html","alumnos/index.html"]) {
-    assert.match(read(p), /Manual_Usuario_Completo_Portal_EETP495_2027\.pdf\?v=20261224-met/);
+    assert.match(read(p), /Manual_Usuario_Completo_Portal_EETP495_2027\.pdf\?v=20261225-sime/);
   }
 });

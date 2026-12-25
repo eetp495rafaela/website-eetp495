@@ -27,6 +27,8 @@ const simeFechaCierre = document.getElementById("simeFechaCierre");
 const simeEstadoInscripciones = document.getElementById(
   "simeEstadoInscripciones",
 );
+const simeModalidadInscripcion = document.getElementById("simeModalidadInscripcion");
+let modalidadConfiguradaSime = false;
 const simeEmailContacto = document.getElementById("simeEmailContacto");
 const btnGuardarConfiguracionSime = document.getElementById(
   "btnGuardarConfiguracionSime",
@@ -505,6 +507,13 @@ function cargarFormularioConfiguracionSime(configuracion) {
   simeEstadoInscripciones.value =
     configuracion.estadoInscripciones || "CERRADO";
   simeEmailContacto.value = configuracion.emailContacto || "";
+  modalidadConfiguradaSime = ["ONLINE", "PRESENCIAL"].includes(configuracion.modalidadInscripcion);
+  if (simeModalidadInscripcion) {
+    simeModalidadInscripcion.disabled = !modalidadConfiguradaSime;
+    for (const radio of simeModalidadInscripcion.querySelectorAll("input")) {
+      radio.checked = radio.value === configuracion.modalidadInscripcion;
+    }
+  }
 }
 
 async function cargarConfiguracionSimeAdmin() {
@@ -512,6 +521,8 @@ async function cargarConfiguracionSimeAdmin() {
 
   if (!usuario) return;
 
+  modalidadConfiguradaSime = false;
+  if (simeModalidadInscripcion) simeModalidadInscripcion.disabled = true;
   mostrarMensajeSimeAdmin(
     mensajeConfiguracionSime,
     "Cargando configuración S.I.M.E...",
@@ -646,7 +657,14 @@ if (formConfiguracionSime) {
       return;
     }
 
+    if (!modalidadConfiguradaSime) {
+      mostrarMensajeSimeAdmin(mensajeConfiguracionSime, "Cargá primero la configuración vigente de S.I.M.E.", "error");
+      return;
+    }
+    const modalidad = simeModalidadInscripcion?.querySelector("input:checked")?.value;
+    if (!["ONLINE", "PRESENCIAL"].includes(modalidad)) return;
     const configuracion = {
+      modalidadInscripcion: modalidad,
       cicloLectivo: Number(simeCicloLectivo.value || 0),
       turnoExamen: simeTurnoExamen.value.trim(),
       fechaApertura: simeFechaApertura.value.trim(),
@@ -675,7 +693,7 @@ if (formConfiguracionSime) {
 
     const confirmacion = await Swal.fire({
       title: "Guardar configuración",
-      text: "¿Confirmás guardar la configuración de S.I.M.E.?",
+      text: "¿Confirmás guardar la configuración de S.I.M.E. en modalidad " + modalidad + "?",
       icon: "question",
       showCancelButton: true,
       confirmButtonText: "Sí, guardar",
