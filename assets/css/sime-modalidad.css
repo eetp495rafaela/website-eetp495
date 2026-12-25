@@ -1,10 +1,10 @@
 /* Controles nuevos, limitados a S.I.M.E.; conservan las variables y temas existentes. */
 .sime-modalidad { min-width: 0; border: 0; margin: 0; padding: 0; }
 .sime-modalidad legend { font-weight: 600; margin-bottom: .5rem; }
-.sime-modalidad-opciones { display: flex; flex-wrap: wrap; gap: .5rem; }
-.sime-modalidad-opciones label { display: flex; align-items: center; gap: .4rem; padding: .55rem .65rem; border: 1px solid currentColor; border-radius: .55rem; cursor: pointer; }
+.sime-modalidad-opciones { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; gap: .5rem; }
+.sime-modalidad-opciones label { display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 44px; box-sizing: border-box; gap: .4rem; padding: .55rem clamp(.25rem, 1vw, .65rem); border: 1px solid currentColor; border-radius: .55rem; cursor: pointer; text-align: center; overflow-wrap: anywhere; }
 .sime-modalidad-opciones label:has(input:checked) { outline: 2px solid currentColor; outline-offset: -2px; font-weight: 700; }
-.sime-modalidad-opciones input[type="radio"] { width: 1.1rem; min-height: 1.1rem; padding: 0; margin: 0; accent-color: #2875c4; }
+.sime-modalidad-opciones input[type="radio"] { width: 1.1rem; min-height: 1.1rem; flex: 0 0 auto; padding: 0; margin: 0; accent-color: #2875c4; }
 .sime-modalidad small { display: block; margin-top: .5rem; }
 .sime-presencial[hidden], .sime-presencial [hidden] { display: none !important; }
 .sime-presencial-controles { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem; margin: .75rem 0; }
