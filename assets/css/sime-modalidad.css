@@ -7,6 +7,8 @@
 .sime-modalidad-opciones input[type="radio"] { width: 1.1rem; min-height: 1.1rem; flex: 0 0 auto; padding: 0; margin: 0; accent-color: #2875c4; }
 .sime-modalidad small { display: block; margin-top: .5rem; }
 .sime-presencial[hidden], .sime-presencial [hidden] { display: none !important; }
+/* Separación solo cuando Gestión muestra el panel de inscripción presencial. */
+#sime > #panelSimePresencialGestion:not([hidden]) + .panel-gestion-listado { margin-top: 20px; }
 .sime-presencial-controles { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem; margin: .75rem 0; }
 .sime-presencial-controles > .campo-filtro-gestion { flex: 1 1 15rem; min-width: 0; }
 .sime-alumno-confirmado { border: 1px solid currentColor; border-radius: .65rem; padding: .8rem; margin: .75rem 0; overflow-wrap: anywhere; }
