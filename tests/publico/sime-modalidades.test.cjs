@@ -20,7 +20,7 @@ test("Gestión: panel oculto inicialmente y solo Dirección o Secretaría con se
 });
 test("Manual vigente en los seis accesos y nueva revisión PWA",()=>{
  for (const p of ["login.html","admin/index.html","gestion/index.html","alumnos/index.html","docentes/index.html","docentes-apoyo/index.html"]) assert.match(read(p),/Manual_Usuario_Completo_Portal_EETP495_2027\.pdf\?v=20261225-sime/);
- assert.match(read("sw.js"),/CACHE_PREFIX \+ "v15"/);
+ assert.match(read("sw.js"),/CACHE_PREFIX \+ "v16"/);
 });
 
 test("Soporte: ambas opciones de modalidad se distribuyen en dos columnas iguales y de ancho completo",()=>{
@@ -34,5 +34,13 @@ test("Soporte: ambas opciones de modalidad se distribuyen en dos columnas iguale
  assert.match(opcion,/min-width:\s*0/);
  assert.match(opcion,/min-height:\s*44px/);
  assert.match(opcion,/overflow-wrap:\s*anywhere/);
- for(const p of ["admin/index.html","gestion/index.html"]) assert.match(read(p),/sime-modalidad\.css\?v=20261225-2/);
+ for(const p of ["admin/index.html","gestion/index.html"]) assert.match(read(p),/sime-modalidad\.css\?v=20261225-3/);
+});
+
+test("Gestión: separación de 20 px entre los paneles SIME solo si el presencial es visible",()=>{
+ const css=read("assets/css/sime-modalidad.css"), html=read("gestion/index.html");
+ assert.match(css,/#sime > #panelSimePresencialGestion:not\(\[hidden\]\) \+ \.panel-gestion-listado\s*\{\s*margin-top:\s*20px;\s*\}/);
+ assert.match(html,/id="panelSimePresencialGestion" hidden/);
+ const seccion=html.match(/<section[^>]*id="sime">([\s\S]*?)<\/section>/)?.[1]||"";
+ assert.match(seccion,/id="panelSimePresencialGestion" hidden>[\s\S]*<\/div>\s*<div class="panel-info panel-gestion-listado">/);
 });

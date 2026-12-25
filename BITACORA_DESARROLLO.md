@@ -1136,3 +1136,8 @@ El titular aprobó 15 convocados por grupo y área de Taller en una toma de asis
 - Pruebas anteriores y nueva prueba de distribución, versiones y estilos: 106 pruebas web aprobadas; sintaxis del service worker correcta. El entorno local no dispone del ejecutable Chromium funcional; la revisión visual autenticada queda pendiente del responsable. Publicación desde PR con verificación de los archivos públicos.
 
 - Publicación verificada: PR #86 integrada en `main` (merge `447416cf777f9c0c1f5f6c3d40574749b91ee49b`), Pages 51798243772 exitosa. Los cuatro recursos públicos modificados (HTML de Soporte y Gestión, CSS y service worker v15) se descargaron del dominio institucional: HTTP 200 e identidad byte por byte. Queda pendiente la confirmación visual autenticada del responsable.
+
+### 25/12/2026 — Separación de paneles S.I.M.E. en Gestión
+
+- Por pedido del responsable, separación vertical de 20 px entre «Inscripción presencial» y «Sistema de Inscripción a Mesas de Examen». Regla CSS acotada a S.I.M.E. de Gestión y solo cuando el panel presencial está visible (Dirección/Secretaría); no se reserva espacio para los roles que no lo ven. Se conserva el resto de la interfaz, incluidos temas claro/oscuro, contenidos y permisos.
+- Se versiona el CSS compartido y se incrementa la revisión PWA a v16; no se modifica la lógica de inscripción, el backend, Firestore, datos ni manual. 107 pruebas web aprobadas, incluida una nueva prueba de separación condicionada a la visibilidad. Sintaxis del service worker correcta. Revisión visual autenticada pendiente del responsable; el navegador local no cuenta con un ejecutable Chromium funcional.
