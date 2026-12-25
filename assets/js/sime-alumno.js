@@ -201,19 +201,29 @@ function estanAbiertasInscripcionesSime(configuracion) {
   return (!apertura || hoy >= apertura) && (!cierre || hoy <= cierre);
 }
 
+function esPresencialSime(configuracion) {
+  return configuracion?.modalidadInscripcion === "PRESENCIAL";
+}
+function puedeInscribirseOnlineSime(configuracion) {
+  return estanAbiertasInscripcionesSime(configuracion) && !esPresencialSime(configuracion);
+}
+const AVISO_PRESENCIAL_SIME = "Las inscripciones se realizan de forma presencial. Acercate a la escuela en el turno tarde para realizar la inscripción a S.I.M.E. Después podrás descargar e imprimir el permiso desde Mis inscripciones.";
+
 function mostrarEstadoSime(configuracion) {
   if (!estadoSimeAlumno) return;
 
   const abierto = estanAbiertasInscripcionesSime(configuracion);
+  const presencial = abierto && esPresencialSime(configuracion);
+  const online = abierto && !presencial;
   const turno = String(configuracion?.turnoExamen || "").trim();
   estadoSimeAlumno.classList.remove("error-consulta");
   estadoSimeAlumno.classList.toggle("abierto", abierto);
   estadoSimeAlumno.classList.toggle("cerrado", !abierto);
   // No mostrar instrucciones ni formulario durante la inscripción cerrada.
-  if (formInscripcionSime) formInscripcionSime.hidden = !abierto;
-  if (ayudaInscripcionSime) ayudaInscripcionSime.hidden = !abierto;
+  if (formInscripcionSime) formInscripcionSime.hidden = !online;
+  if (ayudaInscripcionSime) ayudaInscripcionSime.hidden = !online;
   if (tituloInscripcionSime) {
-    tituloInscripcionSime.textContent = abierto ? "Nueva inscripción" : "Inscripciones cerradas";
+    tituloInscripcionSime.textContent = presencial ? "Inscripción presencial" : (abierto ? "Nueva inscripción" : "Inscripciones cerradas");
   }
   estadoSimeAlumno.replaceChildren();
 
@@ -223,6 +233,11 @@ function mostrarEstadoSime(configuracion) {
     : "Las inscripciones a mesas de examen se encuentran cerradas.";
   estadoSimeAlumno.appendChild(mensaje);
 
+  if (presencial) {
+    const aviso = document.createElement("p");
+    aviso.textContent = AVISO_PRESENCIAL_SIME;
+    estadoSimeAlumno.appendChild(aviso);
+  }
   if (!abierto) {
     const aviso = document.createElement("p");
     aviso.append("Consultá el ");
@@ -235,7 +250,7 @@ function mostrarEstadoSime(configuracion) {
     estadoSimeAlumno.appendChild(aviso);
   }
 
-  bloquearFormularioSime(!abierto);
+  bloquearFormularioSime(!online);
 }
 
 function cargarAniosCursadoSime(anios) {
@@ -623,8 +638,6 @@ async function cargarConfiguracionSimeAlumno(usuario) {
     );
   }
 
-  console.log("Configuración S.I.M.E. Alumno:", resultado);
-
   return resultado;
 }
 
@@ -677,7 +690,11 @@ if (formInscripcionSime) {
       );
       return;
     }
-    if (!estanAbiertasInscripcionesSime(configuracionSimeAlumno)) {
+    if (!puedeInscribirseOnlineSime(configuracionSimeAlumno)) {
+      if (esPresencialSime(configuracionSimeAlumno) && estanAbiertasInscripcionesSime(configuracionSimeAlumno)) {
+        mostrarEstadoSime(configuracionSimeAlumno);
+        return;
+      }
       await mostrarAvisoInscripcionesCerradasSime();
       return;
     }
@@ -783,7 +800,10 @@ if (formInscripcionSime) {
       );
     } catch (error) {
       console.error("Error al registrar inscripción S.I.M.E.:", error);
-
+      // Si Soporte cambió de modalidad o cerró el período, actualizar el aviso.
+      if (/PRESENCIAL|período|cerradas|abiertas/i.test(error.message || "")) {
+        await actualizarConfiguracionSimeAlumno(usuario);
+      }
       mostrarMensajeSime(
         mensajeInscripcionSime,
         error.message || "No se pudo registrar la inscripción.",
@@ -791,7 +811,7 @@ if (formInscripcionSime) {
       );
     } finally {
       btnRegistrarInscripcionSime.disabled =
-        !estanAbiertasInscripcionesSime(configuracionSimeAlumno);
+        !puedeInscribirseOnlineSime(configuracionSimeAlumno);
     }
   });
 }
@@ -816,9 +836,12 @@ if (btnVerMisInscripcionesSime) {
   });
 }
 
-onAuthStateChanged(auth, async (usuario) => {
+let consultaConfiguracionSime = null;
+let ultimaConsultaSime = 0;
+async function actualizarConfiguracionSimeAlumno(usuario) {
   if (!usuario) return;
-
+  if (consultaConfiguracionSime) return consultaConfiguracionSime;
+  consultaConfiguracionSime = (async () => {
   try {
     const resultadoSime = await cargarConfiguracionSimeAlumno(usuario);
 
@@ -835,10 +858,14 @@ onAuthStateChanged(auth, async (usuario) => {
 
     actualizarEncabezadoAlumnoSime(alumnoSime);
 
+    const anioAnterior = anioCursadoSime?.value;
     cargarAniosCursadoSime(configuracionSimeAlumno.aniosCursado || []);
+    if (anioAnterior && anioCursadoSime) anioCursadoSime.value = anioAnterior;
     mostrarEstadoSime(configuracionSimeAlumno);
+    ultimaConsultaSime = Date.now();
   } catch (error) {
     console.error("Error al cargar S.I.M.E.:", error);
+    configuracionSimeAlumno = null;
     // Sin confirmación del backend, no permitir una inscripción a ciegas.
     bloquearFormularioSime(true);
     if (formInscripcionSime) formInscripcionSime.hidden = true;
@@ -854,4 +881,14 @@ onAuthStateChanged(auth, async (usuario) => {
       estadoSimeAlumno.appendChild(avisoError);
     }
   }
+  })();
+  try { await consultaConfiguracionSime; }
+  finally { consultaConfiguracionSime = null; }
+}
+onAuthStateChanged(auth, actualizarConfiguracionSimeAlumno);
+// Una consulta al volver a entrar explícitamente a S.I.M.E.; no se consulta en cada foco.
+document.addEventListener("click", (event) => {
+  if (!event.target.closest('a[href="#examenes"]') || !auth.currentUser) return;
+  if (Date.now() - ultimaConsultaSime < 30000) return;
+  actualizarConfiguracionSimeAlumno(auth.currentUser);
 });

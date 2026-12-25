@@ -1,0 +1,24 @@
+const {test}=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs"), path=require("node:path");
+const read=p=>fs.readFileSync(path.resolve(__dirname,"../..",p),"utf8");
+test("Soporte: selector inicialmente bloqueado; guardar requiere configuración y confirmación",()=>{
+ const h=read("admin/index.html"), js=read("assets/js/sime-admin.js");
+ assert.match(h,/id="simeModalidadInscripcion" disabled/); assert.match(h,/value="ONLINE"/); assert.match(h,/value="PRESENCIAL"/);
+ assert.match(js,/if \(!modalidadConfiguradaSime\)/); assert.match(js,/modalidadInscripcion: modalidad/); assert.match(js,/Confirmás guardar la configuración/);
+});
+test("Alumno: modo presencial bloquea el formulario y mantiene Mis inscripciones",()=>{
+ const h=read("alumnos/index.html"), js=read("assets/js/sime-alumno.js");
+ assert.match(h,/hidden="" id="formInscripcionSime"/); assert.match(h,/<h3>Mis inscripciones<\/h3>/);
+ assert.match(js,/modalidadInscripcion === "PRESENCIAL"/); assert.match(js,/turno tarde/); assert.match(js,/const online = abierto && !presencial/); assert.match(js,/obtener_permiso_inscripcion/);
+});
+test("Gestión: panel oculto inicialmente y solo Dirección o Secretaría con sesión",()=>{
+ const h=read("gestion/index.html"), js=read("assets/js/sime-presencial-gestion.js");
+ assert.match(h,/id="panelSimePresencialGestion" hidden/); assert.match(js,/\["DIRECCION", "SECRETARIA"\]\.includes\(rol\(\)\)/);
+ for (const a of ["obtener_configuracion_presencial","buscar_alumno_presencial","obtener_materias_presencial","registrar_inscripcion_presencial","obtener_permiso_inscripcion_admin"]) assert.ok(js.includes(a));
+ assert.match(js,/periodoEsperado: \{ cicloLectivo:/); assert.match(js,/alumnoCorreo:/); assert.match(js,/alumnoDni:/);
+});
+test("Manual vigente en los seis accesos y nueva revisión PWA",()=>{
+ for (const p of ["login.html","admin/index.html","gestion/index.html","alumnos/index.html","docentes/index.html","docentes-apoyo/index.html"]) assert.match(read(p),/Manual_Usuario_Completo_Portal_EETP495_2027\.pdf\?v=20261225-sime/);
+ assert.match(read("sw.js"),/CACHE_PREFIX \+ "v14"/);
+});

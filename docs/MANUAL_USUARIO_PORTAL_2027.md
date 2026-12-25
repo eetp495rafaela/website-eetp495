@@ -1,6 +1,6 @@
 ---
 title: "Manual de Usuario del Portal Institucional"
-subtitle: "E.E.T.P. N° 495 «Malvinas Argentinas» | Edición 4.0 | 23 de diciembre de 2026"
+subtitle: "E.E.T.P. N° 495 «Malvinas Argentinas» | Edición 4.0 | 25 de diciembre de 2026"
 lang: es-AR
 ---
 
@@ -106,7 +106,7 @@ Al abrir la aplicación por primera vez, iniciá sesión con tu cuenta instituci
 | Mis docentes | Consultar docentes del curso y contactos habilitados. |
 | Mis compañeros | Consultar la nómina visible del curso propio. |
 | Documentación Académica | Buscar programas de examen, material de estudio y aulas virtuales de Classroom según los permisos del estudiante. |
-| S.I.M.E. · Inscripción a Exámenes | Inscribirse cuando el período está abierto, consultar inscripciones propias y obtener el permiso disponible. |
+| S.I.M.E. · Inscripción a Exámenes | ONLINE: inscribirse desde el portal durante el período vigente. PRESENCIAL: acercarse a la escuela en el turno tarde. En ambas modalidades, consultar inscripciones propias y descargar el permiso. |
 | Mesas de Examen | Consultar mesas publicadas correspondientes a los espacios de las inscripciones habilitadas. |
 | Desbloqueo de Netbooks | Abrir la orientación institucional para desbloqueo. |
 | Portal Ciudadano | Acceder al servicio externo, que puede requerir su propia cuenta. |
@@ -220,7 +220,7 @@ El alta, cambio y baja de un vínculo corresponden a Soporte Institucional. La c
 | Horarios y Calendario Escolar | Consultar horarios, pizarra, M.E.T. en día de Mantenimiento y calendario. Revisar el horario completo antes de atribuir disponibilidad. |
 | Si.R.A. · Asistencias / Situación de Asistencia | Consultar partes, registros de asistencia y períodos autorizados. |
 | Documentación Académica | Consultar PDF publicados por curso, tipo y espacio. Planes y programas indican ciclo lectivo. No carga documentos ni administra Classroom. |
-| S.I.M.E. - Exámenes | Consultar inscripciones y permisos del turno configurado. |
+| S.I.M.E. - Exámenes | Consultar inscripciones y permisos. Dirección y Secretaría registran inscripciones en modalidad PRESENCIAL durante el período vigente. |
 | Informes Pedagógico-Didácticos | Consultar informes autorizados; Dirección puede administrarlos. |
 | Mesas de Examen | Consultar mesas registradas; Dirección puede crear, editar, publicar u ocultar. Eliminar es competencia de Soporte. |
 
@@ -255,7 +255,7 @@ El alta, cambio y baja de un vínculo corresponden a Soporte Institucional. La c
 | M.E.T. en día de Mantenimiento | Consultar las franjas disponibles y la aclaración de Aula; no reemplaza la revisión de todo el horario. |
 | Calificaciones de Taller | Administrar registros y revisar cargas por curso, espacio, grupo, ciclo y período. |
 | Documentación Académica | Cargar y administrar PDF; consultar y retirar enlaces Classroom (apartado 7.2). |
-| S.I.M.E. - Inscripción a Mesas de Examen | Configurar año, turno y período de inscripción; consultar inscripciones y permisos. |
+| S.I.M.E. - Inscripción a Mesas de Examen | Configurar año, turno, período y modalidad ONLINE o PRESENCIAL; consultar inscripciones y permisos. |
 | Mesas de Examen | Crear, editar, publicar, ocultar o eliminar mesas. |
 | Si.R.A. - Registro de Asistencia | Consultar y administrar registros de asistencia según las opciones disponibles. |
 | Galería Institucional | Administrar fotografías y su publicación en galerías. |
@@ -305,7 +305,8 @@ La baja administrativa no es lo mismo que una baja global. En **Administrar usua
 
 ## Configuración y tareas especiales
 
-- S.I.M.E. tiene configuración propia de año, turno y período de inscripción. Revisala antes de cada llamado; el cambio de ciclo del portal no sustituye esa comprobación.
+- S.I.M.E. tiene configuración propia de año, turno, período y modalidad. Soporte carga la configuración, selecciona ONLINE o PRESENCIAL y guarda. Revisala antes de cada llamado; el cambio de ciclo del portal no sustituye esa comprobación.
+- En PRESENCIAL, Dirección o Secretaría ingresa a S.I.M.E., consulta disponibilidad, busca al estudiante por DNI completo o correo registrado, confirma sus datos y selecciona año, curso y materias. Genera el permiso en la cuenta del estudiante; este lo descarga e imprime desde Mis inscripciones. En ONLINE el estudiante se inscribe como de costumbre. El cierre del período impide nuevas inscripciones en ambas modalidades.
 - Definí períodos de asistencia, calificaciones y recuperatorios según las fechas institucionales aprobadas. No reconstruyas registros históricos con nóminas que ya cambiaron de ciclo.
 - Las solicitudes de alta de estudiantes se consultan desde Configuración del Portal. Revisá identidad y estado antes de autorizar el acceso.
 - Los respaldos, migraciones o limpiezas requieren autorización institucional y verificación del respaldo y de los datos de destino. No limpies registros históricos para iniciar un ciclo lectivo.
@@ -341,4 +342,4 @@ La baja administrativa no es lo mismo que una baja global. En **Administrar usua
 | Mesa publicada | Mesa visible en las consultas habilitadas; no implica inscripción automática. |
 | Pizarra | Vista general de horarios institucionales. |
 
-**Fin del manual · Edición 4.0 · 23 de diciembre de 2026**
+**Fin del manual · Edición 4.0 · 25 de diciembre de 2026**
