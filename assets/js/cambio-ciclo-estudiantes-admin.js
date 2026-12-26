@@ -1711,22 +1711,40 @@ async function confirmarReversionEgreso(id) {
     if (!previa.registrado) {
       const r=await getDocsFromServer(query(collection(db,"cursos"),where("estado","==","ACTIVO")));
       const cursos=r.docs.map(d=>({...d.data(),id:d.id})).filter(c=>Number(c.anio)===6).sort(ordenarCursos);
-      opciones=`<label for="origenEgreso">Último curso comprobado</label>
-        <select id="origenEgreso" class="swal2-select" style="width:100%;margin:0 0 12px"><option value="">Seleccionar curso</option>
-          ${cursos.map(c=>`<option value="${escaparHtml(c.id)}">${escaparHtml(nombreCurso(c))}</option>`).join("")}
-          <option value="__SIN_CURSO__">Sin curso (solo si no tenía asignación)</option></select>
-        <label for="grupoEgreso">Último grupo comprobado</label>
-        <select id="grupoEgreso" class="swal2-select" style="width:100%;margin:0 0 12px"><option value="">Seleccionar grupo</option>
-          <option>G1</option><option>G2</option><option value="__SIN_GRUPO__">Sin grupo</option></select>
-        <label style="display:block"><input id="origenEgresoComprobado" type="checkbox"> Verifiqué la matrícula anterior en los registros institucionales.</label>`;
+      opciones=`<div class="egreso-matricula-campos">
+          <div class="egreso-campo"><label for="origenEgreso">Último curso comprobado</label>
+            <select id="origenEgreso" class="swal2-select"><option value="">Seleccionar curso</option>
+              ${cursos.map(c=>`<option value="${escaparHtml(c.id)}">${escaparHtml(nombreCurso(c))}</option>`).join("")}
+              <option value="__SIN_CURSO__">Sin curso (solo si no tenía asignación)</option></select></div>
+          <div class="egreso-campo"><label for="grupoEgreso">Último grupo comprobado</label>
+            <select id="grupoEgreso" class="swal2-select"><option value="">Seleccionar grupo</option>
+              <option>G1</option><option>G2</option><option value="__SIN_GRUPO__">Sin grupo</option></select></div>
+        </div>
+        <label class="egreso-confirmacion"><input id="origenEgresoComprobado" type="checkbox"><span>Verifiqué la matrícula anterior en los registros institucionales.</span></label>`;
     }
-    const detalle=previa.registrado? `<p>Último curso: <strong>${escaparHtml(previa.matricula?.cursoNombre||"Sin curso")}</strong> · Grupo: ${escaparHtml(previa.matricula?.grupoTaller||"Sin grupo")}</p>` :
+    const detalle=previa.registrado? `<dl class="egreso-matricula-campos egreso-matricula-registrada">
+      <div><dt>Último curso</dt><dd>${escaparHtml(previa.matricula?.cursoNombre||"Sin curso")}</dd></div>
+      <div><dt>Grupo</dt><dd>${escaparHtml(previa.matricula?.grupoTaller||"Sin grupo")}</dd></div></dl>` :
       '<p>No existe una copia de la matrícula anterior. Seleccioná únicamente datos comprobados; no se infiere el curso.</p>'+opciones;
     const r=await window.Swal.fire({title:"Revertir egreso",icon:"warning",
-      html:`<div style="text-align:left"><p><strong>${escaparHtml(p.nombreCompleto||correo)}</strong><br>${escaparHtml(correo)}</p>
-        <p>EGRESADO → <strong>CURSADA COMPLETA</strong> · Ciclo registrado: ${escaparHtml(previa.cicloLectivo??"Sin dato")}</p>
-        ${detalle}<p>El estudiante recuperará su condición ACTIVO, sin volver a CURSANDO. No se modificará el historial académico.</p>
-        <label style="display:block"><input id="sinBajaPreviaEgreso" type="checkbox"> Confirmo que no se inició una Baja Global sobre esta cuenta.</label></div>`,
+      customClass:{popup:"modal-reversion-egreso-admin"},
+      focusConfirm:false,
+      didOpen:popup=>{ popup.focus({preventScroll:true}); popup.scrollTop=0; },
+      html:`<div class="egreso-contenido">
+        <div class="egreso-bloque egreso-identidad">
+          <div class="egreso-persona"><strong>${escaparHtml(p.nombreCompleto||correo)}</strong><span>${escaparHtml(correo)}</span></div>
+          <div class="egreso-transicion">EGRESADO → <strong>CURSADA COMPLETA</strong></div>
+          <p>Ciclo registrado: ${escaparHtml(previa.cicloLectivo??"Sin dato")}</p>
+        </div>
+        <div class="egreso-bloque">
+          <h3>Matrícula anterior</h3>
+          ${detalle}
+        </div>
+        <div class="egreso-bloque">
+          <p>El estudiante recuperará su condición <strong>ACTIVO</strong>, sin volver a CURSANDO. No se modificará el historial académico.</p>
+          <label class="egreso-confirmacion"><input id="sinBajaPreviaEgreso" type="checkbox"><span>Confirmo que no se inició una Baja Global sobre esta cuenta.</span></label>
+        </div>
+      </div>`,
       showCancelButton:true,confirmButtonText:"Sí, revertir egreso",cancelButtonText:"Cancelar",reverseButtons:true,
       preConfirm:()=>{
         const sinBajaPrevia=document.getElementById("sinBajaPreviaEgreso")?.checked===true;
