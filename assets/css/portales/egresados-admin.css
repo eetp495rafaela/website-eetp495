@@ -1,0 +1,214 @@
+/* Soporte · presentación de Egresados y confirmación individual.
+   Los demás listados y modales mantienen sus estilos originales. */
+body.portal-soporte-2027 #estudiantes .encabezado-egresados-admin {
+  align-items: flex-start;
+  gap: 14px 20px;
+}
+body.portal-soporte-2027 #estudiantes .acciones-egresados-admin {
+  display: flex;
+  justify-content: flex-end;
+  margin-inline-start: auto;
+  width: auto;
+}
+body.portal-soporte-2027 #estudiantes .acciones-egresados-admin .btn-accion {
+  width: auto;
+  min-width: 220px;
+  min-height: 44px;
+  white-space: normal;
+}
+body.portal-soporte-2027 #estudiantes .filtro-egresados-admin {
+  margin-top: 14px;
+}
+body.portal-soporte-2027 #estudiantes .tabla-listado-egresados-admin {
+  max-width: 100%;
+  overflow-x: auto;
+}
+body.portal-soporte-2027 #estudiantes .tabla-listado-egresados-admin td:first-child {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 700px) {
+  body.portal-soporte-2027 #estudiantes .encabezado-egresados-admin .descripcion-finalizacion-ciclo-admin {
+    flex: 0 1 auto;
+    width: 100%;
+  }
+  body.portal-soporte-2027 #estudiantes .acciones-egresados-admin,
+  body.portal-soporte-2027 #estudiantes .acciones-egresados-admin .btn-accion {
+    width: 100%;
+    min-width: 0;
+  }
+  body.portal-soporte-2027 #estudiantes .tabla-listado-egresados-admin .tabla-usuarios {
+    min-width: 560px;
+  }
+  body.portal-soporte-2027 #estudiantes .tabla-listado-egresados-admin .btn-tabla {
+    min-height: 44px;
+  }
+}
+
+body.portal-soporte-2027 .swal2-popup.modal-reversion-egreso-admin {
+  --egreso-superficie: #f4f8fc;
+  --egreso-borde: #cbd9e8;
+  --egreso-texto: #24354a;
+  --egreso-secundario: #435a73;
+  --egreso-input: #fff;
+  --egreso-borde-input: #849bb4;
+  width: min(660px, calc(100vw - 24px)) !important;
+  max-width: 100% !important;
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px);
+  padding: 24px !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  box-sizing: border-box;
+}
+html[data-public-theme="dark"] body.portal-soporte-2027 .swal2-popup.modal-reversion-egreso-admin {
+  --egreso-superficie: #162e49;
+  --egreso-borde: #476480;
+  --egreso-texto: #edf6ff;
+  --egreso-secundario: #c5d9ee;
+  --egreso-input: #132741;
+  --egreso-borde-input: #6482a0;
+  color-scheme: dark;
+}
+body.portal-soporte-2027 .modal-reversion-egreso-admin .swal2-icon {
+  margin: 0 auto 12px;
+  font-size: 0.8rem;
+}
+body.portal-soporte-2027 .modal-reversion-egreso-admin .swal2-title {
+  padding: 0 !important;
+  margin: 0;
+  font-size: 1.55rem;
+  line-height: 1.25;
+}
+body.portal-soporte-2027 .modal-reversion-egreso-admin .swal2-html-container {
+  margin: 18px 0 0 !important;
+  padding: 0 !important;
+  overflow: visible !important;
+  text-align: left;
+  font-size: .95rem;
+  line-height: 1.5;
+}
+body.portal-soporte-2027 .modal-reversion-egreso-admin .egreso-contenido {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  color: var(--egreso-texto);
+}
+body.portal-soporte-2027 .modal-reversion-egreso-admin .egreso-bloque {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  background: var(--egreso-superficie);
+  border: 1px solid var(--egreso-borde);
+  border-radius: 12px;
+}
+body.portal-soporte-2027 .modal-reversion-egreso-admin .egreso-bloque :is(p,h3,dl,dt,dd) {
+  margin: 0;
+}
+body.portal-soporte-2027 .modal-reversion-egreso-admin .egreso-bloque h3 {
+  color: var(--egreso-texto);
+  font-size: 1.03rem;
+}
+body.portal-soporte-2027 .modal-reversion-egreso-admin .egreso-persona {
+  display: grid;
+  gap: 3px;
+  overflow-wrap: anywhere;
+}
+body.portal-soporte-2027 .modal-reversion-egreso-admin .egreso-persona strong {
+  font-size: 1.08rem;
+}
+body.portal-soporte-2027 .modal-reversion-egreso-admin .egreso-persona span,
+body.portal-soporte-2027 .modal-reversion-egreso-admin .egreso-bloque p,
+body.portal-soporte-2027 .modal-reversion-egreso-admin .egreso-matricula-registrada dt {
+  color: var(--egreso-secundario);
+}
+body.portal-soporte-2027 .modal-reversion-egreso-admin .egreso-transicion {
+  padding-top: 12px;
+  border-top: 1px solid var(--egreso-borde);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+body.portal-soporte-2027 .modal-reversion-egreso-admin .egreso-matricula-campos {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  gap: 12px;
+}
+body.portal-soporte-2027 .modal-reversion-egreso-admin .egreso-campo {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+}
+body.portal-soporte-2027 .modal-reversion-egreso-admin .egreso-campo label,
+body.portal-soporte-2027 .modal-reversion-egreso-admin .egreso-matricula-registrada dd {
+  font-weight: 700;
+  color: var(--egreso-texto);
+}
+body.portal-soporte-2027 .modal-reversion-egreso-admin .swal2-select {
+  display: block;
+  width: 100% !important;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  margin: 0 !important;
+  padding: 8px 10px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  border: 1px solid var(--egreso-borde-input);
+  background: var(--egreso-input);
+  color: var(--egreso-texto);
+  font: inherit;
+}
+body.portal-soporte-2027 .modal-reversion-egreso-admin .egreso-confirmacion {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 44px;
+  padding: 10px 0 0;
+  box-sizing: border-box;
+  border-top: 1px solid var(--egreso-borde);
+  cursor: pointer;
+}
+body.portal-soporte-2027 .modal-reversion-egreso-admin .egreso-confirmacion input {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  margin: 3px 0 0;
+  accent-color: #256cb1;
+}
+body.portal-soporte-2027 .modal-reversion-egreso-admin .egreso-confirmacion span {
+  flex: 1;
+  min-width: 0;
+  color: var(--egreso-texto);
+}
+body.portal-soporte-2027 .modal-reversion-egreso-admin .swal2-actions {
+  margin: 20px 0 0 !important;
+  gap: 10px;
+  max-width: 100%;
+}
+body.portal-soporte-2027 .modal-reversion-egreso-admin .swal2-actions button {
+  min-height: 44px;
+  margin: 0;
+}
+@media (max-width: 700px) {
+  body.portal-soporte-2027 .swal2-popup.modal-reversion-egreso-admin {
+    width: min(100%, 660px) !important;
+    padding: 16px !important;
+  }
+  body.portal-soporte-2027 .modal-reversion-egreso-admin .egreso-bloque {
+    padding: 12px;
+  }
+  body.portal-soporte-2027 .modal-reversion-egreso-admin .egreso-matricula-campos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 480px) {
+  body.portal-soporte-2027 .modal-reversion-egreso-admin .swal2-actions {
+    display: flex;
+    flex-direction: column-reverse;
+    width: 100%;
+  }
+  body.portal-soporte-2027 .modal-reversion-egreso-admin .swal2-actions button {
+    width: 100%;
+  }
+}
