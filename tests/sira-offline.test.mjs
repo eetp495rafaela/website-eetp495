@@ -132,7 +132,8 @@ function simuladorPantalla(){
  const els=new Map(), listeners=new Map(), redireccion=[], clases=[];
  let cbAuth, pausa=null, sess='vigente', auth={currentUser:null}, momento=Date.now();
  const crear=(tag,id)=>({
-  id,tag,value:'',hidden:false,disabled:false,checked:false,textContent:'',children:[],events:new Map(),
+  id,tag,value:'',hidden:false,disabled:false,checked:false,textContent:'',children:[],events:new Map(),dataset:{},open:false,
+  showModal(){this.open=true;},close(){this.open=false;},
   addEventListener(ev,fn){this.events.set(ev,fn);},setAttribute(){},
   append(...xs){this.children.push(...xs);for(const e of xs)if(e.id)els.set(e.id,e);},
   replaceChildren(...xs){this.children=xs;}, add(op){this.children.push(op);}
@@ -155,12 +156,12 @@ function simuladorPantalla(){
  const sandbox={getApps:()=>[],initializeApp:()=>({}),getAuth:()=>auth,onAuthStateChanged:(_,f)=>{cbAuth=f;},
   local,gestorSesionPortal:{consultar:()=>({estado:sess,modo:'personal'}),actividad(){}},CLAVE_PERSONAL:'personal',
   document,window,navigator,location:{search:'',replace:u=>redireccion.push(u)},URLSearchParams,Option:class{constructor(text,value){this.text=text;this.value=value;}},
-  setInterval:()=>1,clearInterval(){},confirm:()=>true
+  setInterval:()=>1,clearInterval(){}
  };
  vm.runInNewContext(readFileSync('assets/js/sira-offline-ui.mjs','utf8').replace(/^import\s[\s\S]*?\sfrom\s+"[^"]+";\s*/gm,''),sandbox);
  return {el,clases,session,otra,navigator,redireccion,listeners,
    entrar(user){auth.currentUser=user;return cbAuth(user);},
-   pausar(p){pausa=p;},vencer(){sess='vencida';},evento(id,event){return el(id).events.get(event)();}
+   pausar(p){pausa=p;},vencer(){sess='vencida';},evento(id,event,e){return el(id).events.get(event)(e);}
  };
 }
 test('pantalla offline simulada: apertura, borrador, registro pendiente y regreso por reconexión',async()=>{
@@ -186,4 +187,86 @@ test('pantalla offline simulada: cambiar de cuenta oculta la nómina anterior in
  assert.match(h.el('tituloClase').textContent,/CURSO-B/);
  h.vencer();await h.evento('actualizar','click');
  assert.equal(h.el('contenido').hidden,true);assert.equal(h.el('nomina').children.length,0);
+});
+
+test('confirmación local de cambio: cancelar mantiene clase y aceptar conserva borrador de origen',async()=>{
+ const h=simuladorPantalla();await h.entrar(h.session);
+ h.clases.push({...structuredClone(h.clases[0]),key:'key-A2',id:'h2'});await h.evento('actualizar','click');
+ h.el('clases').value='key-A';await h.evento('clases','change');
+ h.el('estado-0').value='TARDE';h.evento('detalle','input');await new Promise(r=>setImmediate(r));
+ h.el('clases').value='key-A2';let cambio=h.evento('clases','change');
+ assert.equal(h.el('confirmacionSira').open,true);assert.equal(h.el('clases').value,'key-A');
+ h.evento('cancelarConfirmacionSira','click');await cambio;
+ assert.equal(h.el('clases').value,'key-A');assert.equal(h.el('estado-0').value,'TARDE');
+ h.el('clases').value='key-A2';cambio=h.evento('clases','change');
+ h.evento('aceptarConfirmacionSira','click');await cambio;
+ assert.equal(h.el('clases').value,'key-A2');assert.equal(h.clases[0].borrador.cambios[0].estado,'TARDE');
+ assert.equal(h.el('confirmacionSira').open,false);
+});
+test('confirmación de descarte: cancelar y escape conservan cola; solo aceptar elimina',async()=>{
+ const h=simuladorPantalla();await h.entrar(h.session);
+ h.el('clases').value='key-A';await h.evento('clases','change');await h.evento('guardar','click');
+ const id=h.clases[0].pendiente.id;
+ let descarte=h.evento('descartar','click');
+ assert.equal(h.el('confirmacionSira').open,true);assert.equal(h.el('confirmacionSira').dataset.riesgo,'si');
+ h.evento('cancelarConfirmacionSira','click');await descarte;
+ assert.equal(h.clases[0].pendiente.id,id);
+ descarte=h.evento('descartar','click');
+ let escape=false;h.evento('confirmacionSira','cancel',{preventDefault(){escape=true;}});await descarte;
+ assert.equal(escape,true);assert.equal(h.clases[0].pendiente.id,id);
+ descarte=h.evento('descartar','click');h.evento('aceptarConfirmacionSira','click');await descarte;
+ assert.equal(h.clases.some(x=>x.key==='key-A'),false);assert.equal(h.clases.some(x=>x.key==='key-B'),true);
+});
+test('confirmación de descarte se cancela al cambiar identidad o recuperar red',async()=>{
+ const h=simuladorPantalla();await h.entrar(h.session);
+ h.el('clases').value='key-A';await h.evento('clases','change');await h.evento('guardar','click');
+ const id=h.clases[0].pendiente.id;
+ let descarte=h.evento('descartar','click');h.navigator.onLine=true;h.listeners.get('online')();
+ h.evento('aceptarConfirmacionSira','click');await descarte;
+ assert.equal(h.clases[0].pendiente.id,id);assert.equal(h.redireccion.length,0);
+ h.navigator.onLine=false;
+ descarte=h.evento('descartar','click');await h.entrar(h.otra);await descarte;
+ assert.equal(h.el('confirmacionSira').open,false);assert.equal(h.clases[0].pendiente.id,id);
+ assert.deepEqual(h.el('clases').children.map(x=>x.value),['','key-B']);
+});
+test('preparación online usa SweetAlert2 y no autoriza sin confirmación o con identidad/red cambiada',async()=>{
+ const src=readFileSync('assets/js/sira-docente.js','utf8');
+ const code=src.slice(src.indexOf('async function prepararDiaSira()'),src.indexOf('async function sincronizarSira('));
+ for(const caso of ['cancelar','aceptar','cuenta','red','sin modal']){
+  const docente={uid:'a',metadata:{lastSignInTime:'inicio'}}, otro={uid:'b',metadata:{lastSignInTime:'otro'}};
+  let u=docente, opciones, escrituras=0, consultas=0, mensajes=[];
+  const navegador={onLine:true,storage:{persist:async()=>true}};
+  const ventana={Swal:caso==='sin modal'?undefined:{fire:async o=>{
+   opciones=o;if(caso==='cuenta')u=otro;if(caso==='red')navegador.onLine=false;
+   return {isConfirmed:caso!=='cancelar'};
+  }}};
+  const context={preparando:false,prepararOffline:{disabled:false},usuarioVerificadoSira:()=>u,navigator:navegador,window:ventana,
+   verificarShellSira:async()=>{},sessionStorage:{setItem(){escrituras++;}},
+   renovarAutorizacionOffline:async()=>({fecha:'2027-03-10',correo:'a@example.test'}),consultarClasesSira:async()=>{consultas++;return [];},
+   obtenerCicloVigenteRec:async()=>2027,db:{},doc:()=>({}),getDocFromServer:async()=>({data:()=>({})}),auth:{currentUser:docente},
+   estadoLocalSira:async s=>mensajes.push(s)};
+  await vm.runInNewContext(code+'\nprepararDiaSira()',context);
+  if(caso!=='sin modal'){assert.equal(opciones.showCancelButton,true);assert.equal(opciones.focusCancel,true);assert.equal(opciones.confirmButtonText,'Preparar clases');}
+  assert.equal(escrituras,caso==='aceptar'?1:0);assert.equal(consultas,caso==='aceptar'?1:0);
+  assert.equal(context.preparando,false);assert.equal(context.prepararOffline.disabled,false);
+  if(['cuenta','red','sin modal'].includes(caso))assert.ok(mensajes.length);
+ }
+});
+test('Si.R.A. conserva controles de igual tamaño, modal institucional y recursos offline versionados',()=>{
+ const html=readFileSync('docentes/index.html','utf8'), css=readFileSync('assets/css/portales/sira-offline-docente.css','utf8');
+ const shell=readFileSync('sira-offline/index.html','utf8'), localcss=readFileSync('assets/css/sira-offline.css','utf8');
+ const js=readFileSync('assets/js/sira-docente.js','utf8'), ui=readFileSync('assets/js/sira-offline-ui.mjs','utf8'),sw=readFileSync('sw.js','utf8');
+ const bloque=html.match(/<div class="acciones-sira-offline">([\s\S]*?)<\/div>/)?.[1]||'';
+ assert.equal((bloque.match(/class="btn-accion"/g)||[]).length,3);
+ assert.match(css,/acciones-sira-offline\s*\{[^}]*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
+ assert.match(css,/acciones-sira-offline > \.btn-accion\s*\{[^}]*width: 100%;[^}]*min-width: 0;[^}]*min-height: 48px/);
+ assert.match(css,/@media \(max-width: 640px\)\s*\{\s*#panelPrepararSiraOffline \.acciones-sira-offline\s*\{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
+ assert.match(html,/sira-offline-docente\.css\?v=1/);assert.match(html,/sira-docente\.js\?v=sira-offline-2/);
+ assert.match(shell,/<dialog id="confirmacionSira" aria-labelledby="tituloConfirmacionSira" aria-describedby="textoConfirmacionSira">/);
+ assert.match(shell,/id="cancelarConfirmacionSira" type="button" autofocus/);
+ assert.match(localcss,/#confirmacionSira\s*\{[^}]*background: var\(--surface\);[^}]*color: var\(--text\)/);
+ assert.match(localcss,/#confirmacionSira::backdrop/);
+ assert.doesNotMatch(js,/\b(?:confirm|alert|prompt)\s*\(/);assert.doesNotMatch(ui,/\b(?:confirm|alert|prompt)\s*\(/);
+ for(const recurso of ['sira-offline-ui.mjs?v=2','sira-offline.css?v=2'])for(const archivo of [shell,js,sw])assert.ok(archivo.includes(recurso));
+ assert.match(sw,/CACHE_PREFIX \+ "v20"/);
 });

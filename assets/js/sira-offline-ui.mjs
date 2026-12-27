@@ -10,10 +10,39 @@ const app=getApps().length?getApp():initializeApp({
   messagingSenderId:"658183549494",appId:"1:658183549494:web:84fe7da91b1ea8990f1e97"
 });
 const auth=getAuth(app), $=id=>document.getElementById(id);
-let lease, items=[], item, user, timer, guardando=false, editando=false, generacion=0;
+let lease, items=[], item, user, timer, guardando=false, editando=false, generacion=0, resolverConfirmacion=null;
 const revision=new URLSearchParams(location.search).has("review");
 function vigente(){return local.sesionHabilitada(lease,auth.currentUser,gestorSesionPortal.consultar(auth.currentUser));}
-function bloquear(mensaje){++generacion;clearInterval(timer);$("contenido").hidden=true;$("nomina").replaceChildren();$("clases").replaceChildren();items=[];item=null;lease=null;$("estado").textContent=mensaje;}
+function bloquear(mensaje){++generacion;cerrarConfirmacion(false);clearInterval(timer);$("contenido").hidden=true;$("nomina").replaceChildren();$("clases").replaceChildren();items=[];item=null;lease=null;$("estado").textContent=mensaje;}
+// Confirmación institucional local, disponible incluso con el dispositivo sin red.
+function cerrarConfirmacion(aceptada){
+ const resolver=resolverConfirmacion;
+ if(!resolver)return;
+ resolverConfirmacion=null;
+ const dialogo=$("confirmacionSira");
+ if(dialogo.open)dialogo.close();
+ resolver(aceptada);
+}
+function confirmarLocal({titulo,texto,accion,riesgo=false}){
+ const dialogo=$("confirmacionSira");
+ if(resolverConfirmacion)return Promise.resolve(false);
+ if(typeof dialogo?.showModal!=="function"){
+  $("avisoClase").textContent="No se pudo abrir la confirmación institucional. Actualizá la aplicación.";
+  return Promise.resolve(false);
+ }
+ $("tituloConfirmacionSira").textContent=titulo;
+ $("textoConfirmacionSira").textContent=texto;
+ $("aceptarConfirmacionSira").textContent=accion;
+ dialogo.dataset.riesgo=riesgo?"si":"no";
+ return new Promise(resolve=>{
+  resolverConfirmacion=resolve;
+  try{dialogo.showModal();}
+  catch{resolverConfirmacion=null;resolve(false);$("avisoClase").textContent="No se pudo abrir la confirmación. Reintentá.";}
+ });
+}
+$("cancelarConfirmacionSira").addEventListener("click",()=>cerrarConfirmacion(false));
+$("aceptarConfirmacionSira").addEventListener("click",()=>cerrarConfirmacion(true));
+$("confirmacionSira").addEventListener("cancel",e=>{e.preventDefault();cerrarConfirmacion(false);});
 function estado(){ $("estado").textContent=navigator.onLine===false?"Sin conexión · Registro local":"Conexión disponible · Volvé al portal para verificar y sincronizar."; }
 function crear(tag,text){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;}
 async function mostrarLista(){
@@ -45,9 +74,15 @@ function render(){
   fila.append(select,input);$("nomina").append(fila);
  });
 }
-$("clases").addEventListener("change",()=>{
- if(guardando){$("clases").value=item?.key||"";return;}
- if(editando&&!confirm("Hay cambios sin guardar. ¿Cambiar de clase?")){$("clases").value=item.key;return;}
+$("clases").addEventListener("change",async()=>{
+ if(guardando||resolverConfirmacion){$("clases").value=item?.key||"";return;}
+ if(editando){
+  const seleccionado=item, destino=$("clases").value, g=generacion, uid=user?.uid;
+  $("clases").value=seleccionado?.key||"";
+  const aceptada=await confirmarLocal({titulo:"Cambiar de clase",texto:"Hay cambios sin guardar como asistencia. ¿Querés cambiar de clase?",accion:"Cambiar clase"});
+  if(!aceptada||g!==generacion||auth.currentUser?.uid!==uid||!vigente()||item!==seleccionado)return;
+  $("clases").value=destino;
+ }
  render();
 });
 $("detalle").addEventListener("input",()=>{
@@ -60,9 +95,9 @@ $("detalle").addEventListener("input",()=>{
  .catch(()=>{$("avisoClase").textContent="No se pudo conservar el borrador. Verificá el guardado antes de cerrar.";});
 });
 window.addEventListener("beforeunload",e=>{if(editando||guardando){e.preventDefault();e.returnValue="";}});
-$("actualizar").addEventListener("click",()=>{if(!guardando)mostrarLista().catch(()=>bloquear("No se pudo leer el almacenamiento local."));});
+$("actualizar").addEventListener("click",()=>{if(!guardando&&!resolverConfirmacion)mostrarLista().catch(()=>bloquear("No se pudo leer el almacenamiento local."));});
 $("guardar").addEventListener("click",async()=>{
- if(guardando||!item||!vigente())return;
+ if(guardando||resolverConfirmacion||!item||!vigente())return;
  guardando=true;$("guardar").disabled=true;$("clases").disabled=true;$("actualizar").disabled=true;
  const seleccionado=item, g=generacion, uid=user.uid;
  try{
@@ -77,10 +112,20 @@ $("guardar").addEventListener("click",async()=>{
  finally{guardando=false;$("guardar").disabled=false;$("clases").disabled=false;$("actualizar").disabled=false;}
 });
 $("descartar").addEventListener("click",async()=>{
- if(!item?.pendiente||!vigente()||(navigator.onLine!==false&&!item.error)||!confirm("¿Descartar definitivamente esta asistencia pendiente? Solo hacelo si verificaste el registro oficial o Soporte te lo indicó."))return;
- const {key,pendiente}=item;
- try {await local.mutarClase(key,x=>x?.pendiente?.id===pendiente.id?null:x);await mostrarLista();}
- catch{$("avisoClase").textContent="No se pudo descartar.";}
+ if(guardando||resolverConfirmacion||!item?.pendiente||!vigente()||(navigator.onLine!==false&&!item.error))return;
+ const seleccionado=item, {key,pendiente}=item, g=generacion, uid=user.uid;
+ const aceptada=await confirmarLocal({titulo:"Descartar asistencia pendiente",texto:"Esta acción elimina definitivamente el registro local. Solo hacelo si verificaste el registro oficial o Soporte te lo indicó.",accion:"Descartar",riesgo:true});
+ if(!aceptada||g!==generacion||auth.currentUser?.uid!==uid||!vigente()||item!==seleccionado||(navigator.onLine!==false&&!item.error))return;
+ guardando=true;$("descartar").disabled=true;$("clases").disabled=true;$("actualizar").disabled=true;
+ try{
+  await local.mutarClase(key,x=>{
+   if(g!==generacion||auth.currentUser?.uid!==uid||!vigente()||(navigator.onLine!==false&&!x?.error))throw Error("La sesión o el registro cambió.");
+   return x?.pendiente?.id===pendiente.id?null:x;
+  });
+  if(g===generacion&&auth.currentUser?.uid===uid)await mostrarLista();
+ }
+ catch{if(g===generacion)$("avisoClase").textContent="No se pudo descartar.";}
+ finally{guardando=false;$("descartar").disabled=false;$("clases").disabled=false;$("actualizar").disabled=false;}
 });
 onAuthStateChanged(auth,async u=>{
  bloquear("Verificando sesión local.");
@@ -100,7 +145,7 @@ onAuthStateChanged(auth,async u=>{
 window.addEventListener("storage",e=>{if(e.key===CLAVE_PERSONAL||e.key===null){if(!vigente())bloquear("La sesión cambió.");}});
 window.addEventListener("online",()=>{
  estado();
- if(!editando&&!guardando&&vigente()&&items.some(x=>x.pendiente))location.replace($("volver").href);
+ if(!editando&&!guardando&&!resolverConfirmacion&&vigente()&&items.some(x=>x.pendiente))location.replace($("volver").href);
  else $("descartar").hidden=true;
 });
 window.addEventListener("offline",estado);

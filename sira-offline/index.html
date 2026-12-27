@@ -5,7 +5,7 @@
 <meta name="robots" content="noindex"><meta name="theme-color" content="#0b2346">
 <title>Si.R.A. sin conexión · E.E.T.P. N° 495</title>
 <script>try { const t=localStorage.getItem("eetp495-public-theme"); if(t==="dark"||t==="light")document.documentElement.dataset.theme=t; }catch{}</script>
-<link rel="stylesheet" href="../assets/css/sira-offline.css?v=1">
+<link rel="stylesheet" href="../assets/css/sira-offline.css?v=2">
 </head>
 <body>
 <header><div>E.E.T.P. N° 495 · Malvinas Argentinas</div><h1>Si.R.A. sin conexión</h1></header>
@@ -26,5 +26,13 @@
   </div>
 </section>
 </main>
-<script type="module" src="../assets/js/sira-offline-ui.mjs?v=1"></script>
+<dialog id="confirmacionSira" aria-labelledby="tituloConfirmacionSira" aria-describedby="textoConfirmacionSira">
+  <h2 id="tituloConfirmacionSira"></h2>
+  <p id="textoConfirmacionSira"></p>
+  <div class="acciones-confirmacion">
+    <button id="cancelarConfirmacionSira" type="button" autofocus>Cancelar</button>
+    <button id="aceptarConfirmacionSira" type="button">Confirmar</button>
+  </div>
+</dialog>
+<script type="module" src="../assets/js/sira-offline-ui.mjs?v=2"></script>
 </body></html>

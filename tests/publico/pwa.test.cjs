@@ -167,7 +167,8 @@ test("SW sirve únicamente el shell de Si.R.A. sin red, incluso bajo subruta", a
     await w.lifecycle("install"); w.offline();
     assert.equal((await w.navigate(site+"sira-offline/")).status,200);
     assert.equal((await w.navigate(site+"sira-offline/index.html?review=1")).status,200);
-    assert.equal((await w.navigate(site+"assets/js/sira-offline-ui.mjs?v=1",{mode:"cors"})).status,200);
+    assert.equal((await w.navigate(site+"assets/js/sira-offline-ui.mjs?v=2",{mode:"cors"})).status,200);
+    assert.equal((await w.navigate(site+"assets/css/sira-offline.css?v=2",{mode:"cors"})).status,200);
     assert.equal(w.navigate(site+"assets/js/sira-docente.js",{mode:"cors"}),undefined);
   }
 });

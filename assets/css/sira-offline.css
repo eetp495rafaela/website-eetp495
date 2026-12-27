@@ -10,3 +10,40 @@ button{background:var(--action);color:var(--actiontext);font-weight:700;cursor:p
 #clases{width:100%;display:block;margin:6px 0 16px}.encabezado{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}.lluvia{display:flex;align-items:center;gap:8px;margin:10px 0}.lluvia input{min-height:24px;width:24px}
 .fila{display:grid;grid-template-columns:minmax(0,1fr) 112px minmax(0,1fr);gap:10px;align-items:center;border-top:1px solid var(--border);padding:12px 0}.fila strong{overflow-wrap:anywhere}.fila input,.fila select{width:100%}
 #guardar,#descartar{margin:16px 6px 0 0}#avisoClase{color:var(--warn)}@media(max-width:520px){.fila{grid-template-columns:96px minmax(0,1fr)}.fila strong{grid-column:1/-1}#guardar,#descartar{width:100%}}
+
+
+/* Modal de aplicación: no depende de SweetAlert2 ni de conexión a Internet. */
+#confirmacionSira {
+  width: min(520px, calc(100% - 32px));
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  padding: clamp(16px, 4vw, 26px);
+  box-shadow: 0 20px 64px rgba(0,0,0,.35);
+}
+#confirmacionSira::backdrop { background: rgba(7,19,35,.66); }
+#confirmacionSira h2 { margin: 0 0 12px; font-size: 1.35rem; }
+#confirmacionSira p { margin: 0; }
+#confirmacionSira .acciones-confirmacion {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 10px;
+  margin-top: 24px;
+}
+#confirmacionSira .acciones-confirmacion button {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#cancelarConfirmacionSira {
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+#confirmacionSira[data-riesgo="si"] #aceptarConfirmacionSira { background:#b42318;color:#fff; }
