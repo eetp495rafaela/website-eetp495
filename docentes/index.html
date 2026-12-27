@@ -90,6 +90,7 @@
         <strong role="status" id="mensajeEstadoSesionPortal">Verificando acceso institucional…</strong>
         <p id="detalleEstadoSesionPortal">Aguardá un momento.</p>
         <button id="btnReintentarSesionPortal" type="button" hidden>Reintentar</button>
+        <a id="accesoSiraOffline" href="../sira-offline/" hidden>Ingresar a Si.R.A. sin conexión</a>
       </div>
     </div>
     <a class="skip" href="#inicio">Saltar al contenido</a>
@@ -593,7 +594,7 @@
               <button type="button" class="pwa-install-button" data-pwa-install-button aria-expanded="false" aria-controls="pwa-install-help">Instalar aplicación</button>
               <p id="pwa-install-help" class="pwa-install-help" data-pwa-install-help role="status" hidden></p>
             </div>
-          <a class="manual-usuario-link" href="../assets/pdfs/Manual_Usuario_Completo_Portal_EETP495_2027.pdf?v=20261225-sime" target="_blank" rel="noopener noreferrer" aria-label="Manual de Usuario (se abre en una nueva pestaña)">
+          <a class="manual-usuario-link" href="../assets/pdfs/Manual_Usuario_Completo_Portal_EETP495_2027.pdf?v=20261227-sira-offline" target="_blank" rel="noopener noreferrer" aria-label="Manual de Usuario (se abre en una nueva pestaña)">
             <svg class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7C9 4 5 4 3 5v14c3-1 6-1 9 2 3-3 6-3 9-2V5c-2-1-6-1-9 2z"/><path d="M12 7v14"/></svg><span>Manual de Usuario</span>
           </a>
           <a href="../index.html"
@@ -704,6 +705,7 @@
           </button>
         </header>
         <main class="contenedor" id="inicio" tabindex="-1">
+          <a id="avisoPendientesSira" class="btn-accion" href="../sira-offline/?review=1" role="status" hidden></a>
           <div class="work-topline">
             <div>
               <div class="overline">Herramientas pedagógicas</div>
@@ -1034,6 +1036,15 @@
                     Seleccioná una fecha para ver únicamente las clases de
                     Taller o Educación Física que tenés asignadas ese día.
                   </p>
+                </div>
+              </div>
+              <div class="panel-info" id="panelPrepararSiraOffline">
+                <p id="estadoSiraOffline" role="status">Modo sin conexión: verificando disponibilidad.</p>
+                <p>Prepará las clases de hoy desde un dispositivo personal protegido antes de perder Internet. Solo Si.R.A. estará disponible.</p>
+                <div class="acciones">
+                  <button type="button" class="btn-accion" id="prepararSiraOffline">Preparar clases de hoy</button>
+                  <button type="button" class="btn-accion" id="sincronizarSiraOffline">Sincronizar pendientes</button>
+                  <a class="btn-accion" href="../sira-offline/?review=1">Ver asistencias locales</a>
                 </div>
               </div>
               <div class="form-grid-documentacion">
@@ -2159,7 +2170,7 @@
     <script src="../assets/js/portales/docentes-2027.js" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.26.26" integrity="sha384-YSynQEAHJheMtXcWX0UbcX9moVoO5lqUapIunmQ0nJIYuYW3CdpHh4ckF/Loiasx" crossorigin="anonymous"></script>
     <script
-      src="../assets/js/proteger-portal.js?v=pwa-sesion-4"
+      src="../assets/js/proteger-portal.js?v=sira-offline-1"
       type="module"
     ></script>
     <script
@@ -2190,7 +2201,7 @@
       type="module"
     ></script>
     <script
-      src="../assets/js/sira-docente.js?v=matricula-20261221"
+      src="../assets/js/sira-docente.js?v=sira-offline-1"
       type="module"
     ></script>
     <script src="../assets/js/parte-sira-docente.js" type="module"></script>

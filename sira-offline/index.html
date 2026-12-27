@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#0b2346">
+<title>Si.R.A. sin conexión · E.E.T.P. N° 495</title>
+<script>try { const t=localStorage.getItem("eetp495-public-theme"); if(t==="dark"||t==="light")document.documentElement.dataset.theme=t; }catch{}</script>
+<link rel="stylesheet" href="../assets/css/sira-offline.css?v=1">
+</head>
+<body>
+<header><div>E.E.T.P. N° 495 · Malvinas Argentinas</div><h1>Si.R.A. sin conexión</h1></header>
+<main>
+<p id="estado" role="status">Verificando sesión local. Si no se abre, volvé a conectarte.</p>
+<a id="volver" href="../docentes/#sira-docente">Volver al portal y sincronizar</a>
+<section id="contenido" hidden>
+  <div class="encabezado"><h2>Asistencias locales</h2><button id="actualizar" type="button">Actualizar lista</button></div>
+  <p id="resumen"></p>
+  <p>Las asistencias pendientes no están registradas oficialmente. No borres los datos del sitio. No se pueden preparar nuevas clases sin Internet.</p>
+  <label for="clases">Clase</label><select id="clases"></select>
+  <div id="detalle" hidden>
+    <h3 id="tituloClase"></h3><p id="avisoClase" role="status"></p>
+    <label class="lluvia"><input id="lluvia" type="checkbox"> Modo lluvia</label>
+    <div id="nomina"></div>
+    <button id="guardar" type="button">Guardar asistencia en el dispositivo</button>
+    <button id="descartar" type="button" hidden>Descartar pendiente local</button>
+  </div>
+</section>
+</main>
+<script type="module" src="../assets/js/sira-offline-ui.mjs?v=1"></script>
+</body></html>

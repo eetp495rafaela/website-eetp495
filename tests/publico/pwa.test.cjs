@@ -119,12 +119,15 @@ function setupWorker(scope = origin) {
   };
 }
 
-test("SW solo instala un recurso público estático y omite credenciales", async () => {
+test("SW instala únicamente recursos estáticos permitidos y omite credenciales", async () => {
   const worker = setupWorker();
   await worker.lifecycle("install");
   assert.equal(worker.stored.size, 1);
   const cache = [...worker.stored.values()][0];
-  assert.deepEqual([...cache.keys()], [origin + "offline.html"]);
+  assert.equal(cache.size, 8);
+  assert.ok(cache.has(origin+"offline.html"));
+  assert.ok(cache.has(origin+"sira-offline/index.html"));
+  assert.ok(worker.fetches.every(x=>x.options.credentials==="omit"));
   assert.equal(worker.fetches[0].options.credentials, "omit");
   assert.equal(worker.fetches[0].options.cache, "no-store");
 });
@@ -144,7 +147,7 @@ test("SW consulta red para cada página y nunca persiste respuestas de usuario",
     assert.equal(await response.text(), "Servidor");
     assert.equal(worker.fetches.at(-1).options.cache, "no-store");
   }
-  assert.deepEqual([...worker.stored.values()][0].size, 1);
+  assert.equal([...worker.stored.values()][0].size, 8);
 });
 
 test("SW permite navegación offline solo a pantalla estática en raíz y subruta", async () => {
@@ -155,6 +158,17 @@ test("SW permite navegación offline solo a pantalla estática en raíz y subrut
     const response = await worker.navigate(site + "docentes/?ciclo=2027");
     assert.equal(await response.text(), "Pantalla offline");
     assert.equal(worker.navigate(origin + "otro/"), undefined);
+  }
+});
+
+test("SW sirve únicamente el shell de Si.R.A. sin red, incluso bajo subruta", async () => {
+  for (const site of [origin,origin+"website-eetp495/"]) {
+    const w=setupWorker(site);
+    await w.lifecycle("install"); w.offline();
+    assert.equal((await w.navigate(site+"sira-offline/")).status,200);
+    assert.equal((await w.navigate(site+"sira-offline/index.html?review=1")).status,200);
+    assert.equal((await w.navigate(site+"assets/js/sira-offline-ui.mjs?v=1",{mode:"cors"})).status,200);
+    assert.equal(w.navigate(site+"assets/js/sira-docente.js",{mode:"cors"}),undefined);
   }
 });
 

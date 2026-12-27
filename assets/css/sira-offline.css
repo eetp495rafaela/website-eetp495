@@ -1,0 +1,12 @@
+:root{color-scheme:light dark;--bg:#f4f7fb;--surface:#fff;--text:#142b44;--border:#c0cddd;--action:#174e91;--actiontext:white;--warn:#8a4b0b}
+@media(prefers-color-scheme:dark){:root{--bg:#102035;--surface:#172c46;--text:#eaf4ff;--border:#61748b;--action:#b9d9ff;--actiontext:#0b2346;--warn:#ffca88}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#102035;--surface:#172c46;--text:#eaf4ff;--border:#61748b;--action:#b9d9ff;--actiontext:#0b2346;--warn:#ffca88}
+:root[data-theme=light]{color-scheme:light;--bg:#f4f7fb;--surface:#fff;--text:#142b44;--border:#c0cddd;--action:#174e91;--actiontext:white;--warn:#8a4b0b}
+*{box-sizing:border-box} [hidden]{display:none!important}body{margin:0;background:var(--bg);color:var(--text);font:1rem/1.5 system-ui,sans-serif}
+header{padding:20px max(16px,calc((100% - 900px)/2));background:#0b2346;color:#fff}header h1{margin:5px 0;font-size:clamp(1.55rem,5vw,2rem)}
+main{max-width:940px;margin:auto;padding:16px}section{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:clamp(12px,3vw,24px);margin-top:16px}
+h2,h3{margin:12px 0}p{overflow-wrap:anywhere}a{color:var(--text);font-weight:700}button,select,input{font:inherit;min-height:44px;border-radius:8px;border:1px solid var(--border);padding:8px;max-width:100%;color:var(--text);background:var(--surface)}
+button{background:var(--action);color:var(--actiontext);font-weight:700;cursor:pointer;border:none}button:disabled{opacity:.65;cursor:default}button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #de9a34;outline-offset:2px}
+#clases{width:100%;display:block;margin:6px 0 16px}.encabezado{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}.lluvia{display:flex;align-items:center;gap:8px;margin:10px 0}.lluvia input{min-height:24px;width:24px}
+.fila{display:grid;grid-template-columns:minmax(0,1fr) 112px minmax(0,1fr);gap:10px;align-items:center;border-top:1px solid var(--border);padding:12px 0}.fila strong{overflow-wrap:anywhere}.fila input,.fila select{width:100%}
+#guardar,#descartar{margin:16px 6px 0 0}#avisoClase{color:var(--warn)}@media(max-width:520px){.fila{grid-template-columns:96px minmax(0,1fr)}.fila strong{grid-column:1/-1}#guardar,#descartar{width:100%}}
