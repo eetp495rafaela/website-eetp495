@@ -173,6 +173,8 @@ function bloquearVista(mensaje = "Verificando acceso institucional…", detalle 
   if (mensajeSesion) mensajeSesion.textContent = mensaje;
   if (detalleSesion) detalleSesion.textContent = detalle;
   if (reintentarSesion) reintentarSesion.hidden = !reintentar;
+  const accesoSiraOffline = document.getElementById("accesoSiraOffline");
+  if (accesoSiraOffline) accesoSiraOffline.hidden = !reintentar;
   for (const elemento of document.body.children) {
     if (elemento === pantallaSesion || ["SCRIPT", "STYLE"].includes(elemento.tagName)) continue;
     if (!elementosBloqueados.has(elemento)) elementosBloqueados.set(elemento, elemento.inert);
@@ -211,6 +213,7 @@ async function cerrarSesionPortal(mensaje = "") {
   detenerInactividad();
   bloquearVista("Finalizando sesión…", "Aguardá un momento.");
   gestorSesionPortal.cerrar(usuarioControl || auth.currentUser);
+  try { await window.siraLimpiarAlCerrar?.(usuarioControl || auth.currentUser); } catch {}
   delete window.portalUsuario;
   try { await signOut(auth); }
   catch (error) { console.error("Error al cerrar sesión:", error); }
@@ -678,7 +681,7 @@ if (btnCerrarSesionPortal) {
     const resultado = await Swal.fire({
       icon: "question",
       title: "¿Cerrar sesión?",
-      text: "Vas a salir del Portal Institucional.",
+      text: document.getElementById("avisoPendientesSira")?.hidden === false ? "Hay asistencias pendientes de sincronización. Se conservarán en este dispositivo y solo tu cuenta podrá recuperarlas. No borres los datos del sitio." : "Vas a salir del Portal Institucional.",
       showCancelButton: true,
       confirmButtonText: "Sí, cerrar sesión",
       cancelButtonText: "Cancelar",
@@ -881,7 +884,7 @@ async function verificarAccesoActual(user, { reusoBreve = false, repetirSiEnCurs
       window.portalUsuario = {
         correo, nombreCompleto: perfil.nombreCompleto || user.displayName || correo,
         rol: rolUsuario, roles: rolesUsuario, estado,
-        tipoVinculo: perfil.tipoVinculo || "", situacionRevista: perfil.situacionRevista || "", accesoDocenteLimitado,
+        tipoVinculo: perfil.tipoVinculo || "", situacionRevista: perfil.situacionRevista || "", fechaFinAcceso: perfil.fechaFinAcceso || "", accesoDocenteLimitado,
       };
       autorizacionActual = acceso;
       iniciarControlInactividad();
@@ -894,7 +897,13 @@ async function verificarAccesoActual(user, { reusoBreve = false, repetirSiEnCurs
     }
     ultimaVerificacionServidor = Date.now();
     ultimaFechaVerificada = fechaActualLocalIso();
-    if (!cerrandoSesion && document.visibilityState !== "hidden" && navigator.onLine !== false) desbloquearVista();
+    if (!cerrandoSesion && document.visibilityState !== "hidden" && navigator.onLine !== false) {
+      desbloquearVista();
+      if (acceso.rolUsuario === "DOCENTE" && document.getElementById("estadoSiraOffline")) {
+        window.siraAutorizadoOffline = acceso.permiteReusoBreve === true;
+        window.dispatchEvent(new CustomEvent("siraAutorizacionVerificada"));
+      }
+    }
     else if (!cerrandoSesion && navigator.onLine === false) bloquearVista("Sin conexión a Internet", "Reconectate para continuar. Si estabas guardando datos, esperá la confirmación; no cierres ni repitas la operación.", true);
     reiniciarTemporizadorInactividad();
   } catch (error) {

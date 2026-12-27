@@ -1,6 +1,6 @@
 ---
 title: "Manual de Usuario del Portal Institucional"
-subtitle: "E.E.T.P. N° 495 «Malvinas Argentinas» | Edición 4.0 | 25 de diciembre de 2026"
+subtitle: "E.E.T.P. N° 495 «Malvinas Argentinas» | Edición 4.0 | 27 de diciembre de 2026"
 lang: es-AR
 ---
 
@@ -29,7 +29,7 @@ Esta guía explica las herramientas disponibles en el Portal Institucional y las
 - Usá tu cuenta de Google registrada por la escuela.
 - Consultá el ciclo lectivo, el curso y el rol activo antes de iniciar una tarea.
 - Si una herramienta no está disponible para tu cuenta, comunicate con Soporte Institucional. No intentes entrar con la cuenta de otra persona.
-- Los portales requieren conexión a Internet. Esperá la confirmación de guardado antes de abandonar una pantalla.
+- Los portales requieren Internet, excepto el registro local preparado de Si.R.A. Esperá la confirmación del servidor antes de dar por terminada una operación.
 
 <!-- page -->
 
@@ -80,7 +80,7 @@ Al abrir la aplicación por primera vez, iniciá sesión con tu cuenta instituci
 
 - Si aparece **Actualización disponible**, guardá el trabajo, verificá que las operaciones se hayan confirmado y pulsá **Actualizar ahora**.
 - La aplicación se recarga en su ventana con la nueva versión. Si hay otras pestañas o ventanas del portal abiertas, guardá el trabajo en ellas, cerralas y reintentá. No hace falta desinstalar la PWA.
-- Sin Internet no se pueden consultar datos académicos ni confirmar nuevas operaciones. Si perdés conexión durante un guardado, esperá la confirmación al reconectar; no repitas la operación ni cierres la aplicación mientras está pendiente.
+- Sin Internet solo funciona el registro local preparado de Si.R.A. Los demás portales y módulos requieren conectividad. Las asistencias pendientes no quedan confirmadas hasta que el servidor acepte el registro. No repitas la operación ni borres los datos del sitio.
 
 ## Sitio público
 
@@ -91,6 +91,10 @@ Al abrir la aplicación por primera vez, iniciá sesión con tu cuenta instituci
 | Proyectos / Galería | Experiencias y fotografías publicadas por la institución. |
 | Calendario / Contacto | Fechas difundidas, datos de contacto, horarios y ubicación. |
 | Portal Institucional | Ingreso a los portales y acceso al manual. |
+
+## Si.R.A. sin conexión (Docentes)
+
+Con Internet, en Si.R.A., pulsá **Preparar clases de hoy** en un dispositivo personal protegido. Sin Internet, elegí **Ingresar a Si.R.A. sin conexión** y guardá la asistencia localmente. Para reabrir sin conexión necesitás una sesión personal vigente; la sesión temporal puede usarse solo mientras se conserva. Al reconectar, volvé al portal para sincronizar los pendientes. Si hay un conflicto o un permiso cambió, conservá el registro y consultá a Soporte.
 
 <!-- page -->
 
@@ -342,4 +346,4 @@ La baja administrativa no es lo mismo que una baja global. En **Administrar usua
 | Mesa publicada | Mesa visible en las consultas habilitadas; no implica inscripción automática. |
 | Pizarra | Vista general de horarios institucionales. |
 
-**Fin del manual · Edición 4.0 · 25 de diciembre de 2026**
+**Fin del manual · Edición 4.0 · 27 de diciembre de 2026**

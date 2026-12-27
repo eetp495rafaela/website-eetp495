@@ -12,6 +12,7 @@
       padding: 24px; font: 1rem/1.55 system-ui,sans-serif; color: #18304d; background: #f5f8fc; }
     main { width: min(100%, 420px); padding: clamp(20px, 5vw, 36px); border: 1px solid #d7e4f0;
       border-radius: 18px; background: #fff; text-align: center; }
+    a { color: inherit; font-weight: 700; }
     .school { margin: 0; color: #18529b; font-weight: 800; }
     h1 { font-size: 1.65rem; line-height: 1.2; margin: 16px 0 10px; }
     p { margin: 0 0 20px; }
@@ -29,9 +30,16 @@
   <main>
     <p class="school">E.E.T.P. N° 495</p>
     <h1>Sin conexión a Internet</h1>
-    <p>Necesitás conectarte para acceder al Portal Institucional. La información académica no está disponible sin conexión.</p>
+    <p>Necesitás conectarte para acceder al Portal Institucional. El resto del portal necesita Internet. Si sos docente y preparaste Si.R.A., podés acceder al registro de asistencia sin conexión.</p>
     <button type="button" id="retry">Reintentar conexión</button>
+    <p><a id="sira" hidden>Ingresar a Si.R.A. sin conexión</a></p>
   </main>
-  <script>document.getElementById("retry").addEventListener("click", () => location.reload());</script>
+  <script>document.getElementById("retry").addEventListener("click", () => location.reload());
+  navigator.serviceWorker?.getRegistration().then(reg => {
+    if (!reg) return;
+    const a=document.getElementById("sira");
+    a.href=new URL("sira-offline/",reg.scope).href;
+    a.hidden=false;
+  }).catch(()=>{});</script>
 </body>
 </html>

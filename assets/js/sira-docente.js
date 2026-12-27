@@ -1,3 +1,5 @@
+import { gestorSesionPortal } from "./sesion-portal.mjs?v=1";
+import * as localSira from "./sira-offline-core.mjs?v=1";
 import { cicloMatricula } from "./matricula-estudiantes-core.mjs";
 import { obtenerCicloVigente as obtenerCicloVigenteRec } from "./ciclo-lectivo.js";
 import { fase as faseRec, hoyArgentina as hoyRec, filtrarNomina, cursantes, validarCantidadRec, ordenarNominaRecVisible, ordenarRegistrosRecPersistencia } from "./recuperatorios-core.mjs?v=rec-09";
@@ -15,13 +17,13 @@ import {
 import {
   getFirestore,
   collection,
-  getDocs,
+  getDocsFromServer,
   query,
   where,
   doc,
-  getDoc,
   getDocFromServer,
   setDoc,
+  runTransaction,
   serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
 
@@ -58,7 +60,6 @@ let claseSiraSeleccionada = null;
 let estudiantesSiraActuales = [];
 let faseSiraRec = "NORMAL";
 let fechaCargaSiraRec = "";
-let cicloVigenteCacheRec = null;
 let asistenciaSiraActual = null;
 
 const DIAS_SIRA = [
@@ -269,8 +270,8 @@ async function obtenerReemplazosSiraDocente(
   );
 
   const [resultadoTitular, resultadoReemplazante] = await Promise.all([
-    getDocs(consultaTitular),
-    getDocs(consultaReemplazante),
+    getDocsFromServer(consultaTitular),
+    getDocsFromServer(consultaReemplazante),
   ]);
 
   const comoTitular = [];
@@ -320,48 +321,9 @@ async function obtenerReemplazosSiraDocente(
   };
 }
 
-async function cargarClasesSiraPorFecha() {
-  limpiarVistaSira();
-
-  if (!usuarioSiraActual) {
-    mostrarMensajeSira(
-      "No se detectó una sesión activa. Volvé a iniciar sesión.",
-      "error",
-    );
-    return;
-  }
-
-  const fechaSeleccionada = fechaSiraDocente?.value || "";
-
-  if (!fechaSeleccionada) {
-    if (infoClaseSiraDocente) {
-      infoClaseSiraDocente.innerHTML =
-        "Seleccioná una fecha para consultar tus clases disponibles.";
-    }
-
-    return;
-  }
-
+async function consultarClasesSira(fechaSeleccionada, correoDocente) {
   const diaSeleccionado = obtenerDiaSiraDesdeFecha(fechaSeleccionada);
   const cicloLectivo = obtenerCicloLectivoSiraDesdeFecha(fechaSeleccionada);
-
-  if (!cicloLectivo) {
-    mostrarMensajeSira(
-      "La fecha seleccionada no permite determinar el ciclo lectivo.",
-      "error",
-    );
-    return;
-  }
-
-  const correoDocente = normalizarCorreoSira(usuarioSiraActual.email);
-
-  if (infoClaseSiraDocente) {
-    infoClaseSiraDocente.innerHTML = "Consultando clases disponibles...";
-  }
-
-  mostrarMensajeSira("");
-
-  try {
     const consultaHorariosPropios = query(
       collection(db, "horarios"),
       where("estado", "==", "ACTIVO"),
@@ -369,7 +331,7 @@ async function cargarClasesSiraPorFecha() {
     );
 
     const [resultadoPropios, reemplazos] = await Promise.all([
-      getDocs(consultaHorariosPropios),
+      getDocsFromServer(consultaHorariosPropios),
 
       obtenerReemplazosSiraDocente(
         correoDocente,
@@ -468,7 +430,7 @@ async function cargarClasesSiraPorFecha() {
         where("docenteCorreo", "==", titularCorreo),
       );
 
-      const resultadoTitular = await getDocs(consultaHorariosTitular);
+      const resultadoTitular = await getDocsFromServer(consultaHorariosTitular);
 
       resultadoTitular.forEach((documento) => {
         const datos = documento.data();
@@ -545,6 +507,53 @@ async function cargarClasesSiraPorFecha() {
       );
     });
 
+  return clasesSinDuplicados;
+}
+
+async function cargarClasesSiraPorFecha() {
+  limpiarVistaSira();
+
+  if (!usuarioSiraActual) {
+    mostrarMensajeSira(
+      "No se detectó una sesión activa. Volvé a iniciar sesión.",
+      "error",
+    );
+    return;
+  }
+
+  const fechaSeleccionada = fechaSiraDocente?.value || "";
+
+  if (!fechaSeleccionada) {
+    if (infoClaseSiraDocente) {
+      infoClaseSiraDocente.innerHTML =
+        "Seleccioná una fecha para consultar tus clases disponibles.";
+    }
+
+    return;
+  }
+
+  const diaSeleccionado = obtenerDiaSiraDesdeFecha(fechaSeleccionada);
+  const cicloLectivo = obtenerCicloLectivoSiraDesdeFecha(fechaSeleccionada);
+
+  if (!cicloLectivo) {
+    mostrarMensajeSira(
+      "La fecha seleccionada no permite determinar el ciclo lectivo.",
+      "error",
+    );
+    return;
+  }
+
+  const correoDocente = normalizarCorreoSira(usuarioSiraActual.email);
+
+  if (infoClaseSiraDocente) {
+    infoClaseSiraDocente.innerHTML = "Consultando clases disponibles...";
+  }
+
+  mostrarMensajeSira("");
+
+  try {
+    const clasesSinDuplicados = await consultarClasesSira(fechaSeleccionada, correoDocente);
+    if (fechaSiraDocente?.value !== fechaSeleccionada || normalizarCorreoSira(auth.currentUser?.email) !== correoDocente) return;
     clasesSiraDisponibles = clasesSinDuplicados;
 
     renderizarClasesSira(clasesSinDuplicados);
@@ -741,6 +750,82 @@ function renderizarListaEstudiantesSira(clase, estudiantes) {
   }
 }
 
+async function consultarNominaSira(clase, fechaRec, cicloCompartido, periodosCompartidos) {
+    const tipo = String(clase.tipoHorario || "").trim().toUpperCase();
+    const asistencia = await obtenerAsistenciaExistenteSira(clase, fechaRec);
+    const cicloRec = obtenerCicloLectivoSiraDesdeFecha(fechaRec);
+    const vigente = cicloCompartido ?? (asistencia ? cicloRec : await obtenerCicloVigenteRec(db));
+    if (!asistencia && cicloRec !== vigente) throw Error('Sólo se pueden registrar nuevas clases del ciclo lectivo vigente.');
+    const p = periodosCompartidos ?? (await getDocFromServer(doc(db,'configuracion_periodos',String(cicloRec)))).data();
+    const fase = faseRec(p, fechaRec);
+    if (fase === 'SIN_CONFIG') throw Error('Períodos de asistencia sin configuración válida.');
+    if (fase === 'FINALIZADO' || (!asistencia && faseRec(p,hoyRec()) === 'FINALIZADO')) throw Error('El ciclo lectivo finalizó. No se pueden registrar nuevas clases.');
+    if (asistencia && Array.isArray(asistencia.registros)) {
+      let estudiantes = asistencia.registros.map(a=>({id:a.alumnoId,correo:a.alumnoCorreo,nombreCompleto:a.alumnoNombre,dni:a.alumnoDni,grupoTaller:a.grupoTaller}));
+      if(fase==='RECUPERATORIOS'&&tipo==='TALLER'&&[1,2].includes(Number(clase.cursoAnio))) estudiantes=ordenarNominaRecVisible(estudiantes);
+      return {asistencia,fase,estudiantes};
+    }
+    if(fase==='RECUPERATORIOS'&&tipo==='TALLER'&&[1,2].includes(Number(clase.cursoAnio))) {
+      const rs=await getDocFromServer(doc(db,'calificaciones_taller',`${cicloRec}__${clase.cursoId}`));
+      if(!rs.exists())throw Error('Registro de calificaciones no inicializado.');
+      const r=rs.data();const grupo=String(clase.grupoTaller||'').toUpperCase();
+      const candidatos=cursantes(r).filter(a=>String(a.grupoTaller).toUpperCase()===grupo).map(a=>({...a,nombreCompleto:a.nombre||a.nombreCompleto||a.id}));
+      const estudiantes=ordenarNominaRecVisible(filtrarNomina(r,clase,p,candidatos));
+      validarCantidadRec(estudiantes);
+      return {asistencia,fase,estudiantes};
+    }
+    let consultaEstudiantes = null;
+
+    if (tipo === "TALLER") {
+      consultaEstudiantes = query(
+        collection(db, "usuarios"),
+        where("rol", "==", "ALUMNO"),
+        where("estado", "==", "ACTIVO"),
+        where("tipoVinculo", "==", "CURSANDO"),
+        where("cursoId", "==", clase.cursoId),
+        where("grupoTaller", "==", clase.grupoTaller),
+      );
+    }
+
+    if (tipo === "EDUCACION_FISICA") {
+      consultaEstudiantes = query(
+        collection(db, "usuarios"),
+        where("rol", "==", "ALUMNO"),
+        where("estado", "==", "ACTIVO"),
+        where("tipoVinculo", "==", "CURSANDO"),
+        where("cursoId", "==", clase.cursoId),
+      );
+    }
+
+    if (!consultaEstudiantes) {
+      throw new Error(
+        "El tipo de clase seleccionado no es válido para Si.R.A.",
+      );
+    }
+
+    console.log("Si.R.A. - Antes de consultar estudiantes", {
+      tipo,
+      cursoId: clase.cursoId,
+      grupoTaller: clase.grupoTaller,
+    });
+
+    const resultado = await getDocsFromServer(consultaEstudiantes);
+
+
+    if(cicloRec!==vigente || (cicloCompartido==null && cicloRec!==await obtenerCicloVigenteRec(db)))throw Error("El ciclo cambió. Volvé a consultar la clase.");
+    const estudiantes = resultado.docs.map(documento=>({id:documento.id,...documento.data()}))
+      .filter(alumno=>cicloMatricula(alumno,vigente)===cicloRec);
+
+    estudiantes.sort((a, b) =>
+      String(a.nombreCompleto || "").localeCompare(
+        String(b.nombreCompleto || ""),
+        "es",
+      ),
+    );
+
+    return {asistencia,fase,estudiantes};
+}
+
 async function cargarEstudiantesParaClaseSira() {
   const clase = obtenerClaseSeleccionadaSira();
 
@@ -781,93 +866,17 @@ async function cargarEstudiantesParaClaseSira() {
   mostrarMensajeSira("");
 
   try {
-    console.log("Si.R.A. - Antes de buscar asistencia existente", clase);
-    asistenciaSiraActual = await obtenerAsistenciaExistenteSira(clase);
-
-    const fechaRec=String(fechaSiraDocente?.value||'');
-    fechaCargaSiraRec=fechaRec;
-    const cicloRec=obtenerCicloLectivoSiraDesdeFecha(fechaRec);
-    if(!asistenciaSiraActual){
-      if(!cicloVigenteCacheRec||Date.now()-cicloVigenteCacheRec.en>60000)cicloVigenteCacheRec={valor:await obtenerCicloVigenteRec(db),en:Date.now()};
-      if(cicloRec!==cicloVigenteCacheRec.valor)throw Error('Sólo se pueden registrar nuevas clases del ciclo lectivo vigente.');
-    }
-    const ps=await getDocFromServer(doc(db,'configuracion_periodos',String(cicloRec)));
-    if(fechaSiraDocente?.value!==fechaRec||claseSiraSeleccionada?.id!==clase.id)return;
-    const p=ps.data(); faseSiraRec=faseRec(p,fechaRec);
-    if(faseSiraRec==='SIN_CONFIG') throw Error('Períodos de asistencia sin configuración válida.');
-    if(faseSiraRec==='FINALIZADO'||(!asistenciaSiraActual&&faseRec(p,hoyRec())==='FINALIZADO')) throw Error('El ciclo lectivo finalizó. No se pueden registrar nuevas clases.');
-    if(asistenciaSiraActual && Array.isArray(asistenciaSiraActual.registros)){
-      estudiantesSiraActuales=asistenciaSiraActual.registros.map(a=>({id:a.alumnoId,correo:a.alumnoCorreo,nombreCompleto:a.alumnoNombre,dni:a.alumnoDni,grupoTaller:a.grupoTaller}));
-      if(faseSiraRec==='RECUPERATORIOS'&&tipo==='TALLER'&&[1,2].includes(Number(clase.cursoAnio))) estudiantesSiraActuales=ordenarNominaRecVisible(estudiantesSiraActuales);
-      renderizarListaEstudiantesSira(clase,estudiantesSiraActuales);mostrarMensajeSira('Asistencia existente: se conserva la nómina original.');return;
-    }
-    if(faseSiraRec==='RECUPERATORIOS'&&tipo==='TALLER'&&[1,2].includes(Number(clase.cursoAnio))){
-      const rs=await getDocFromServer(doc(db,'calificaciones_taller',`${cicloRec}__${clase.cursoId}`));
-      if(fechaSiraDocente?.value!==fechaRec||claseSiraSeleccionada?.id!==clase.id)return;
-      if(!rs.exists())throw Error('Registro de calificaciones no inicializado.');
-      const r=rs.data();const grupo=String(clase.grupoTaller||'').toUpperCase();
-      const candidatos=cursantes(r).filter(a=>String(a.grupoTaller).toUpperCase()===grupo).map(a=>({...a,nombreCompleto:a.nombre||a.nombreCompleto||a.id}));
-      const nominaRec=ordenarNominaRecVisible(filtrarNomina(r,clase,p,candidatos));
-      validarCantidadRec(nominaRec);
-      estudiantesSiraActuales=nominaRec;
-      renderizarListaEstudiantesSira(clase,estudiantesSiraActuales);mostrarMensajeSira(estudiantesSiraActuales.length?'Nómina de recuperatorios cargada.':'No hay estudiantes convocados a recuperatorio.');return;
-    }
-    let consultaEstudiantes = null;
-
-    if (tipo === "TALLER") {
-      consultaEstudiantes = query(
-        collection(db, "usuarios"),
-        where("rol", "==", "ALUMNO"),
-        where("estado", "==", "ACTIVO"),
-        where("tipoVinculo", "==", "CURSANDO"),
-        where("cursoId", "==", clase.cursoId),
-        where("grupoTaller", "==", clase.grupoTaller),
-      );
-    }
-
-    if (tipo === "EDUCACION_FISICA") {
-      consultaEstudiantes = query(
-        collection(db, "usuarios"),
-        where("rol", "==", "ALUMNO"),
-        where("estado", "==", "ACTIVO"),
-        where("tipoVinculo", "==", "CURSANDO"),
-        where("cursoId", "==", clase.cursoId),
-      );
-    }
-
-    if (!consultaEstudiantes) {
-      throw new Error(
-        "El tipo de clase seleccionado no es válido para Si.R.A.",
-      );
-    }
-
-    console.log("Si.R.A. - Antes de consultar estudiantes", {
-      tipo,
-      cursoId: clase.cursoId,
-      grupoTaller: clase.grupoTaller,
-    });
-
-    const resultado = await getDocs(consultaEstudiantes);
-    const vigente = await obtenerCicloVigenteRec(db);
-    if(fechaSiraDocente?.value!==fechaRec||claseSiraSeleccionada?.id!==clase.id)return;
-    if(cicloRec!==vigente)throw Error("El ciclo cambió. Volvé a consultar la clase.");
-    const estudiantes = resultado.docs.map(documento=>({id:documento.id,...documento.data()}))
-      .filter(alumno=>cicloMatricula(alumno,vigente)===cicloRec);
-
-    estudiantes.sort((a, b) =>
-      String(a.nombreCompleto || "").localeCompare(
-        String(b.nombreCompleto || ""),
-        "es",
-      ),
-    );
-
-    estudiantesSiraActuales = estudiantes;
-
-    renderizarListaEstudiantesSira(clase, estudiantes);
-
-    mostrarMensajeSira(
-      "Estudiantes cargados correctamente.",
-    );
+    const fechaRec = String(fechaSiraDocente?.value || "");
+    const contexto = await consultarNominaSira(clase, fechaRec);
+    if (fechaSiraDocente?.value !== fechaRec || claseSiraSeleccionada?.id !== clase.id) return;
+    asistenciaSiraActual = contexto.asistencia;
+    faseSiraRec = contexto.fase;
+    fechaCargaSiraRec = fechaRec;
+    estudiantesSiraActuales = contexto.estudiantes;
+    renderizarListaEstudiantesSira(clase, estudiantesSiraActuales);
+    mostrarMensajeSira(contexto.asistencia ? 'Asistencia existente: se conserva la nómina original.' :
+      contexto.fase === 'RECUPERATORIOS' ? (estudiantesSiraActuales.length ? 'Nómina de recuperatorios cargada.' : 'No hay estudiantes convocados a recuperatorio.') : 'Estudiantes cargados correctamente.');
+    prepararClaseCargada(clase, fechaRec, contexto).then(()=>estadoLocalSira()).catch(() => {});
   } catch (error) {
     console.error("Error al cargar estudiantes Si.R.A.:", error);
 
@@ -902,8 +911,7 @@ function limpiarTextoIdSira(texto) {
     .replace(/^-+|-+$/g, "");
 }
 
-function obtenerIdAsistenciaSira(clase) {
-  const fecha = fechaSiraDocente?.value || "";
+function obtenerIdAsistenciaSira(clase, fecha = fechaSiraDocente?.value || "") {
 
   const partes = [
     fecha,
@@ -916,14 +924,12 @@ function obtenerIdAsistenciaSira(clase) {
   return partes.map(limpiarTextoIdSira).filter(Boolean).join("_");
 }
 
-async function obtenerAsistenciaExistenteSira(clase) {
+async function obtenerAsistenciaExistenteSira(clase, fecha = String(fechaSiraDocente?.value || "").trim()) {
   const usuario = auth.currentUser;
 
   if (!usuario) {
     throw new Error("No se detectó una sesión activa.");
   }
-
-  const fecha = String(fechaSiraDocente?.value || "").trim();
 
   if (!fecha) {
     return null;
@@ -946,14 +952,14 @@ async function obtenerAsistenciaExistenteSira(clase) {
    * comportamiento que ya está funcionando.
    */
   if (tipo === "TALLER") {
-    const idAsistencia = obtenerIdAsistenciaSira(clase);
+    const idAsistencia = obtenerIdAsistenciaSira(clase, fecha);
 
     if (!idAsistencia) {
       return null;
     }
 
     const referencia = doc(db, "asistencias_clases", idAsistencia);
-    const documento = await getDoc(referencia);
+    const documento = await getDocFromServer(referencia);
 
     if (!documento.exists()) {
       return null;
@@ -972,7 +978,7 @@ async function obtenerAsistenciaExistenteSira(clase) {
     where("horarioId", "==", clase.id),
   );
 
-  const resultado = await getDocs(consulta);
+  const resultado = await getDocsFromServer(consulta);
 
   if (resultado.empty) {
     return null;
@@ -999,7 +1005,237 @@ function obtenerEstadoGuardadoAlumnoSira(asistencia, estudiante) {
   });
 }
 
+function crearDatosSira(clase, fecha, usuario, registros, modoLluvia) {
+  const tipo = String(clase.tipoHorario || "").trim().toUpperCase();
+  const datosAsistencia = {
+    fecha,
+    dia: obtenerDiaSiraDesdeFecha(fecha),
+    cicloLectivo: Number(
+      clase.cicloLectivo ||
+        obtenerCicloLectivoSiraDesdeFecha(fecha),
+    ),
+
+    tipoHorario: tipo,
+    espacioCurricular: clase.espacioCurricular || "",
+    espacioId: clase.espacioId || "",
+
+    cursoId: clase.cursoId || "",
+    cursoAnio: clase.cursoAnio || "",
+    cursoDivision: clase.cursoDivision || "",
+    cursoNombre: clase.cursoNombre || "",
+
+    grupoTaller: clase.grupoTaller || "",
+    horarioId: clase.id || "",
+    horarioTexto:
+      clase.horarioTexto ||
+      `${clase.horaInicio || "-"} a ${
+        clase.horaFin || "-"
+      }`,
+    horaInicio: clase.horaInicio || "",
+    horaFin: clase.horaFin || "",
+
+    docenteCorreo: normalizarCorreoSira(usuario.email),
+
+    docenteNombre: clase.esReemplazoTemporal
+      ? clase.reemplazanteNombre ||
+        usuario.displayName ||
+        ""
+      : clase.docenteNombre ||
+        usuario.displayName ||
+        "",
+
+    docenteTitularCorreo: clase.esReemplazoTemporal
+      ? normalizarCorreoSira(clase.docenteTitularCorreo)
+      : normalizarCorreoSira(usuario.email),
+
+    docenteTitularNombre: clase.esReemplazoTemporal
+      ? clase.docenteTitularNombre || ""
+      : clase.docenteNombre ||
+        usuario.displayName ||
+        "",
+
+    reemplazoId: clase.reemplazoId || "",
+
+    asignacionId: clase.asignacionId || "",
+
+    modoLluvia,
+    estado: "ACTIVA",
+    registros,
+
+  };
+  return datosAsistencia;
+}
+
+const estadoOffline = document.getElementById("estadoSiraOffline");
+const prepararOffline = document.getElementById("prepararSiraOffline");
+let autorizacionOffline = null, sincronizando = false, preparando = false;
+
+function usuarioVerificadoSira() {
+  const u = auth.currentUser, p = window.portalUsuario;
+  if (!u || !p || window.siraAutorizadoOffline!==true || document.body.dataset.sesionBloqueada === "true" || p.rol !== "DOCENTE" || p.accesoDocenteLimitado ||
+      p.roles?.length !== 1 || p.roles[0] !== "DOCENTE" ||
+      p.correo !== normalizarCorreoSira(u.email) ||
+      gestorSesionPortal.consultar(u).estado !== "vigente") return null;
+  return u;
+}
+async function estadoLocalSira(texto) {
+  if (!estadoOffline) return;
+  const u = usuarioVerificadoSira();
+  if (!u) { estadoOffline.textContent = "Modo sin conexión no disponible para esta sesión."; return; }
+  try {
+    const items = await localSira.listarClases(u.uid);
+    const n = items.filter(x=>x.pendiente).length;
+    const aviso=document.getElementById("avisoPendientesSira");
+    if(aviso){aviso.hidden=!n;aviso.textContent=n ? n+" asistencia(s) Si.R.A. pendiente(s) de sincronización. Ver registros." : "";}
+    const preparadas = items.filter(x=>x.fecha===localSira.hoySira()&&!x.pendiente&&x.inicio===autorizacionOffline?.inicio&&x.modo===autorizacionOffline?.modo).length;
+    estadoOffline.textContent = (texto ? texto+" · " : "") +
+      preparadas+" clase(s) preparadas para hoy · "+n+" asistencia(s) pendiente(s)."+(items.some(x=>x.error)?" Hay registros que requieren revisión con Soporte.":"");
+  } catch { estadoOffline.textContent = "Almacenamiento local no disponible; el registro en línea sigue habilitado."; }
+}
+async function verificarShellSira() {
+    if (!navigator.serviceWorker?.controller) throw Error("Actualizá o reabrí la PWA antes de preparar Si.R.A.");
+    const base=new URL("../",location.href);
+    const recursos=["sira-offline/index.html","assets/js/sira-offline-ui.mjs?v=1","assets/js/sira-offline-core.mjs?v=1","assets/js/sesion-portal.mjs?v=1","assets/css/sira-offline.css?v=1"].map(x=>new URL(x,base).href)
+      .concat(["firebase-app.js","firebase-auth.js"].map(x=>"https://www.gstatic.com/firebasejs/12.15.0/"+x));
+    if(!(await Promise.all(recursos.map(x=>caches.match(x)))).every(Boolean)) throw Error("La pantalla sin conexión aún no está preparada. Actualizá la PWA y reintentá.");
+}
+async function renovarAutorizacionOffline() {
+  const u = usuarioVerificadoSira();
+  if (!u || navigator.onLine===false) return null;
+  const sesion=gestorSesionPortal.consultar(u);
+  try{await verificarShellSira();}catch{autorizacionOffline=null;return null;}
+  if(sesion.modo!=="personal" && sessionStorage.getItem("siraOfflineAutorizado")!==u.uid){autorizacionOffline=null;return null;}
+  const lease = {uid:u.uid,inicio:String(u.metadata?.lastSignInTime||""),correo:normalizarCorreoSira(u.email),
+    modo:sesion.modo,en:Date.now(),fecha:localSira.hoySira(),fin:window.portalUsuario.fechaFinAcceso||""};
+  if (!lease.inicio) return null;
+  await localSira.guardarSesion(lease);
+  await localSira.limpiarVencidas(u.uid,lease.fecha,lease.inicio,lease.modo);
+  autorizacionOffline=lease;
+  return lease;
+}
+function registrosBaseSira(contexto) {
+  return contexto.estudiantes.map(a=>{
+    const r=obtenerEstadoGuardadoAlumnoSira(contexto.asistencia,a);
+    return {alumnoId:a.id||"",alumnoCorreo:a.correo||"",alumnoNombre:a.nombreCompleto||"",
+      grupoTaller:a.grupoTaller||"",
+      estado:r?.estado||"PRESENTE",observacion:r?.observacion||""};
+  });
+}
+async function prepararClaseCargada(clase,fecha,contexto) {
+  const u=usuarioVerificadoSira();
+  const lease=autorizacionOffline;
+  if (!u || !localSira.sesionHabilitada(lease,u,gestorSesionPortal.consultar(u)) ||
+      fecha!==lease.fecha || !contexto.estudiantes.length) return null;
+  const id=contexto.asistencia?.id||obtenerIdAsistenciaSira(clase,fecha);
+  const key=localSira.scopeKey(u.uid,fecha,id);
+  const registros=registrosBaseSira(contexto);
+  const datos=crearDatosSira(clase,fecha,u,registros,contexto.asistencia?.modoLluvia===true);
+  const base=await localSira.baseAsistencia(contexto.asistencia);
+  if (auth.currentUser?.uid!==u.uid || !localSira.sesionHabilitada(lease,auth.currentUser,gestorSesionPortal.consultar(auth.currentUser))) return null;
+  const item={key,uid:u.uid,inicio:lease.inicio,modo:lease.modo,fecha,id,base,fase:contexto.fase,datos,en:Date.now()};
+  return localSira.mutarClase(key, anterior=>anterior?.pendiente||(anterior?.borrador&&anterior.inicio===lease.inicio&&anterior.modo===lease.modo)?anterior:item);
+}
+async function prepararDiaSira() {
+  if (preparando) return;
+  preparando=true; prepararOffline.disabled=true;
+  try {
+    const u=usuarioVerificadoSira();
+    if (!u || navigator.onLine===false) throw Error("Conectate e ingresá con tu cuenta docente.");
+    await verificarShellSira();
+    if(!confirm("¿Preparar las listas de hoy en este dispositivo personal protegido? No elimines los datos del sitio mientras haya asistencias pendientes."))return;
+    sessionStorage.setItem("siraOfflineAutorizado",u.uid);
+    const lease=await renovarAutorizacionOffline();
+    if (!lease) throw Error("No se pudo verificar tu sesión.");
+    // El docente confirma que es un dispositivo protegido antes de guardar listas.
+    if (navigator.storage?.persist) navigator.storage.persist().catch(()=>{});
+    const clases=await consultarClasesSira(lease.fecha,lease.correo);
+    const ciclo=await obtenerCicloVigenteRec(db);
+    const periodos=(await getDocFromServer(doc(db,"configuracion_periodos",lease.fecha.slice(0,4)))).data();
+    let ok=0, fallos=0;
+    for(const clase of clases){
+      if(auth.currentUser?.uid!==u.uid||navigator.onLine===false) break;
+      try {const contexto=await consultarNominaSira(clase,lease.fecha,ciclo,periodos);
+        if(await prepararClaseCargada(clase,lease.fecha,contexto)) ok++;
+      } catch {fallos++;}
+    }
+    await estadoLocalSira(ok+" de "+clases.length+" clases preparadas"+(fallos?" · "+fallos+" no disponibles":""));
+  } catch(e){await estadoLocalSira(e.message||"No se pudo preparar.");}
+  finally {preparando=false;prepararOffline.disabled=false;}
+}
+async function sincronizarSira({reintentar=false} = {}) {
+  if (sincronizando || navigator.onLine===false) return;
+  const u=usuarioVerificadoSira(); if(!u)return;
+  sincronizando=true;
+  try {
+    const items=(await localSira.listarClases(u.uid)).filter(x=>x.pendiente&&(reintentar||!x.error));
+    const clasesFecha=new Map();
+    for(const item of items){
+      if(!usuarioVerificadoSira()||auth.currentUser?.uid!==u.uid||navigator.onLine===false) break;
+      try{
+        if(item.pendiente.datos.docenteCorreo!==normalizarCorreoSira(u.email))throw Error("Identidad diferente.");
+        const ref=doc(db,"asistencias_clases",item.id);
+        const previo=await getDocFromServer(ref);
+        const actual=previo.exists()?{id:previo.id,...previo.data()}:null;
+        if(actual?.siraOfflineOperacionId!==item.pendiente.id){
+          if(localSira.decisionSync(item,actual,await localSira.baseAsistencia(actual))!=="escribir")throw Error("Conflicto: la asistencia cambió en el servidor.");
+          if(!clasesFecha.has(item.fecha))clasesFecha.set(item.fecha,await consultarClasesSira(item.fecha,normalizarCorreoSira(u.email)));
+          const clase=clasesFecha.get(item.fecha).find(c=>c.id===item.datos.horarioId);
+          if(!clase)throw Error("La clase o el reemplazo ya no está autorizado.");
+          const contexto=await consultarNominaSira(clase,item.fecha);
+          if((contexto.asistencia?.id||obtenerIdAsistenciaSira(clase,item.fecha))!==item.id)throw Error("Cambió el identificador de la asistencia.");
+          if(contexto.fase!==item.fase || localSira.nominaFirma(registrosBaseSira(contexto))!==localSira.nominaFirma(item.datos.registros))throw Error("Cambió la nómina o el período.");
+          let registros=item.pendiente.datos.registros.map(r=>({...r,...(contexto.asistencia?{alumnoDni:contexto.estudiantes.find(a=>a.id===r.alumnoId)?.dni||""}:{})}));
+          if(contexto.fase==="RECUPERATORIOS"&&String(clase.tipoHorario).toUpperCase()==="TALLER"&&[1,2].includes(Number(clase.cursoAnio)))registros=ordenarRegistrosRecPersistencia(registros,contexto.asistencia?.registros);
+          const nuevos=crearDatosSira(clase,item.fecha,u,registros,item.pendiente.datos.modoLluvia);
+          for(const campo of ["fecha","cicloLectivo","tipoHorario","cursoId","grupoTaller","horarioId","espacioId","asignacionId","reemplazoId","docenteTitularCorreo","horaInicio","horaFin"]){
+            if(nuevos[campo]!==item.datos[campo])throw Error("Cambió la asignación o el horario.");
+          }
+          if (!usuarioVerificadoSira()||auth.currentUser?.uid!==u.uid) throw Error("Sesión finalizada.");
+          await runTransaction(db,async tx=>{
+            if (!usuarioVerificadoSira()||auth.currentUser?.uid!==u.uid) throw Error("Sesión finalizada.");
+            const snap=await tx.get(ref), vigente=snap.exists()?{id:snap.id,...snap.data()}:null;
+            const decision=localSira.decisionSync(item,vigente,await localSira.baseAsistencia(vigente));
+            if(decision==="confirmada")return;
+            if(decision!=="escribir")throw Error("Conflicto: la asistencia cambió en el servidor.");
+            tx.set(ref,{...nuevos,actualizadoEn:serverTimestamp(),...(vigente?{}:{creadoEn:serverTimestamp()}),
+              siraOfflineOperacionId:item.pendiente.id,siraOfflineRegistradoEn:new Date(item.pendiente.en).toISOString()},{merge:true});
+          });
+        }
+        await localSira.mutarClase(item.key,x=>x?.pendiente?.id===item.pendiente.id?null:x);
+      }catch(e){
+        const red=navigator.onLine===false||["unavailable","deadline-exceeded","cancelled","auth/network-request-failed","resource-exhausted","aborted"].includes(e.code);
+        if(red)break;
+        await localSira.mutarClase(item.key,x=>x?.pendiente?.id===item.pendiente.id?{...x,error:"No se pudo sincronizar. Revisá la asistencia con Soporte antes de descartar."}:x);
+      }
+    }
+  }finally{sincronizando=false;await estadoLocalSira();}
+}
+window.siraLimpiarAlCerrar = async u=>{
+  if(!u?.uid)return;
+  autorizacionOffline=null;
+  try{
+    for(const x of await localSira.listarClases(u.uid))
+      if(!x.pendiente)await localSira.mutarClase(x.key,y=>y?.pendiente?y:null);
+  }catch{}
+};
+prepararOffline?.addEventListener("click",prepararDiaSira);
+document.getElementById("sincronizarSiraOffline")?.addEventListener("click",()=>sincronizarSira({reintentar:true}));
+window.addEventListener("siraAutorizacionVerificada",async()=>{
+  try{await renovarAutorizacionOffline();await estadoLocalSira();await sincronizarSira();}catch{await estadoLocalSira();}
+});
+window.addEventListener("offline", async()=>{
+  // Conservar borrador editable si la conectividad cae durante una toma en curso.
+  if(!claseSiraSeleccionada||!estudiantesSiraActuales.length||!autorizacionOffline)return;
+  const u=auth.currentUser, fecha=fechaSiraDocente?.value;
+  if(!u||fecha!==fechaCargaSiraRec||!localSira.sesionHabilitada(autorizacionOffline,u,gestorSesionPortal.consultar(u)))return;
+  const id=asistenciaSiraActual?.id||obtenerIdAsistenciaSira(claseSiraSeleccionada,fecha);
+  const key=localSira.scopeKey(u.uid,fecha,id);
+  const cambios=estudiantesSiraActuales.map((_,i)=>({estado:document.getElementById("estadoSira-"+i)?.value||"PRESENTE",observacion:document.getElementById("observacionSira-"+i)?.value||""}));
+  const modo=document.getElementById("modoLluviaSiraDocente")?.checked===true;
+  try{await localSira.mutarClase(key,x=>x&&!x.pendiente?{...x,borrador:{cambios,modo}}:x);}catch{}
+});
 async function guardarAsistenciaSira() {
+  if (btnRegistrarAsistenciaSira?.disabled) return;
   if (!claseSiraSeleccionada) {
     mostrarMensajeSira("Primero seleccioná y cargá una clase.", "error");
     return;
@@ -1053,67 +1289,9 @@ async function guardarAsistenciaSira() {
     asistenciaSiraActual?.id || obtenerIdAsistenciaSira(claseSiraSeleccionada);
   const referencia = doc(db, "asistencias_clases", idAsistencia);
 
-  const datosAsistencia = {
-    fecha,
-    dia: obtenerDiaSiraDesdeFecha(fecha),
-    cicloLectivo: Number(
-      claseSiraSeleccionada.cicloLectivo ||
-        obtenerCicloLectivoSiraDesdeFecha(fecha),
-    ),
-
-    tipoHorario: tipo,
-    espacioCurricular: claseSiraSeleccionada.espacioCurricular || "",
-    espacioId: claseSiraSeleccionada.espacioId || "",
-
-    cursoId: claseSiraSeleccionada.cursoId || "",
-    cursoAnio: claseSiraSeleccionada.cursoAnio || "",
-    cursoDivision: claseSiraSeleccionada.cursoDivision || "",
-    cursoNombre: claseSiraSeleccionada.cursoNombre || "",
-
-    grupoTaller: claseSiraSeleccionada.grupoTaller || "",
-    horarioId: claseSiraSeleccionada.id || "",
-    horarioTexto:
-      claseSiraSeleccionada.horarioTexto ||
-      `${claseSiraSeleccionada.horaInicio || "-"} a ${
-        claseSiraSeleccionada.horaFin || "-"
-      }`,
-    horaInicio: claseSiraSeleccionada.horaInicio || "",
-    horaFin: claseSiraSeleccionada.horaFin || "",
-
-    docenteCorreo: normalizarCorreoSira(usuarioSiraActual.email),
-
-    docenteNombre: claseSiraSeleccionada.esReemplazoTemporal
-      ? claseSiraSeleccionada.reemplazanteNombre ||
-        usuarioSiraActual.displayName ||
-        ""
-      : claseSiraSeleccionada.docenteNombre ||
-        usuarioSiraActual.displayName ||
-        "",
-
-    docenteTitularCorreo: claseSiraSeleccionada.esReemplazoTemporal
-      ? normalizarCorreoSira(claseSiraSeleccionada.docenteTitularCorreo)
-      : normalizarCorreoSira(usuarioSiraActual.email),
-
-    docenteTitularNombre: claseSiraSeleccionada.esReemplazoTemporal
-      ? claseSiraSeleccionada.docenteTitularNombre || ""
-      : claseSiraSeleccionada.docenteNombre ||
-        usuarioSiraActual.displayName ||
-        "",
-
-    reemplazoId: claseSiraSeleccionada.reemplazoId || "",
-
-    asignacionId: claseSiraSeleccionada.asignacionId || "",
-
-    modoLluvia,
-    estado: "ACTIVA",
-    registros,
-
-    actualizadoEn: serverTimestamp(),
-  };
-
-  if (!asistenciaSiraActual) {
-    datosAsistencia.creadoEn = serverTimestamp();
-  }
+  const datosAsistencia = crearDatosSira(claseSiraSeleccionada, fecha, usuarioSiraActual, registros, modoLluvia);
+  datosAsistencia.actualizadoEn = serverTimestamp();
+  if (!asistenciaSiraActual) datosAsistencia.creadoEn = serverTimestamp();
 
   if (btnRegistrarAsistenciaSira) {
     btnRegistrarAsistenciaSira.disabled = true;
@@ -1124,7 +1302,46 @@ async function guardarAsistenciaSira() {
   }
 
   try {
-    await setDoc(referencia, datosAsistencia, { merge: true });
+    const u=auth.currentUser;
+    const key=u&&localSira.scopeKey(u.uid,fecha,idAsistencia);
+    let local=null;
+    try{if(key)local=await localSira.leerClase(key);}catch{}
+    if(local?.pendiente) throw Error("Ya hay una asistencia pendiente para esta clase. Sincronizala o revisala antes de guardar nuevamente.");
+    // Mantener la ruta tradicional si no hay una preparación local válida.
+    if(local && local.inicio===autorizacionOffline?.inicio && local.modo===autorizacionOffline?.modo && autorizacionOffline && localSira.sesionHabilitada(autorizacionOffline,u,gestorSesionPortal.consultar(u)) &&
+        local.base===await localSira.baseAsistencia(asistenciaSiraActual)){
+      const pendiente=await localSira.mutarClase(key,x=>{
+        if(auth.currentUser?.uid!==u.uid||!localSira.mismaPreparacion(x,local))throw Error("Cambió la preparación de esta clase. Volvé a cargarla.");
+        return localSira.nuevaOperacion(x,registros.map(({alumnoDni,...r})=>r),modoLluvia);
+      });
+      let confirmado=false;
+      if(navigator.onLine!==false && usuarioVerificadoSira()){
+        try{
+          await runTransaction(db,async tx=>{
+            if (!usuarioVerificadoSira()||auth.currentUser?.uid!==u.uid) throw Error("Sesión finalizada.");
+            const snap=await tx.get(referencia), actual=snap.exists()?{id:snap.id,...snap.data()}:null;
+            const decision=localSira.decisionSync(pendiente,actual,await localSira.baseAsistencia(actual));
+            if(decision==="confirmada")return;
+            if(decision!=="escribir")throw Error("Conflicto: la asistencia cambió en el servidor.");
+            tx.set(referencia,{...datosAsistencia,siraOfflineOperacionId:pendiente.pendiente.id,
+              siraOfflineRegistradoEn:new Date(pendiente.pendiente.en).toISOString()},{merge:true});
+          });
+          confirmado=true;
+          await localSira.mutarClase(key,x=>x?.pendiente?.id===pendiente.pendiente.id?null:x);
+        }catch{ /* La cola queda durable hasta una nueva comprobación. */ }
+      }
+      await estadoLocalSira();
+      if(!confirmado){
+        const vigente=await localSira.leerClase(key);
+        mostrarMensajeSira(vigente?.pendiente?.id===pendiente.pendiente.id?
+          "Guardada en este dispositivo. Pendiente de sincronización; no repitas el registro.":
+          "No se recibió confirmación oficial. Volvé a consultar la asistencia antes de repetirla.");
+        btnRegistrarAsistenciaSira.hidden=true;
+        return;
+      }
+    } else {
+      await setDoc(referencia, datosAsistencia, { merge: true });
+    }
 
     asistenciaSiraActual = {
       id: idAsistencia,
