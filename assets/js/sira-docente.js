@@ -1131,7 +1131,7 @@ async function prepararClaseCargada(clase,fecha,contexto) {
   const registros=registrosBaseSira(contexto);
   const datos=crearDatosSira(clase,fecha,u,registros,contexto.asistencia?.modoLluvia===true);
   const base=await localSira.baseAsistencia(contexto.asistencia);
-  if (auth.currentUser?.uid!==u.uid) return null;
+  if (auth.currentUser?.uid!==u.uid || !localSira.sesionHabilitada(lease,auth.currentUser,gestorSesionPortal.consultar(auth.currentUser))) return null;
   const item={key,uid:u.uid,inicio:lease.inicio,modo:lease.modo,fecha,id,base,fase:contexto.fase,datos,en:Date.now()};
   return localSira.mutarClase(key, anterior=>anterior?.pendiente||(anterior?.borrador&&anterior.inicio===lease.inicio&&anterior.modo===lease.modo)?anterior:item);
 }
@@ -1192,6 +1192,7 @@ async function sincronizarSira({reintentar=false} = {}) {
           }
           if (!usuarioVerificadoSira()||auth.currentUser?.uid!==u.uid) throw Error("Sesión finalizada.");
           await runTransaction(db,async tx=>{
+            if (!usuarioVerificadoSira()||auth.currentUser?.uid!==u.uid) throw Error("Sesión finalizada.");
             const snap=await tx.get(ref), vigente=snap.exists()?{id:snap.id,...snap.data()}:null;
             const decision=localSira.decisionSync(item,vigente,await localSira.baseAsistencia(vigente));
             if(decision==="confirmada")return;
@@ -1309,10 +1310,15 @@ async function guardarAsistenciaSira() {
     // Mantener la ruta tradicional si no hay una preparación local válida.
     if(local && local.inicio===autorizacionOffline?.inicio && local.modo===autorizacionOffline?.modo && autorizacionOffline && localSira.sesionHabilitada(autorizacionOffline,u,gestorSesionPortal.consultar(u)) &&
         local.base===await localSira.baseAsistencia(asistenciaSiraActual)){
-      const pendiente=await localSira.mutarClase(key,x=>localSira.nuevaOperacion(x,registros.map(({alumnoDni,...r})=>r),modoLluvia));
+      const pendiente=await localSira.mutarClase(key,x=>{
+        if(auth.currentUser?.uid!==u.uid||!localSira.mismaPreparacion(x,local))throw Error("Cambió la preparación de esta clase. Volvé a cargarla.");
+        return localSira.nuevaOperacion(x,registros.map(({alumnoDni,...r})=>r),modoLluvia);
+      });
+      let confirmado=false;
       if(navigator.onLine!==false && usuarioVerificadoSira()){
         try{
           await runTransaction(db,async tx=>{
+            if (!usuarioVerificadoSira()||auth.currentUser?.uid!==u.uid) throw Error("Sesión finalizada.");
             const snap=await tx.get(referencia), actual=snap.exists()?{id:snap.id,...snap.data()}:null;
             const decision=localSira.decisionSync(pendiente,actual,await localSira.baseAsistencia(actual));
             if(decision==="confirmada")return;
@@ -1320,12 +1326,16 @@ async function guardarAsistenciaSira() {
             tx.set(referencia,{...datosAsistencia,siraOfflineOperacionId:pendiente.pendiente.id,
               siraOfflineRegistradoEn:new Date(pendiente.pendiente.en).toISOString()},{merge:true});
           });
+          confirmado=true;
           await localSira.mutarClase(key,x=>x?.pendiente?.id===pendiente.pendiente.id?null:x);
         }catch{ /* La cola queda durable hasta una nueva comprobación. */ }
       }
       await estadoLocalSira();
-      if((await localSira.leerClase(key))?.pendiente?.id===pendiente.pendiente.id){
-        mostrarMensajeSira("Guardada en este dispositivo. Pendiente de sincronización; no repitas el registro.");
+      if(!confirmado){
+        const vigente=await localSira.leerClase(key);
+        mostrarMensajeSira(vigente?.pendiente?.id===pendiente.pendiente.id?
+          "Guardada en este dispositivo. Pendiente de sincronización; no repitas el registro.":
+          "No se recibió confirmación oficial. Volvé a consultar la asistencia antes de repetirla.");
         btnRegistrarAsistenciaSira.hidden=true;
         return;
       }

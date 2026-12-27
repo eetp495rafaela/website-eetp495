@@ -118,3 +118,72 @@ test('recorrido real: red, cuota y perfil no autorizado no eliminan cola ni escr
   if(cfg.permiso===false)assert.equal(r.reads,0);
  }
 });
+
+test('una preparación local renovada, distinta identidad u otro día no se puede usar para guardar',()=>{
+ const k={key:'k',uid:u.uid,fecha,id:'h',inicio:'inicio',modo:'personal',en:now,base:'x'};
+ assert.equal(core.mismaPreparacion({...k},k),true);
+ for(const cambio of [{uid:'otra'},{fecha:'2027-03-11'},{inicio:'otro'},{en:now+1},{base:'y'},{id:'h2'},{modo:'temporal'}]){
+  assert.equal(core.mismaPreparacion({...k,...cambio},k),false);
+ }
+ assert.equal(core.mismaPreparacion(null,k),false);
+});
+
+function simuladorPantalla(){
+ const els=new Map(), listeners=new Map(), redireccion=[], clases=[];
+ let cbAuth, pausa=null, sess='vigente', auth={currentUser:null}, momento=Date.now();
+ const crear=(tag,id)=>({
+  id,tag,value:'',hidden:false,disabled:false,checked:false,textContent:'',children:[],events:new Map(),
+  addEventListener(ev,fn){this.events.set(ev,fn);},setAttribute(){},
+  append(...xs){this.children.push(...xs);for(const e of xs)if(e.id)els.set(e.id,e);},
+  replaceChildren(...xs){this.children=xs;}, add(op){this.children.push(op);}
+ });
+ const el=id=>{if(!els.has(id))els.set(id,crear('element',id));return els.get(id);};
+ const session={uid:'A',email:'a@example.test',metadata:{lastSignInTime:'uno'}}, otra={uid:'B',email:'b@example.test',metadata:{lastSignInTime:'dos'}};
+ const hoy=core.hoySira(momento);
+ const autorizacion=user=>({uid:user.uid,correo:user.email,inicio:user.metadata.lastSignInTime,modo:'personal',en:momento-1,fecha:hoy,fin:''});
+ const datos=user=>({uid:user.uid,key:'key-'+user.uid,id:'h',fecha:hoy,inicio:user.metadata.lastSignInTime,modo:'personal',en:momento,base:null,datos:{fecha:hoy,cursoNombre:'CURSO-'+user.uid,registros:[{alumnoId:user.uid,alumnoNombre:'ALUMNO-'+user.uid,estado:'PRESENTE',observacion:''}]}});
+ clases.push(datos(session),datos(otra));
+ const copia=x=>structuredClone(x);
+ const local={...core,leerSesion:async uid=>autorizacion(uid==='A'?session:otra),
+   listarClases:async uid=>{const resultado=copia(clases.filter(x=>x.uid===uid));if(pausa&&uid==='A')await pausa;return resultado;},
+   mutarClase:async (key,f)=>{const i=clases.findIndex(x=>x.key===key);const r=f(copia(clases[i]));if(r)clases[i]=r;else clases.splice(i,1);return copia(r);}
+ };
+ const window={addEventListener:(ev,fn)=>listeners.set(ev,fn)};
+ const navigator={onLine:false};
+ const document={getElementById:el,createElement:tag=>crear(tag),addEventListener(){}};
+ el('volver').href='https://example.test/docentes/#sira-docente';
+ const sandbox={getApps:()=>[],initializeApp:()=>({}),getAuth:()=>auth,onAuthStateChanged:(_,f)=>{cbAuth=f;},
+  local,gestorSesionPortal:{consultar:()=>({estado:sess,modo:'personal'}),actividad(){}},CLAVE_PERSONAL:'personal',
+  document,window,navigator,location:{search:'',replace:u=>redireccion.push(u)},URLSearchParams,Option:class{constructor(text,value){this.text=text;this.value=value;}},
+  setInterval:()=>1,clearInterval(){},confirm:()=>true
+ };
+ vm.runInNewContext(readFileSync('assets/js/sira-offline-ui.mjs','utf8').replace(/^import\s[\s\S]*?\sfrom\s+"[^"]+";\s*/gm,''),sandbox);
+ return {el,clases,session,otra,navigator,redireccion,listeners,
+   entrar(user){auth.currentUser=user;return cbAuth(user);},
+   pausar(p){pausa=p;},vencer(){sess='vencida';},evento(id,event){return el(id).events.get(event)();}
+ };
+}
+test('pantalla offline simulada: apertura, borrador, registro pendiente y regreso por reconexión',async()=>{
+ const h=simuladorPantalla();await h.entrar(h.session);
+ assert.equal(h.el('contenido').hidden,false);assert.match(h.el('resumen').textContent,/1 preparada/);
+ h.el('clases').value='key-A';h.evento('clases','change');
+ h.el('estado-0').value='AUSENTE';h.el('obs-0').value='Observación de prueba';
+ h.evento('detalle','input');await new Promise(r=>setImmediate(r));
+ assert.equal(h.clases[0].borrador.cambios[0].estado,'AUSENTE');
+ await h.evento('guardar','click');
+ assert.equal(h.clases[0].pendiente.datos.registros[0].estado,'AUSENTE');
+ assert.match(h.el('resumen').textContent,/1 pendiente/);
+ assert.equal(h.redireccion.length,0);
+ h.navigator.onLine=true;h.listeners.get('online')();
+ assert.equal(h.redireccion.length,1);
+});
+test('pantalla offline simulada: cambiar de cuenta oculta la nómina anterior incluso con una lectura demorada',async()=>{
+ const h=simuladorPantalla();let liberar;h.pausar(new Promise(r=>{liberar=r;}));
+ const antes=h.entrar(h.session);await new Promise(r=>setImmediate(r));
+ const despues=h.entrar(h.otra);await despues;liberar();await antes;
+ assert.deepEqual(h.el('clases').children.map(x=>x.value),['','key-B']);
+ h.el('clases').value='key-B';h.evento('clases','change');
+ assert.match(h.el('tituloClase').textContent,/CURSO-B/);
+ h.vencer();await h.evento('actualizar','click');
+ assert.equal(h.el('contenido').hidden,true);assert.equal(h.el('nomina').children.length,0);
+});

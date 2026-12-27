@@ -97,7 +97,13 @@ self.addEventListener("fetch", (event) => {
   const req=event.request, url=new URL(req.url);
   if(req.method==="GET" && req.mode==="navigate" && [SIRA_ROUTE,SIRA_PAGE].includes(url.origin+url.pathname)){
     event.respondWith((async()=>{
-      try {return await fetch(req,{cache:"no-store"});}
+      try {
+        const r=await fetch(req,{cache:"no-store"});
+        if(r.ok&&r.headers.get("Content-Type")?.includes("text/html")){
+          try{await (await caches.open(CACHE_NAME)).put(SIRA_PAGE,r.clone());}catch{}
+        }
+        return r;
+      }
       catch {return (await (await caches.open(CACHE_NAME)).match(SIRA_PAGE)) || new Response("Si.R.A. no se preparó. Conectate para continuar.",{status:503});}
     })());return;
   }

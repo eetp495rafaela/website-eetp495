@@ -43,6 +43,11 @@ export function editarRegistros(base, cambios, modo) {
     return {...r,estado,observacion:lluvia(cambios[i].observacion,estado,modo)};
   });
 }
+export function mismaPreparacion(actual, esperada) {
+  return !!(actual && esperada && actual.key===esperada.key && actual.uid===esperada.uid &&
+    actual.fecha===esperada.fecha && actual.id===esperada.id && actual.inicio===esperada.inicio &&
+    actual.modo===esperada.modo && actual.en===esperada.en && actual.base===esperada.base);
+}
 export function nuevaOperacion(item, registros, modo, ahora=Date.now(), id=crypto.randomUUID()) {
   if (item.pendiente) throw Error('Esta clase ya tiene una asistencia pendiente.');
   return {...item, borrador:null, pendiente:{id,en:ahora, datos:{...item.datos,registros,modoLluvia:modo}}};
