@@ -6,13 +6,13 @@
 const SCOPE = new URL(self.registration.scope);
 const CACHE_PREFIX = "eetp495-pwa-offline:" + SCOPE.href + ":";
 // Incrementar esta revisión en cada publicación institucional que deba anunciarse.
-const CACHE_NAME = CACHE_PREFIX + "v19";
+const CACHE_NAME = CACHE_PREFIX + "v20";
 const OFFLINE = new URL("offline.html", SCOPE).href;
 const SIRA_PAGE = new URL("sira-offline/index.html", SCOPE).href;
 const SIRA_ROUTE = new URL("sira-offline/", SCOPE).href;
 const SIRA_ASSETS = [
-  SIRA_PAGE, ...["assets/js/sira-offline-ui.mjs?v=1", "assets/js/sira-offline-core.mjs?v=1",
-    "assets/js/sesion-portal.mjs?v=1", "assets/css/sira-offline.css?v=1"].map(p=>new URL(p,SCOPE).href)
+  SIRA_PAGE, ...["assets/js/sira-offline-ui.mjs?v=2", "assets/js/sira-offline-core.mjs?v=1",
+    "assets/js/sesion-portal.mjs?v=1", "assets/css/sira-offline.css?v=2"].map(p=>new URL(p,SCOPE).href)
 ];
 const SIRA_SDK = ["firebase-app.js","firebase-auth.js"].map(p=>"https://www.gstatic.com/firebasejs/12.15.0/"+p);
 const ROUTES = new Set([

@@ -1094,8 +1094,10 @@ async function estadoLocalSira(texto) {
 }
 async function verificarShellSira() {
     if (!navigator.serviceWorker?.controller) throw Error("Actualizá o reabrí la PWA antes de preparar Si.R.A.");
+    const registro=await navigator.serviceWorker.getRegistration();
+    if(registro?.waiting||registro?.installing) throw Error("Hay una actualización de la PWA. Actualizá antes de preparar Si.R.A.");
     const base=new URL("../",location.href);
-    const recursos=["sira-offline/index.html","assets/js/sira-offline-ui.mjs?v=1","assets/js/sira-offline-core.mjs?v=1","assets/js/sesion-portal.mjs?v=1","assets/css/sira-offline.css?v=1"].map(x=>new URL(x,base).href)
+    const recursos=["sira-offline/index.html","assets/js/sira-offline-ui.mjs?v=2","assets/js/sira-offline-core.mjs?v=1","assets/js/sesion-portal.mjs?v=1","assets/css/sira-offline.css?v=2"].map(x=>new URL(x,base).href)
       .concat(["firebase-app.js","firebase-auth.js"].map(x=>"https://www.gstatic.com/firebasejs/12.15.0/"+x));
     if(!(await Promise.all(recursos.map(x=>caches.match(x)))).every(Boolean)) throw Error("La pantalla sin conexión aún no está preparada. Actualizá la PWA y reintentá.");
 }
@@ -1142,7 +1144,25 @@ async function prepararDiaSira() {
     const u=usuarioVerificadoSira();
     if (!u || navigator.onLine===false) throw Error("Conectate e ingresá con tu cuenta docente.");
     await verificarShellSira();
-    if(!confirm("¿Preparar las listas de hoy en este dispositivo personal protegido? No elimines los datos del sitio mientras haya asistencias pendientes."))return;
+    if(!window.Swal?.fire) throw Error("No se pudo abrir la confirmación institucional. Actualizá la página y reintentá.");
+    const respuesta=await window.Swal.fire({
+      icon:"question",
+      title:"Preparar clases sin conexión",
+      text:"Prepará las listas de hoy únicamente en un dispositivo personal protegido. No elimines los datos del sitio mientras haya asistencias pendientes.",
+      showCancelButton:true,
+      confirmButtonText:"Preparar clases",
+      cancelButtonText:"Cancelar",
+      confirmButtonColor:"#1b5fae",
+      cancelButtonColor:"#52677c",
+      reverseButtons:true,
+      focusCancel:true,
+      allowOutsideClick:false,
+      customClass:{popup:"sira-confirmacion-preparar"}
+    });
+    if(!respuesta.isConfirmed)return;
+    const actual=usuarioVerificadoSira();
+    if(!actual||actual.uid!==u.uid||actual.metadata?.lastSignInTime!==u.metadata?.lastSignInTime||navigator.onLine===false)
+      throw Error("La sesión o la conexión cambió. Volvé a ingresar para preparar las clases.");
     sessionStorage.setItem("siraOfflineAutorizado",u.uid);
     const lease=await renovarAutorizacionOffline();
     if (!lease) throw Error("No se pudo verificar tu sesión.");

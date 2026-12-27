@@ -1,0 +1,50 @@
+/* Si.R.A. · acciones de preparación y confirmación institucional, sin afectar otros módulos. */
+#panelPrepararSiraOffline .acciones-sira-offline {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  align-items: stretch;
+  width: 100%;
+  margin-top: 16px;
+}
+#panelPrepararSiraOffline .acciones-sira-offline > .btn-accion {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  height: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 10px 12px;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+body.portal-docentes-2027 .swal2-popup.sira-confirmacion-preparar {
+  width: min(520px, calc(100vw - 24px));
+  box-sizing: border-box;
+}
+body.portal-docentes-2027 .sira-confirmacion-preparar .swal2-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: calc(100% - 40px);
+  max-width: 420px;
+  gap: 10px;
+}
+body.portal-docentes-2027 .sira-confirmacion-preparar .swal2-actions button {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  white-space: normal;
+}
+@media (max-width: 640px) {
+  #panelPrepararSiraOffline .acciones-sira-offline {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: 1fr;
+    gap: 10px;
+  }
+}
