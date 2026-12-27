@@ -1,20 +1,13 @@
 /* PWA E.E.T.P. N° 495.
- * Política: pantalla de error y shell estático independiente de Si.R.A.
- * No cachear portales, HTML de acceso, APIs, documentos ni datos de usuario.
+ * Política inicial: caché exclusivamente de una pantalla pública de error de red.
+ * No cachear portales, HTML de acceso, scripts, APIs, documentos ni datos de usuario.
  * Activar solo al cerrar los clientes anteriores o por una solicitud explícita y segura.
  */
 const SCOPE = new URL(self.registration.scope);
 const CACHE_PREFIX = "eetp495-pwa-offline:" + SCOPE.href + ":";
 // Incrementar esta revisión en cada publicación institucional que deba anunciarse.
-const CACHE_NAME = CACHE_PREFIX + "v20";
+const CACHE_NAME = CACHE_PREFIX + "v21";
 const OFFLINE = new URL("offline.html", SCOPE).href;
-const SIRA_PAGE = new URL("sira-offline/index.html", SCOPE).href;
-const SIRA_ROUTE = new URL("sira-offline/", SCOPE).href;
-const SIRA_ASSETS = [
-  SIRA_PAGE, ...["assets/js/sira-offline-ui.mjs?v=2", "assets/js/sira-offline-core.mjs?v=1",
-    "assets/js/sesion-portal.mjs?v=1", "assets/css/sira-offline.css?v=2"].map(p=>new URL(p,SCOPE).href)
-];
-const SIRA_SDK = ["firebase-app.js","firebase-auth.js"].map(p=>"https://www.gstatic.com/firebasejs/12.15.0/"+p);
 const ROUTES = new Set([
   "", "index.html", "login.html",
   ...["admin", "alumnos", "docentes", "docentes-apoyo", "gestion"].flatMap(
@@ -44,14 +37,6 @@ self.addEventListener("install", (event) => {
     }
     const cache = await caches.open(CACHE_NAME);
     await cache.put(OFFLINE, response);
-    // La preparación local no habilita el modo offline hasta verificar estos recursos.
-    // Si un CDN falla, la PWA habitual sigue instalándose.
-    await Promise.all([...SIRA_ASSETS,...SIRA_SDK].map(async url=>{
-      try {
-        const r=await fetch(url,{cache:"no-store",credentials:"omit",redirect:"error",mode:"cors"});
-        if(r.ok)await cache.put(url,r);
-      } catch {}
-    }));
   })());
 });
 
@@ -94,29 +79,6 @@ self.addEventListener("message", (event) => {
 self.addEventListener("fetch", (event) => {
   // El resto de solicitudes sigue su curso normal, incluso Firebase/OAuth,
   // operaciones de escritura, PDF, archivos externos y recursos estáticos.
-  const req=event.request, url=new URL(req.url);
-  if(req.method==="GET" && req.mode==="navigate" && [SIRA_ROUTE,SIRA_PAGE].includes(url.origin+url.pathname)){
-    event.respondWith((async()=>{
-      try {
-        const r=await fetch(req,{cache:"no-store"});
-        if(r.ok&&r.headers.get("Content-Type")?.includes("text/html")){
-          try{await (await caches.open(CACHE_NAME)).put(SIRA_PAGE,r.clone());}catch{}
-        }
-        return r;
-      }
-      catch {return (await (await caches.open(CACHE_NAME)).match(SIRA_PAGE)) || new Response("Si.R.A. no se preparó. Conectate para continuar.",{status:503});}
-    })());return;
-  }
-  if(req.method==="GET" && [...SIRA_ASSETS.filter(p=>p!==SIRA_PAGE),...SIRA_SDK].includes(req.url) && req.mode!=="navigate"){
-    event.respondWith((async()=>{
-      const cache=await caches.open(CACHE_NAME);
-      try{
-        const r=await fetch(req);
-        if(r.ok)try{await cache.put(req.url,r.clone());}catch{}
-        return r;
-      }catch{return (await cache.match(req.url))||new Response("Recurso no disponible",{status:503});}
-    })());return;
-  }
   if (!isInstitutionalNavigation(event.request)) return;
   event.respondWith((async () => {
     try {

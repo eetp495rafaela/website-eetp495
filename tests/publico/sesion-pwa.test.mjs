@@ -312,7 +312,7 @@ test("checkbox inicial sin selección y gate presente en cada portal", () => {
     const html = read(page + "/index.html");
     assert.match(html, /<body data-sesion-bloqueada="true"/);
     assert.match(html, /id="estadoSesionPortal"/);
-    assert.match(html, page === "docentes" ? /proteger-portal\.js\?v=sira-offline-1/ : /proteger-portal\.js\?v=pwa-sesion-4/);
+    assert.match(html, /proteger-portal\.js\?v=pwa-sesion-5/);
   }
 });
 
