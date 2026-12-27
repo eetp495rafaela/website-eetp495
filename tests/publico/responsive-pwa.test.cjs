@@ -13,13 +13,23 @@ const pages = [
   "vista-2027/plan-estudios.html", "vista-2027/proyectos.html"
 ];
 for (const page of pages) {
-  test(`${page}: carga la capa móvil al final del head`, () => {
+  test(`${page}: carga la capa móvil y conserva las excepciones específicas al final del head`, () => {
     const html = fs.readFileSync(path.join(root, page), "utf8");
     const head = html.split("</head>")[0];
     const href = `${page.includes("/") ? "../" : ""}${cssPath}?v=1`;
     assert.equal(head.split(href).length, 2);
     const links = [...head.matchAll(/<link\b[^>]*>/g)].map(x => x[0]).filter(x => /rel=["']stylesheet["']/.test(x));
-    assert.ok(links.at(-1).includes(href));
+    const mobileIndex = links.findIndex(link => link.includes(href));
+    assert.ok(mobileIndex >= 0, "la capa móvil debe ser una hoja de estilos");
+    if (page === "admin/index.html") {
+      // La capa de Egresados, aprobada el 26/12, conserva su precedencia específica.
+      // Solo se admite esta excepción: no pasar por alto nuevas hojas globales.
+      assert.equal(links.length - mobileIndex - 1, 1);
+      assert.match(links.at(-1), /href="\.\.\/assets\/css\/portales\/egresados-admin\.css\?v=[\w.-]+"/);
+      assert.ok(fs.existsSync(path.resolve(root, "assets/css/portales/egresados-admin.css")));
+    } else {
+      assert.equal(mobileIndex, links.length - 1);
+    }
     assert.ok(fs.existsSync(path.resolve(root, path.dirname(page), href.split("?")[0])));
     assert.match(head, /name=["']viewport["']/);
     assert.doesNotMatch(head, /user-scalable\s*=\s*no|maximum-scale\s*=\s*1(?:[,"']|$)/i);
