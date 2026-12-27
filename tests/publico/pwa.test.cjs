@@ -119,15 +119,12 @@ function setupWorker(scope = origin) {
   };
 }
 
-test("SW instala únicamente recursos estáticos permitidos y omite credenciales", async () => {
+test("SW solo instala un recurso público estático y omite credenciales", async () => {
   const worker = setupWorker();
   await worker.lifecycle("install");
   assert.equal(worker.stored.size, 1);
   const cache = [...worker.stored.values()][0];
-  assert.equal(cache.size, 8);
-  assert.ok(cache.has(origin+"offline.html"));
-  assert.ok(cache.has(origin+"sira-offline/index.html"));
-  assert.ok(worker.fetches.every(x=>x.options.credentials==="omit"));
+  assert.deepEqual([...cache.keys()], [origin + "offline.html"]);
   assert.equal(worker.fetches[0].options.credentials, "omit");
   assert.equal(worker.fetches[0].options.cache, "no-store");
 });
@@ -147,7 +144,7 @@ test("SW consulta red para cada página y nunca persiste respuestas de usuario",
     assert.equal(await response.text(), "Servidor");
     assert.equal(worker.fetches.at(-1).options.cache, "no-store");
   }
-  assert.equal([...worker.stored.values()][0].size, 8);
+  assert.deepEqual([...worker.stored.values()][0].size, 1);
 });
 
 test("SW permite navegación offline solo a pantalla estática en raíz y subruta", async () => {
@@ -158,18 +155,6 @@ test("SW permite navegación offline solo a pantalla estática en raíz y subrut
     const response = await worker.navigate(site + "docentes/?ciclo=2027");
     assert.equal(await response.text(), "Pantalla offline");
     assert.equal(worker.navigate(origin + "otro/"), undefined);
-  }
-});
-
-test("SW sirve únicamente el shell de Si.R.A. sin red, incluso bajo subruta", async () => {
-  for (const site of [origin,origin+"website-eetp495/"]) {
-    const w=setupWorker(site);
-    await w.lifecycle("install"); w.offline();
-    assert.equal((await w.navigate(site+"sira-offline/")).status,200);
-    assert.equal((await w.navigate(site+"sira-offline/index.html?review=1")).status,200);
-    assert.equal((await w.navigate(site+"assets/js/sira-offline-ui.mjs?v=2",{mode:"cors"})).status,200);
-    assert.equal((await w.navigate(site+"assets/css/sira-offline.css?v=2",{mode:"cors"})).status,200);
-    assert.equal(w.navigate(site+"assets/js/sira-docente.js",{mode:"cors"}),undefined);
   }
 });
 
@@ -198,6 +183,31 @@ test("SW elimina exclusivamente sus cachés antiguos, no los de otros módulos o
   await worker.lifecycle("activate");
   assert.deepEqual(worker.deleted, [prefix + "v0"]);
   assert.equal(worker.stored.size, 3);
+});
+
+test("Reversión Si.R.A.: v21 limpia cachés v19/v20 y no permite shell ni scripts de asistencia offline", async () => {
+  const worker=setupWorker();
+  await worker.lifecycle("install");
+  const prefix="eetp495-pwa-offline:"+origin+":";
+  for (const v of ["v19","v20"]) worker.stored.set(prefix+v,new Map([
+    [origin+"sira-offline/index.html",new Response("Shell previo")],
+    [origin+"assets/js/sira-offline-ui.mjs?v=2",new Response("Módulo previo")]
+  ]));
+  await worker.lifecycle("activate");
+  assert.deepEqual(worker.deleted,[prefix+"v19",prefix+"v20"]);
+  assert.deepEqual([...worker.stored.keys()],[prefix+"v21"]);
+  assert.deepEqual([...worker.stored.get(prefix+"v21").keys()],[origin+"offline.html"]);
+  worker.offline();
+  assert.equal(await (await worker.navigate(origin+"docentes/")).text(),"Pantalla offline");
+  assert.equal(worker.navigate(origin+"sira-offline/"),undefined);
+  assert.equal(worker.navigate(origin+"assets/js/sira-offline-ui.mjs?v=2",{mode:"cors"}),undefined);
+  for (const recurso of ["sira-offline/index.html","assets/js/sira-offline-ui.mjs","assets/js/sira-offline-core.mjs",
+    "assets/css/sira-offline.css","assets/css/portales/sira-offline-docente.css"]) {
+    assert.equal(fs.existsSync(path.join(root,recurso)),false,recurso);
+  }
+  for (const recurso of ["docentes/index.html","assets/js/sira-docente.js","assets/js/proteger-portal.js","offline.html","sw.js"]) {
+    assert.doesNotMatch(read(recurso),/siraOffline|SiraOffline|sira-offline|prepararSiraOffline|accesoSiraOffline|avisoPendientesSira|eetp495-sira-local-v1/);
+  }
 });
 
 test("SW desacopla actualizaciones de operaciones abiertas; si se purga caché falla sin datos", async () => {
