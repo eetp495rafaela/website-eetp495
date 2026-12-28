@@ -1,6 +1,6 @@
 ---
 title: "Manual de Usuario del Portal Institucional"
-subtitle: "E.E.T.P. N° 495 «Malvinas Argentinas» | Edición 4.2 | 28 de diciembre de 2026"
+subtitle: "E.E.T.P. N° 495 «Malvinas Argentinas» | Edición 4.3 | 28 de diciembre de 2026"
 lang: es-AR
 ---
 
@@ -369,15 +369,15 @@ La baja administrativa no es la Baja Global. En **Administrar usuarios inactivos
 - Usá sol/luna para cambiar el tema y Volver al portal para regresar.
 
 ## Permisos y responsables
-- Soporte tiene acceso total y designa un responsable docente de Taller por dependencia; un docente puede estar a cargo de varias.
+- Soporte tiene acceso total. En Permisos, marcá uno o varios docentes de Taller por dependencia; desmarcá para retirar un permiso. Un docente puede estar a cargo de varias dependencias.
 - Cada responsable registra, edita, da de baja y solicita traslados desde sus dependencias. Gestión, Docente de Apoyo y demás docentes solo consultan y solicitan a Soporte por correo.
 
 ## Traslados y bajas
-- Abrí la ficha de un bien activo de tu dependencia, elegí Trasladar, destino y motivo. El responsable de destino puede aceptar o rechazar la solicitud; Soporte puede gestionarla en cualquier dependencia.
+- Abrí la ficha de un bien activo de tu dependencia, elegí Trasladar, destino y motivo. Cualquier responsable de destino puede aceptar o rechazar la solicitud; Soporte puede gestionarla en cualquier dependencia.
 - Tras la aceptación, el original queda como Trasladado y el destino recibe un nuevo número correlativo. El historial y las observaciones vinculan ambos registros.
 - La baja definitiva conserva el registro (situación Baja). No se reutiliza el número.
 
 ## Durante la prueba
 - No registres operaciones ficticias en el inventario real. Esperá la confirmación. Si aparece un error, actualizá la consulta antes de repetir y comunicate con Soporte.
 
-**Fin del manual · Edición 4.2 · 28 de diciembre de 2026**
+**Fin del manual · Edición 4.3 · 28 de diciembre de 2026**

@@ -1,9 +1,9 @@
-/** Inventario institucional E.E.T.P. N° 495. Apps Script privado, v2.
+/** Inventario institucional E.E.T.P. N° 495. Apps Script privado, v3.
  * Ejecutar inicializarInventario únicamente desde la cuenta de Soporte.
  * Almacenamiento privado en Sheets: base inmutable + eventos de una fila,
  * no se escriben datos de inventario en Firestore ni se modifica el origen.
  */
-const INV_VERSION = "2026-12-28-INVENTARIO-2";
+const INV_VERSION = "2026-12-28-INVENTARIO-3";
 const INV_ORIGEN = "CONFIGURAR_ID_PLANILLA_ORIGEN"; // El ID real solo reside en Apps Script.
 const INV_PROJECT = "portal-institucional-eet-fa5c7";
 function invApiKey_(){
@@ -143,8 +143,7 @@ function invQuery_(a,filters){
 }
 function invFilter_(field,op,value){return {fieldFilter:{field:{fieldPath:field},op,value}};}
 function invCycle_(a){const d=invFields_(invFirestore_(a,"/configuracion_institucional/ciclo_lectivo"));invAssert_(Number.isInteger(d.cicloVigente),"Ciclo lectivo no disponible.");return d.cicloVigente;}
-function invWorkshop_(a,email){
-  const c=invCycle_(a);
+function invWorkshop_(a,email,c=invCycle_(a)){
   const rows=invQuery_(a,[invFilter_("docenteCorreo","EQUAL",{stringValue:email}),invFilter_("estado","IN",{arrayValue:{values:[{stringValue:"ACTIVO"},{stringValue:"ACTIVA"}]}})]);
   return rows.some(x=>x.espacioTipo==="TALLER"&&[c,c+1].includes(+x.cicloLectivo));
 }
@@ -171,14 +170,45 @@ function invFind_(d,id){return d.bienes.find(b=>b.id===id);}
 function invPending_(d,b){return d.traslados.find(t=>t.origin===b.id&&t.status==="Pendiente");}
 function invDep_(d,code){return d.dep.find(x=>x[0]===code);}
 function invName_(d,code){return invDep_(d,code)?.[1]||code;}
+// Eventos v1/v2 contenían un objeto; v3 guarda una lista sin reescribir el historial.
+function invOwners_(d,dep){const v=d.owners[dep];return Array.isArray(v)?v:(v?[v]:[]);}
+function invOwnerIds_(d,p){
+  const multiple=Object.prototype.hasOwnProperty.call(p,"teachers");
+  if(!multiple)invAssert_(invOwners_(d,p.dep).length<=1,"Actualizá la aplicación antes de editar varios responsables.");
+  invAssert_(!multiple||Array.isArray(p.teachers),"Selección de responsables inválida.");
+  const requested=multiple?p.teachers:(p.teacher?[p.teacher]:[]);
+  invAssert_(requested.length<=50,"Demasiados responsables en una sola dependencia.");
+  return [...new Set(requested.map(v=>{
+    invAssert_(typeof v==="string","Docente no válido.");
+    return invLimit_(v,250,true).toLowerCase();
+  }))];
+}
+function invChooseOwners_(d,a,p){
+  invAssert_(a.role==="SOPORTE"&&invDep_(d,p.dep),"Acción reservada a Soporte.");
+  const ids=invOwnerIds_(d,p),previous=new Map(invOwners_(d,p.dep).map(v=>[v.id,v]));
+  let cycle;
+  return ids.map(email=>{
+    // Conservar una designación existente no concede nuevos permisos.
+    // Cada petición del docente sigue validando perfil y asignación activa.
+    if(previous.has(email))return previous.get(email);
+    const profile=invFields_(invFirestore_(a,"/usuarios/"+encodeURIComponent(email)));
+    invAssert_(invProfileActive_(profile)&&invRoles_(profile).includes("DOCENTE")&&!invRoles_(profile).includes("DOCENTE_APOYO"),"El docente no tiene una cuenta válida de Taller.");
+    if(cycle===undefined)cycle=invCycle_(a);
+    invAssert_(invWorkshop_(a,email,cycle),"El docente no tiene una asignación de Taller activa.");
+    return {id:email,name:invText_(profile.nombreCompleto)||email};
+  });
+}
 function invAccess_(d,a){
-  let deps=a.role==="DOCENTE"?Object.keys(d.owners).filter(k=>d.owners[k].id===a.email):[];
+  let deps=a.role==="DOCENTE"?Object.keys(d.owners).filter(k=>invOwners_(d,k).some(owner=>owner.id===a.email)):[];
   if(deps.length&&!invWorkshop_(a,a.email))deps=[];
   return {support:a.role==="SOPORTE",deps};
 }
 function invPublic_(d,a,access){
-  const ownerList=a.role==="SOPORTE"?d.owners:{};
-  return {revision:d.revision,dep:d.dep,catalog:d.catalog,bienes:d.bienes,traslados:d.traslados,owners:ownerList,access,name:a.name,role:a.role};
+  const ownerLists=a.role==="SOPORTE"?Object.fromEntries(Object.keys(d.owners).map(k=>[k,invOwners_(d,k)])):{};
+  // API anterior: conservar el primer nombre para clientes v25; el servidor
+  // rechaza una edición antigua de una dependencia con varios responsables.
+  const owners=Object.fromEntries(Object.entries(ownerLists).filter(([,v])=>v.length).map(([k,v])=>[k,v[0]]));
+  return {revision:d.revision,dep:d.dep,catalog:d.catalog,bienes:d.bienes,traslados:d.traslados,owners,ownerLists,access,name:a.name,role:a.role};
 }
 function invApply_(d,e){
   for(const ch of e.changes){
@@ -187,7 +217,7 @@ function invApply_(d,e){
       if(prev)d.bienes[d.bienes.indexOf(prev)]=item;else d.bienes.push(item);
     }else if(ch.kind==="traslado"){
       const i=d.traslados.findIndex(t=>t.id===ch.data.id);if(i<0)d.traslados.push(ch.data);else d.traslados[i]=ch.data;
-    }else if(ch.kind==="owner"){if(ch.data)d.owners[ch.id]=ch.data;else delete d.owners[ch.id];}
+    }else if(ch.kind==="owner"){const list=Array.isArray(ch.data)?ch.data:(ch.data?[ch.data]:[]);if(list.length)d.owners[ch.id]=list;else delete d.owners[ch.id];}
     else if(ch.kind==="catalog")d.catalog[ch.id].push(ch.data);
     else throw Error("Evento de historial inválido.");
   }
@@ -231,8 +261,10 @@ function invPlan_(d,a,access,action,p,chosen){
     if(action==="accept")finish(t,b);
     else{const status=action==="reject"?"Rechazado":"Cancelado";transfer({...t,status,completed:at,completedBy:a.name});change(b,"Solicitud de traslado "+status.toLowerCase()+".");}
   }else if(action==="permiso"){
-    invAssert_(access.support&&invDep_(d,p.dep),"Acción reservada a Soporte.");invAssert_(!p.teacher||chosen&&chosen.id===p.teacher,"Docente no autorizado.");
-    changes.push({kind:"owner",id:p.dep,data:chosen||null});
+    invAssert_(access.support&&invDep_(d,p.dep),"Acción reservada a Soporte.");
+    const ids=invOwnerIds_(d,p);
+    invAssert_(Array.isArray(chosen)&&chosen.length===ids.length&&chosen.every((v,i)=>v.id===ids[i]),"Docente no autorizado.");
+    changes.push({kind:"owner",id:p.dep,data:chosen});
   }else if(action==="catalogo"){
     invAssert_(access.support&&["descripcion","procedencia"].includes(p.key),"Acción reservada a Soporte.");const v=invLimit_(p.value,200,true);
     invAssert_(!d.catalog[p.key].some(x=>invNorm_(x)===invNorm_(v)),"El valor ya existe.");changes.push({kind:"catalog",id:p.key,data:v});
@@ -256,14 +288,7 @@ function doPost(e){
       return invJson_({ok:true,data:invPublic_(d,a,access),replayed:true});
     }
     invAssert_(Number(req.revision)===d.revision,"El inventario cambió. Actualizá la consulta antes de confirmar.");
-    let chosen=null;
-    if(action==="permiso"&&p.teacher){
-      invAssert_(access.support,"Acción reservada a Soporte.");
-      const email=invLimit_(p.teacher,250,true).toLowerCase();
-      const profile=invFields_(invFirestore_(a,"/usuarios/"+encodeURIComponent(email)));
-      invAssert_(invProfileActive_(profile)&&invRoles_(profile).includes("DOCENTE")&&!invRoles_(profile).includes("DOCENTE_APOYO")&&invWorkshop_(a,email),"El docente no tiene una asignación de Taller activa.");
-      chosen={id:email,name:invText_(profile.nombreCompleto)||email};
-    }
+    const chosen=action==="permiso"?invChooseOwners_(d,a,p):null;
     const event={...invPlan_(d,a,access,action,p,chosen),op,request};const json=JSON.stringify(event);
     invAssert_(json.length<48000,"La operación excede el tamaño permitido.");
     d.sheet.appendRow([op,json]);SpreadsheetApp.flush();
