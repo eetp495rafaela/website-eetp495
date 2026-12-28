@@ -31,7 +31,7 @@ test('filtros locales y exportación PDF solo de resultados seleccionados',()=>{
 test('los cuatro portales enlazan inventario; Alumno no tiene acceso y PWA no almacena la aplicación',()=>{
  for(const portal of ['admin','docentes','docentes-apoyo','gestion'])assert.match(read(portal+'/index.html'),/href="\.\.\/inventario\/"/);
  assert.doesNotMatch(read('alumnos/index.html'),/href="\.\.\/inventario\/"/);
- const sw=read('sw.js');assert.match(sw,/"inventario"/);assert.match(sw,/CACHE_PREFIX \+ "v25"/);assert.match(sw,/await cache\.put\(OFFLINE, response\)/);
+ const sw=read('sw.js');assert.match(sw,/"inventario"/);assert.match(sw,/CACHE_PREFIX \+ "v26"/);assert.match(sw,/await cache\.put\(OFFLINE, response\)/);
 });
 test('mutaciones delegadas al servidor con revisión y UUID, sin alertas o confirmaciones nativas',()=>{
  assert.match(source,/api\(action,payload,crypto\.randomUUID\(\),db\.revision\)/);
@@ -61,4 +61,65 @@ test('backend diferencia el rechazo de identidad del de perfil sin exponer crede
  assert.doesNotMatch(warnings.join(' '),/secreto|clave de prueba|xxxxxxxx/);
  ctx.UrlFetchApp.fetch=()=>{throw Error('clave secreta en URL');};
  assert.throws(()=>ctx.invAuth_(req),e=>e.message==='No se pudo validar la autorización institucional (identidad).');
+});
+
+test('permisos: muestra todos los responsables y permite filtrar por cualquiera de ellos',()=>{
+ const m=mock('SOPORTE',[],true);
+ m.eval('db.ownerLists={ELK:[{id:"a@school.test",name:"Ana Docente"},{id:"b@school.test",name:"Beto Docente"}]}');
+ m.eval('renderOwners()');assert.match(m.node('ownersResult').innerHTML,/Ana Docente/);assert.match(m.node('ownersResult').innerHTML,/Beto Docente/);
+ m.eval('ownerFilter="Beto";renderOwners()');assert.match(m.node('ownersResult').innerHTML,/Electrónica/);assert.doesNotMatch(m.node('ownersResult').innerHTML,/Electricidad/);
+ const choices=m.eval('ownerChoiceHTML([{id:"a",name:"Ana"},{id:"b",name:"Beto"}],new Set(["a","b"]),"")');
+ assert.equal((choices.match(/ checked/g)||[]).length,2);
+ assert.match(html,/owner-choice-list/);assert.match(html,/accent-color:var\(--blue\)/);
+});
+test('el listado docente se reutiliza en memoria y solo se actualiza fuera del plazo o explícitamente',async()=>{
+ const m=mock('SOPORTE',[],true);
+ m.eval('var calls=0;api=async()=>{calls++;return {teachers:[{id:"a",name:"Ana"}]}};');
+ await m.eval('loadEligible()');await m.eval('loadEligible()');assert.equal(m.eval('calls'),1);
+ await m.eval('loadEligible(true)');assert.equal(m.eval('calls'),2);
+ m.eval('eligibleAt=Date.now()-ELIGIBLE_TTL-1');await m.eval('loadEligible()');assert.equal(m.eval('calls'),3);
+});
+test('backend: varios responsables, compatibilidad con historial anterior y acceso vivo de cada titular',()=>{
+ const ctx=vm.createContext({});vm.runInContext(read('docs/inventario/Inventario.gs'),ctx);
+ vm.runInContext('var checks=0;invWorkshop_=()=>{checks++;return true;}',ctx);
+ const a={id:'a@school.test',name:'Ana'},b={id:'b@school.test',name:'Beto'},d={owners:{ELK:a,AIC:[a,b]}};
+ for(const [email,deps] of [[a.id,['ELK','AIC']],[b.id,['AIC']],['c@school.test',[]]]) {
+  const r=ctx.invAccess_(d,{role:'DOCENTE',email});assert.deepEqual(Array.from(r.deps),deps);
+ }
+ assert.equal(vm.runInContext('checks',ctx),2);
+ const r=ctx.invPublic_(d,{role:'SOPORTE',name:'Soporte'},{});assert.equal(r.ownerLists.AIC.length,2);assert.equal(r.owners.AIC.id,a.id);
+ assert.deepEqual(Object.keys(ctx.invPublic_(d,{role:'DOCENTE'},{}).ownerLists),[]);
+ assert.throws(()=>ctx.invOwnerIds_(d,{dep:'AIC',teacher:a.id}),/Actualizá/);
+ assert.throws(()=>ctx.invOwnerIds_(d,{dep:'AIC',teachers:'a'}),/Selección/);
+ assert.deepEqual(Array.from(ctx.invOwnerIds_(d,{dep:'AIC',teachers:[a.id,a.id.toUpperCase(),b.id]})),[a.id,b.id]);
+ vm.runInContext('invWorkshop_=()=>false',ctx);
+ assert.equal(ctx.invAccess_(d,{role:'DOCENTE',email:a.id}).deps.length,0);
+});
+test('designaciones agregan solo validaciones necesarias y comparten una consulta del ciclo',()=>{
+ const ctx=vm.createContext({Utilities:{formatDate:()=> '2026-12-28'}});vm.runInContext(read('docs/inventario/Inventario.gs'),ctx);
+ vm.runInContext('var profiles=0,cycles=0,workshops=0; invFirestore_=()=>{profiles++;return {fields:{estado:{stringValue:"ACTIVO"},rol:{stringValue:"DOCENTE"},nombreCompleto:{stringValue:"Docente"}}}};invCycle_=()=>{cycles++;return 2026};invWorkshop_=(a,e,c)=>{workshops++;return c===2026};',ctx);
+ const a={id:'a@school.test',name:'Ana'},d={owners:{ELK:[a]},dep:[['ELK','Electrónica']]},support={role:'SOPORTE'};
+ const result=ctx.invChooseOwners_(d,support,{dep:'ELK',teachers:[a.id,'b@school.test','c@school.test']});
+ assert.equal(result.length,3);
+ assert.deepEqual(Array.from(vm.runInContext('[profiles,cycles,workshops]',ctx)),[2,1,2]);
+ ctx.invChooseOwners_(d,support,{dep:'ELK',teachers:[]});
+ ctx.invChooseOwners_(d,support,{dep:'ELK',teachers:[a.id]});
+ assert.deepEqual(Array.from(vm.runInContext('[profiles,cycles,workshops]',ctx)),[2,1,2]);
+ assert.throws(()=>ctx.invChooseOwners_(d,{role:'DOCENTE'},{dep:'ELK',teachers:['x@school.test']}),/Soporte/);
+ vm.runInContext('invWorkshop_=()=>false',ctx);
+ assert.throws(()=>ctx.invChooseOwners_(d,support,{dep:'ELK',teachers:['x@school.test']}),/Taller activa/);
+});
+test('contraste de ambos temas: texto principal, secundario, estados y acentos sobre sus superficies',()=>{
+ const root=html.match(/:root\{([^}]+)\}/)[1],dark=html.match(/html\[data-theme=dark\]\{([^}]+)\}/)[1];
+ const vars=s=>Object.fromEntries([...s.matchAll(/(--[\w-]+):\s*(#[\da-f]{3,6})(?=;|$)/gi)].map(m=>[m[1],m[2]]));
+ const light=vars(root),night={...light,...vars(dark)};
+ const luminance=hex=>{let h=hex.slice(1);if(h.length===3)h=[...h].map(c=>c+c).join('');const v=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255).map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4);return v[0]*.2126+v[1]*.7152+v[2]*.0722;};
+ for(const [name,p] of [['claro',light],['oscuro',night]]){
+  for(const [f,b] of [['--texto','--fondo'],['--texto','--surface'],['--texto','--head'],['--texto-suave','--surface'],['--texto-suave','--fondo'],['--texto-suave','--head'],['--success','--successbg'],['--warn','--warnbg'],['--danger','--dangerbg'],['--muted','--mutedbg'],['--blue','--bluebg'],['--blue','--surface'],['--danger','--surface']]){
+   const a=luminance(p[f]),z=luminance(p[b]);const ratio=(Math.max(a,z)+.05)/(Math.min(a,z)+.05);assert.ok(ratio>=4.5,name+' '+f+' sobre '+b+' = '+ratio.toFixed(2));
+  }
+ }
+ assert.equal(night['--texto'],'#ffffff');assert.match(html,/html\[data-theme="dark"\]\{color-scheme:dark\}/);
+ assert.match(html,/input::placeholder,textarea::placeholder\{opacity:1\}/);
+ assert.match(html,/\.notice a\{color:var\(--blue\)/);
 });

@@ -1,7 +1,7 @@
 "use strict";
 import {getAuth,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js";
 const BACKEND = "https://script.google.com/macros/s/AKfycbyDA4pgwbuu9VrXrK9ZdrF7sOcNXR4nZdr2Xqa5py_KUw_SaVBfPzsdsp7htj6mQRrX/exec";
-let DEP=[],ELIGIBLE=[],db=null,role="",busy=false,needsRefresh=false,started=false;
+let DEP=[],ELIGIBLE=[],eligibleAt=0,db=null,role="",busy=false,needsRefresh=false,started=false;
 const portalLabels={SOPORTE:"Portal Soporte",DOCENTE:"Portal Docente",DOCENTE_APOYO:"Portal Docente de Apoyo",DIRECCION:"Portal Gestión",SECRETARIA:"Portal Gestión",PRECEPTORIA:"Portal Gestión",ASISTENTE_ADMINISTRATIVO:"Portal Gestión"};
 const portalPaths={SOPORTE:"admin",DOCENTE:"docentes",DOCENTE_APOYO:"docentes-apoyo",DIRECCION:"gestion",SECRETARIA:"gestion",PRECEPTORIA:"gestion",ASISTENTE_ADMINISTRATIVO:"gestion"};
 
@@ -9,7 +9,7 @@ const TECH=["Marca / modelo","Gabinete","Motherboard","Monitor","Disco rígido",
 const STATES=["Excelente","Muy Bueno","Bueno","Regular","Malo","No Corresponde","Sin especificar"];
 const today=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Argentina/Buenos_Aires",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date()), month=()=>today().slice(0,7);
 const nameDep=d=>DEP.find(x=>x[0]===d)?.[1]||d, code=b=>b.dep+" - "+String(b.n).padStart(4,"0");
-const roleName=r=>ELIGIBLE.find(x=>x.id===r)?.name||Object.values(db?.owners||{}).find(x=>x.id===r)?.name||r;
+const roleName=r=>ELIGIBLE.find(x=>x.id===r)?.name||DEP.flatMap(([d])=>responsibles(d)).find(x=>x.id===r)?.name||r;
 const esc=v=>String(v??"").replace(/[&<>"']/g,k=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[k]));
 const fmt=v=>v?String(v).slice(0,10).split("-").reverse().join("/"):"—";
 const fmtMonth=v=>v?v.split("-").reverse().join("/"):"—";
@@ -22,7 +22,8 @@ function notify(message,bad=false){const t=$("toast");t.textContent=message;t.cl
 function setTheme(){document.documentElement.dataset.theme=theme;document.documentElement.dataset.publicTheme=theme;let dark=theme==="dark";$("themeBtn").setAttribute("aria-pressed",String(dark));$("themeBtn").setAttribute("aria-label",dark?"Cambiar a modo claro":"Cambiar a modo oscuro");$("themeBtn").title=dark?"Modo claro":"Modo oscuro";try{localStorage.setItem(THEME_KEY,theme)}catch{}}
 
 const isSupport=()=>db?.access?.support===true,canEdit=d=>isSupport()||db?.access?.deps?.includes(d)===true,canAny=()=>isSupport()||!!db?.access?.deps?.length;
-function responsible(dep){return db?.owners?.[dep]?.id||""}
+function responsibles(dep){const list=db?.ownerLists?.[dep];return Array.isArray(list)?list:db?.owners?.[dep]?[db.owners[dep]]:[]}
+function responsible(dep){return responsibles(dep)[0]?.id||""}
 function setData(data){
  if(!data||!Array.isArray(data.bienes)||!Array.isArray(data.dep)||!Array.isArray(data.traslados)||!data.access||!Number.isInteger(data.revision))throw Error("La respuesta del inventario no es válida.");
  db=data;DEP=data.dep;role=data.role;
@@ -93,12 +94,12 @@ function renderTransfers(){
 }
 function renderPermissions(){
  if(!isSupport())return;
- $("content").innerHTML='<section class="panel"><div class="toolbar"><div><h3>Responsable de inventario por dependencia</h3><p class="subtle">Cada dependencia admite un único docente responsable. Un mismo docente puede tener varias dependencias.</p></div></div><div class="field" style="max-width:420px;margin-bottom:14px"><label for="ownerFilter">Buscar dependencia o responsable</label><input id="ownerFilter" value="'+esc(ownerFilter)+'" placeholder="Ej. AIC, Informática, Ana López"></div><div id="ownersResult"></div><div class="notice" style="margin:14px 0 0">Soporte mantiene acceso total. Los demás docentes pueden consultar los bienes; para trasladar uno no autorizado deben escribir a Soporte.</div></section>';
+ $("content").innerHTML='<section class="panel"><div class="toolbar"><div><h3>Responsable de inventario por dependencia</h3><p class="subtle">Cada dependencia puede tener uno o varios docentes responsables. Un mismo docente puede tener varias dependencias.</p></div></div><div class="field" style="max-width:420px;margin-bottom:14px"><label for="ownerFilter">Buscar dependencia o responsable</label><input id="ownerFilter" value="'+esc(ownerFilter)+'" placeholder="Ej. AIC, Informática, Ana López"></div><div id="ownersResult"></div><div class="notice" style="margin:14px 0 0">Soporte mantiene acceso total. Los demás docentes pueden consultar los bienes; para trasladar uno no autorizado deben escribir a Soporte.</div></section>';
  $("ownerFilter").addEventListener("input",e=>{ownerFilter=e.target.value;renderOwners()});renderOwners();
 }
 function renderOwners(){
- let rows=DEP.filter(([dep,label])=>normalized([dep,label,roleName(responsible(dep))].join(" ")).includes(normalized(ownerFilter)));
- $("ownersResult").innerHTML=rows.length?'<div class="table-wrap"><table class="table"><thead><tr><th>Dependencia</th><th>Responsable asignado</th><th>Acciones</th></tr></thead><tbody>'+rows.map(([d,n])=>{let owner=responsible(d);return '<tr><td data-label="Dependencia"><strong>'+esc(n)+'</strong><span class="secondary">'+esc(d)+'</span></td><td data-label="Responsable">'+(owner?'<span class="badge blue">'+esc(roleName(owner))+'</span>':'<span class="badge muted">Sin responsable</span>')+'</td><td>'+btn(owner?"Cambiar responsable":"Asignar responsable","permission",d,"small")+'</td></tr>'}).join("")+'</tbody></table></div>':'<div class="empty">No se encontraron dependencias.</div>';
+ let rows=DEP.filter(([dep,label])=>normalized([dep,label,...responsibles(dep).flatMap(o=>[roleName(o.id),o.id])].join(" ")).includes(normalized(ownerFilter)));
+ $("ownersResult").innerHTML=rows.length?'<div class="table-wrap"><table class="table"><thead><tr><th>Dependencia</th><th>Responsables asignados</th><th>Acciones</th></tr></thead><tbody>'+rows.map(([d,n])=>{let owners=responsibles(d);return '<tr><td data-label="Dependencia"><strong>'+esc(n)+'</strong><span class="secondary">'+esc(d)+'</span></td><td data-label="Responsables">'+(owners.length?'<div class="cataloglist">'+owners.map(o=>'<span class="badge blue">'+esc(roleName(o.id))+'</span>').join("")+'</div>':'<span class="badge muted">Sin responsable</span>')+'</td><td>'+btn(owners.length?"Cambiar responsables":"Asignar responsables","permission",d,"small")+'</td></tr>'}).join("")+'</tbody></table></div>':'<div class="empty">No se encontraron dependencias.</div>';
 }
 function renderCatalogs(){
  if(!isSupport())return;
@@ -144,13 +145,34 @@ function retireModal(id){
  openModal("Registrar baja · "+code(b),'<div class="notice">Esta acción conserva el registro y no reutiliza su número.</div><form id="retireForm"><div class="form-grid">'+field("Fecha de baja","date",today(),"date",true,true)+'<div class="field full"><label for="retireReason">Motivo de baja</label><textarea id="retireReason" required></textarea></div><div id="formError" class="error full"></div></div></form>',btn("Cancelar","close")+'<button class="btn danger" type="submit" form="retireForm">Confirmar baja</button>');
  $("retireForm").addEventListener("submit",e=>{e.preventDefault();let reason=$("retireReason").value.trim(),date=$("f_date").value;if(!reason||!date||!canEdit(b.dep)||b.state!=="Activo"||pending(b))return formError("Completá el motivo y verificá la autorización.");mutate("baja",{id:b.id,reason,date},"Baja conservada en el historial.");});
 }
+const ELIGIBLE_TTL=10*60*1000;
+async function loadEligible(force=false){
+ if(force||!eligibleAt||Date.now()-eligibleAt>=ELIGIBLE_TTL){
+  const res=await api("docentes");ELIGIBLE=res.teachers||[];eligibleAt=Date.now();
+ }
+ return ELIGIBLE;
+}
+function ownerChoices(current,eligible){
+ const map=new Map(eligible.map(r=>[r.id,r]));
+ for(const r of current)if(!map.has(r.id))map.set(r.id,{...r,unavailable:true});
+ return [...map.values()].sort((x,y)=>x.name.localeCompare(y.name,"es"));
+}
+function ownerChoiceHTML(choices,selected,query){
+ const q=normalized(query);
+ return choices.filter(r=>normalized(r.name+" "+r.id).includes(q)).map(r=>'<label class="owner-choice"><input type="checkbox" value="'+esc(r.id)+'"'+(selected.has(r.id)?' checked':'')+(r.unavailable&&!selected.has(r.id)?' disabled':'')+'><span><strong>'+esc(r.name)+'</strong><span class="secondary">'+esc(r.id)+(r.unavailable?' · Designación anterior':'')+'</span></span></label>').join("")||'<div class="empty">No se encontraron docentes.</div>';
+}
 async function permissionModal(dep){
  if(!isSupport()||!DEP.some(([d])=>d===dep)||busy)return;
- const current=responsible(dep);setBusy(true);
- try{const res=await api("docentes");ELIGIBLE=res.teachers||[];if(current&&!ELIGIBLE.some(r=>r.id===current))ELIGIBLE.push({id:current,name:(db.owners[dep]?.name||current)+" (responsable actual)"});
- setBusy(false);
- openModal("Responsable de "+nameDep(dep),'<p class="subtle">Seleccioná una cuenta de docente de taller. La asignación sustituye al responsable anterior, si existe.</p><form id="permForm"><div class="field"><label for="teacher">Docente responsable</label><select id="teacher" name="teacher">'+opt("","Sin responsable",current)+ELIGIBLE.map(r=>opt(r.id,r.name+" · "+r.id,current)).join("")+'</select></div><div id="formError" class="error"></div></form>',btn("Cancelar","close")+'<button class="btn primary" type="submit" form="permForm">Guardar responsable</button>');
- $("permForm").addEventListener("submit",e=>{e.preventDefault();mutate("permiso",{dep,teacher:$("teacher").value},"Responsable actualizado.");});
+ if(!db.ownerLists)return notify("Actualizá el inventario antes de designar varios responsables.",true);
+ const current=responsibles(dep),selected=new Set(current.map(r=>r.id));setBusy(true);
+ try{
+ await loadEligible();let choices=ownerChoices(current,ELIGIBLE);setBusy(false);
+ openModal("Responsables de "+nameDep(dep),'<p class="subtle">Seleccioná los docentes de Taller autorizados. Cada persona seleccionada podrá editar esta dependencia; desmarcá para retirar el permiso.</p><form id="permForm"><div class="field"><label for="teacherFilter">Buscar docente</label><input id="teacherFilter" placeholder="Nombre o correo"><div class="owner-choice-toolbar"><span id="ownerCount" class="subtle" aria-live="polite"></span><button type="button" id="reloadTeachers" class="btn small">Actualizar listado</button></div><div id="teacherChoices" class="owner-choice-list" role="group" aria-label="Docentes responsables"></div></div><div id="formError" class="error"></div></form>',btn("Cancelar","close")+'<button class="btn primary" type="submit" form="permForm">Guardar responsables</button>');
+ function draw(){ $("teacherChoices").innerHTML=ownerChoiceHTML(choices,selected,$("teacherFilter").value);$("ownerCount").textContent=selected.size+" seleccionado"+(selected.size===1?"":"s"); }
+ $("teacherFilter").addEventListener("input",draw);
+ $("teacherChoices").addEventListener("change",e=>{const t=e.target;if(t.type!=="checkbox")return;if(t.checked)selected.add(t.value);else selected.delete(t.value);$("ownerCount").textContent=selected.size+" seleccionado"+(selected.size===1?"":"s");if(!t.checked&&choices.find(r=>r.id===t.value)?.unavailable)t.disabled=true;});
+ $("reloadTeachers").addEventListener("click",async()=>{if(busy)return;setBusy(true);try{await loadEligible(true);choices=ownerChoices(current,ELIGIBLE);const available=new Set(choices.map(r=>r.id));for(const id of selected)if(!available.has(id))selected.delete(id);draw();}catch(e){formError(e.message)}finally{setBusy(false)}});
+ $("permForm").addEventListener("submit",e=>{e.preventDefault();mutate("permiso",{dep,teachers:[...selected]},"Responsables actualizados.");});draw();
  }catch(e){notify(e.message,true)}finally{setBusy(false)}
 }
 function catalogModal(id){
@@ -188,7 +210,7 @@ function start(){
  const profile=window.portalUsuario;role=profile?.rol||"";
  $("portalName").textContent=portalLabels[role]||"Portal Institucional";
  $("backPortal").href="../"+(portalPaths[role]||"gestion")+"/";
- onAuthStateChanged(getAuth(),user=>{if(!user){db=null;DEP=[];ELIGIBLE=[];$("content").innerHTML="";$("tabs").innerHTML="";$("loadStatus").textContent="Sesión finalizada";closeModal();}});
+ onAuthStateChanged(getAuth(),user=>{if(!user){db=null;DEP=[];ELIGIBLE=[];eligibleAt=0;$("content").innerHTML="";$("tabs").innerHTML="";$("loadStatus").textContent="Sesión finalizada";closeModal();}});
  if(document.body.hasAttribute("data-sesion-bloqueada")){const observer=new MutationObserver(()=>{if(!document.body.hasAttribute("data-sesion-bloqueada")){observer.disconnect();refresh()}});observer.observe(document.body,{attributes:true,attributeFilter:["data-sesion-bloqueada"]});}else refresh();
 }
 window.addEventListener("portalUsuarioListo",start);
