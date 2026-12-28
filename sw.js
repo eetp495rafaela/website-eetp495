@@ -6,11 +6,11 @@
 const SCOPE = new URL(self.registration.scope);
 const CACHE_PREFIX = "eetp495-pwa-offline:" + SCOPE.href + ":";
 // Incrementar esta revisión en cada publicación institucional que deba anunciarse.
-const CACHE_NAME = CACHE_PREFIX + "v24";
+const CACHE_NAME = CACHE_PREFIX + "v25";
 const OFFLINE = new URL("offline.html", SCOPE).href;
 const ROUTES = new Set([
   "", "index.html", "login.html",
-  ...["admin", "alumnos", "docentes", "docentes-apoyo", "gestion"].flatMap(
+  ...["admin", "alumnos", "docentes", "docentes-apoyo", "gestion", "inventario"].flatMap(
     (role) => [role, role + "/", role + "/index.html"]
   ),
   ...["calendario", "escuela", "inscripciones", "novedades", "plan-estudios", "proyectos"]

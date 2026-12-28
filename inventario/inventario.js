@@ -1,0 +1,195 @@
+"use strict";
+import {getAuth,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js";
+const BACKEND = "https://script.google.com/macros/s/AKfycbyDA4pgwbuu9VrXrK9ZdrF7sOcNXR4nZdr2Xqa5py_KUw_SaVBfPzsdsp7htj6mQRrX/exec";
+let DEP=[],ELIGIBLE=[],db=null,role="",busy=false,needsRefresh=false,started=false;
+const portalLabels={SOPORTE:"Portal Soporte",DOCENTE:"Portal Docente",DOCENTE_APOYO:"Portal Docente de Apoyo",DIRECCION:"Portal Gestión",SECRETARIA:"Portal Gestión",PRECEPTORIA:"Portal Gestión",ASISTENTE_ADMINISTRATIVO:"Portal Gestión"};
+const portalPaths={SOPORTE:"admin",DOCENTE:"docentes",DOCENTE_APOYO:"docentes-apoyo",DIRECCION:"gestion",SECRETARIA:"gestion",PRECEPTORIA:"gestion",ASISTENTE_ADMINISTRATIVO:"gestion"};
+
+const TECH=["Marca / modelo","Gabinete","Motherboard","Monitor","Disco rígido","Memoria RAM","Microprocesador","Tipo de sistema","Sistema operativo","Teclado","Mouse","Parlantes"];
+const STATES=["Excelente","Muy Bueno","Bueno","Regular","Malo","No Corresponde","Sin especificar"];
+const today=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Argentina/Buenos_Aires",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date()), month=()=>today().slice(0,7);
+const nameDep=d=>DEP.find(x=>x[0]===d)?.[1]||d, code=b=>b.dep+" - "+String(b.n).padStart(4,"0");
+const roleName=r=>ELIGIBLE.find(x=>x.id===r)?.name||Object.values(db?.owners||{}).find(x=>x.id===r)?.name||r;
+const esc=v=>String(v??"").replace(/[&<>"']/g,k=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[k]));
+const fmt=v=>v?String(v).slice(0,10).split("-").reverse().join("/"):"—";
+const fmtMonth=v=>v?v.split("-").reverse().join("/"):"—";
+const normalized=s=>String(s??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+let tab="inventory",filters={q:"",dep:"",condition:"",status:"Activo"},page=1,ownerFilter="";const PAGE=10;
+const THEME_KEY="eetp495-public-theme";
+let theme="light";try{theme=(localStorage.getItem(THEME_KEY))==="dark"?"dark":"light"}catch{}
+let focusBefore=null,toastTimer;const $=id=>document.getElementById(id);
+function notify(message,bad=false){const t=$("toast");t.textContent=message;t.className="toast"+(bad?" error-toast":"");t.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.hidden=true,3600)}
+function setTheme(){document.documentElement.dataset.theme=theme;document.documentElement.dataset.publicTheme=theme;let dark=theme==="dark";$("themeBtn").setAttribute("aria-pressed",String(dark));$("themeBtn").setAttribute("aria-label",dark?"Cambiar a modo claro":"Cambiar a modo oscuro");$("themeBtn").title=dark?"Modo claro":"Modo oscuro";try{localStorage.setItem(THEME_KEY,theme)}catch{}}
+
+const isSupport=()=>db?.access?.support===true,canEdit=d=>isSupport()||db?.access?.deps?.includes(d)===true,canAny=()=>isSupport()||!!db?.access?.deps?.length;
+function responsible(dep){return db?.owners?.[dep]?.id||""}
+function setData(data){
+ if(!data||!Array.isArray(data.bienes)||!Array.isArray(data.dep)||!Array.isArray(data.traslados)||!data.access||!Number.isInteger(data.revision))throw Error("La respuesta del inventario no es válida.");
+ db=data;DEP=data.dep;role=data.role;
+}
+async function api(action,payload={},op,revision){
+ const profile=window.portalUsuario,user=getAuth().currentUser;
+ if(!profile||!user||document.body.hasAttribute("data-sesion-bloqueada")||!portalLabels[profile.rol])throw Error("La sesión institucional no está disponible.");
+ if(!BACKEND.startsWith("https://script.google.com/"))throw Error("El servicio de inventario aún no fue habilitado.");
+ const [idToken,appCheckToken]=await Promise.all([user.getIdToken(),window.obtenerTokenAppCheckPortal()]);
+ const resp=await fetch(BACKEND,{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify({action,role:profile.rol,idToken,appCheckToken,payload,op,revision}),cache:"no-store",credentials:"omit",redirect:"follow"});
+ if(!resp.ok)throw Error("No se pudo conectar al inventario.");
+ const result=await resp.json();
+ if(getAuth().currentUser?.uid!==user.uid||window.portalUsuario?.rol!==profile.rol||document.body.hasAttribute("data-sesion-bloqueada"))throw Error("La sesión institucional cambió. Volvé a ingresar.");
+ if(!result.ok)throw Error(result.error||"No se pudo completar la operación.");
+ return result;
+}
+function setBusy(value){
+ busy=value;$("refreshBtn").disabled=value;
+ for(const el of $("overlay").querySelectorAll("button,input,select,textarea")){if(value){if(!el.disabled){el.disabled=true;el.dataset.invDisabled="1"}}else if(el.dataset.invDisabled){el.disabled=false;delete el.dataset.invDisabled}}
+ $("content").setAttribute("aria-busy",String(value));
+}
+async function refresh(){
+ if(busy)return;setBusy(true);$("loadStatus").textContent="Consultando inventario…";
+ try{const res=await api("listar");setData(res.data);needsRefresh=false;render();$("loadStatus").textContent=db.name+" · Inventario actualizado";}
+ catch(e){db=null;DEP=[];$("tabs").innerHTML="";$("content").innerHTML='<section class="panel"><p class="error" role="alert">'+esc(e.message)+'</p><p>Verificá la conexión e intentá actualizar el inventario.</p></section>';$("scopeText").textContent="Inventario no disponible";$("loadStatus").textContent="Consulta no disponible";}
+ finally{setBusy(false)}
+}
+async function mutate(action,payload,message,after){
+ if(busy)return;
+ if(needsRefresh)return formError("Actualizá el inventario antes de volver a realizar cambios.");
+ setBusy(true);
+ try{const res=await api(action,payload,crypto.randomUUID(),db.revision);setData(res.data);if(after)after();setBusy(false);closeModal();render();notify(message);$("loadStatus").textContent=db.name+" · Inventario actualizado";}
+ catch(e){needsRefresh=true;formError(e.message+" Cerrá este formulario y actualizá el inventario antes de intentar otra vez.");}
+ finally{setBusy(false)}
+}
+
+const pending=b=>db.traslados.find(t=>t.origin===b.id&&t.status==="Pendiente"), getB=id=>db.bienes.find(b=>b.id===id);
+function nextNumber(dep){return Math.max(0,...db.bienes.filter(x=>x.dep===dep).map(x=>x.n))+1}
+function opt(v,l,selected){return '<option value="'+esc(v)+'"'+(v===selected?' selected':'')+'>'+esc(l)+'</option>'}
+function selectDeps(selected,allowed=DEP,blank="Todas las dependencias"){return (blank===null?"":opt("",blank,selected))+allowed.map(([id,label])=>opt(id,label,selected)).join("")}
+function badge(status){const c={"Activo":"good","Trasladado":"blue","Baja":"bad","Pendiente":"warn","Aceptado":"good","Rechazado":"bad","Cancelado":"muted","Excelente":"good","Muy Bueno":"good","Bueno":"blue","Regular":"warn","Malo":"bad","No Corresponde":"muted"}[status]||"muted";return '<span class="badge '+c+'">'+esc(status)+'</span>'}
+function btn(label,action,id="",cls=""){return '<button type="button" class="btn '+cls+'" data-act="'+esc(action)+'" data-id="'+esc(id)+'">'+esc(label)+'</button>'}
+function refreshNav(){
+ $("portalName").textContent=portalLabels[role]||"Portal Institucional";
+ $("backPortal").href="../"+(portalPaths[role]||"login.html")+"/";
+
+ $("scopeText").textContent=isSupport()?"Acceso total a todas las dependencias":canAny()?"Edición: "+(db.access.deps||[]).map(nameDep).join(", ")+" · Consulta global":"Consulta global · Solo lectura · Traslados por correo a Soporte";
+ let tabs=[["inventory","Inventario"],["transfers","Traslados"+(db.traslados.some(t=>t.status==="Pendiente")?" ("+db.traslados.filter(t=>t.status==="Pendiente").length+")":"")],...(isSupport()?[["permissions","Permisos"],["catalogs","Catálogos"]]:[])];
+ if(!tabs.some(t=>t[0]===tab))tab="inventory";
+ $("tabs").innerHTML=tabs.map(([id,label])=>'<button class="tab '+(id===tab?"active":"")+'" data-act="tab" data-id="'+id+'" type="button">'+esc(label)+'</button>').join("");
+}
+function render(){refreshNav(); if(tab==="inventory")renderInventory(); else if(tab==="transfers")renderTransfers();else if(tab==="permissions")renderPermissions();else renderCatalogs()}
+function inventoryRows(){return db.bienes.filter(b=>(!filters.dep||b.dep===filters.dep)&&(!filters.condition||b.condition===filters.condition)&&(!filters.status||b.state===filters.status)&&(!filters.q||normalized([code(b),b.desc,nameDep(b.dep),b.observations,b.procedencia,...Object.values(b.spec)].join(" ")).includes(normalized(filters.q)))).sort((a,b)=>nameDep(a.dep).localeCompare(nameDep(b.dep),"es",{numeric:true})||a.n-b.n)}
+function renderInventory(){
+ const active=db.bienes.filter(b=>b.state==="Activo").length,transferred=db.bienes.filter(b=>b.state==="Trasladado").length,closed=db.bienes.filter(b=>b.state==="Baja").length,requests=db.traslados.filter(t=>t.status==="Pendiente").length;
+ $("content").innerHTML='<div class="stats">'+[[active,"Bienes activos","Inventario vigente","▪"],[requests,"Traslados pendientes","A la espera de recepción","↔"],[transferred,"Registros trasladados","Historial conservado","✓"],[closed,"Bajas definitivas","Historial conservado","−"]].map(([v,l,n,i])=>'<div class="stat"><div class="stat-label">'+l+'<span class="stat-icon">'+i+'</span></div><strong>'+v+'</strong><small>'+n+'</small></div>').join("")+'</div><section class="panel"><div class="toolbar"><div><h3>Bienes registrados</h3><p class="subtle">Consulta por dependencia, código o descripción.</p></div><div class="buttons">'+(canAny()?btn("+ Alta de bien","new","","primary"):"")+btn("Exportar CSV","export")+btn("Exportar PDF","export-pdf")+'</div></div><div class="filters"><div class="field"><label for="q">Buscar</label><input id="q" value="'+esc(filters.q)+'" placeholder="Número, descripción, marca…"></div><div class="field"><label for="dep">Dependencia</label><select id="dep">'+selectDeps(filters.dep)+'</select></div><div class="field"><label for="condition">Conservación</label><select id="condition">'+opt("","Todos",filters.condition)+STATES.map(s=>opt(s,s,filters.condition)).join("")+'</select></div><div class="field"><label for="status">Situación</label><select id="status">'+["Activo","Trasladado","Baja",""].map(s=>opt(s,s||"Todas",filters.status)).join("")+'</select></div></div><div id="tableResult"></div></section>';
+ for(const k of ["dep","condition","status"])$(k).addEventListener("change",e=>{filters[k]=e.target.value;page=1;renderTable()});
+ $("q").addEventListener("input",e=>{filters.q=e.target.value;page=1;renderTable()});renderTable();
+}
+function renderTable(){
+ const rows=inventoryRows(),pages=Math.max(1,Math.ceil(rows.length/PAGE));page=Math.min(page,pages);
+ const data=rows.slice((page-1)*PAGE,page*PAGE);
+ $("tableResult").innerHTML=(data.length?'<div class="table-wrap"><table class="table"><thead><tr><th>Número de pieza</th><th>Descripción</th><th>Ubicación</th><th>Conservación</th><th>Situación</th><th>Etiq.</th><th>Acciones</th></tr></thead><tbody>'+data.map(b=>'<tr><td data-label="Número de pieza"><span class="code">'+esc(code(b))+'</span></td><td data-label="Descripción"><span class="desc">'+esc(b.desc)+'</span><span class="secondary">'+esc((b.observations||"").slice(0,84))+(b.observations.length>84?"…":"")+'</span></td><td data-label="Ubicación">'+esc(nameDep(b.dep))+'</td><td data-label="Conservación">'+badge(b.condition)+'</td><td data-label="Situación">'+badge(b.state)+(pending(b)?'<span class="secondary">Traslado pendiente</span>':"")+'</td><td data-label="Etiquetado">'+(b.verified?'<span class="badge good">✓ Sí</span>':'<span class="badge muted">No</span>')+'</td><td data-label="Acciones"><div class="row-actions">'+btn("Ver","view",b.id,"small")+(canEdit(b.dep)&&b.state==="Activo"&&!pending(b)?btn("Editar","edit",b.id,"small")+btn("Trasladar","transfer",b.id,"small"): "")+'</div></td></tr>').join("")+'</tbody></table></div>':'<div class="empty">No se encontraron registros para los filtros seleccionados.</div>')+'<div class="foot"><span>'+rows.length+' registro'+(rows.length===1?"":"s")+' · Página '+page+' de '+pages+'</span><div class="buttons">'+(pages>1?'<button class="btn small" data-act="prev" '+(page===1?"disabled":"")+'>Anterior</button><button class="btn small" data-act="next" '+(page===pages?"disabled":"")+'>Siguiente</button>':"")+'</div></div>';
+}
+function renderTransfers(){
+ const items=[...db.traslados].sort((a,b)=>b.created.localeCompare(a.created));
+ $("content").innerHTML='<section class="panel"><div class="toolbar"><div><h3>Solicitudes de traslado</h3><p class="subtle">El registro de origen se conserva. El nuevo número se asigna al aceptar.</p></div></div>'+(items.length?items.map(t=>{let b=getB(t.origin),dest=getB(t.destination);return '<div class="transfer-card"><div><div class="buttons">'+badge(t.status)+'<strong>'+esc(b?.desc||"Bien")+'</strong></div><div class="route"><span><span class="code">'+esc(b?code(b):"")+'</span> · '+esc(nameDep(t.from))+'</span><span class="arrow">→</span><span><strong>'+esc(nameDep(t.to))+'</strong>'+(dest?' · <span class="code">'+esc(code(dest))+'</span>':"")+'</span></div><p class="subtle">'+esc(t.reason)+' · Solicitado por '+esc(roleName(t.by))+' · '+fmt(t.created)+'</p>'+(t.completed?'<p class="subtle">Resuelto por '+esc(roleName(t.completedBy))+' · '+fmt(t.completed)+'</p>':"")+'</div><div class="buttons">'+(t.status==="Pendiente"&&canEdit(t.to)?btn("Aceptar","accept",t.id,"green")+btn("Rechazar","reject",t.id,"danger"):"")+(t.status==="Pendiente"&&canEdit(t.from)?btn("Cancelar solicitud","cancel-transfer",t.id,"small"):"")+(b?btn("Ver origen","view",b.id,"small"):"")+(dest?btn("Ver destino","view",dest.id,"small"):"")+'</div></div>'}).join(""):'<div class="empty">No hay solicitudes de traslado. Seleccioná un bien activo para iniciar una.</div>')+'</section>';
+}
+function renderPermissions(){
+ if(!isSupport())return;
+ $("content").innerHTML='<section class="panel"><div class="toolbar"><div><h3>Responsable de inventario por dependencia</h3><p class="subtle">Cada dependencia admite un único docente responsable. Un mismo docente puede tener varias dependencias.</p></div></div><div class="field" style="max-width:420px;margin-bottom:14px"><label for="ownerFilter">Buscar dependencia o responsable</label><input id="ownerFilter" value="'+esc(ownerFilter)+'" placeholder="Ej. AIC, Informática, Ana López"></div><div id="ownersResult"></div><div class="notice" style="margin:14px 0 0">Soporte mantiene acceso total. Los demás docentes pueden consultar los bienes; para trasladar uno no autorizado deben escribir a Soporte.</div></section>';
+ $("ownerFilter").addEventListener("input",e=>{ownerFilter=e.target.value;renderOwners()});renderOwners();
+}
+function renderOwners(){
+ let rows=DEP.filter(([dep,label])=>normalized([dep,label,roleName(responsible(dep))].join(" ")).includes(normalized(ownerFilter)));
+ $("ownersResult").innerHTML=rows.length?'<div class="table-wrap"><table class="table"><thead><tr><th>Dependencia</th><th>Responsable asignado</th><th>Acciones</th></tr></thead><tbody>'+rows.map(([d,n])=>{let owner=responsible(d);return '<tr><td data-label="Dependencia"><strong>'+esc(n)+'</strong><span class="secondary">'+esc(d)+'</span></td><td data-label="Responsable">'+(owner?'<span class="badge blue">'+esc(roleName(owner))+'</span>':'<span class="badge muted">Sin responsable</span>')+'</td><td>'+btn(owner?"Cambiar responsable":"Asignar responsable","permission",d,"small")+'</td></tr>'}).join("")+'</tbody></table></div>':'<div class="empty">No se encontraron dependencias.</div>';
+}
+function renderCatalogs(){
+ if(!isSupport())return;
+ $("content").innerHTML='<div class="columns">'+[["descripcion","Descripciones"],["procedencia","Procedencias"]].map(([key,title])=>'<section class="panel"><div class="toolbar"><h3>'+title+'</h3>'+btn("+ Agregar","catalog",key,"small primary")+'</div><div class="cataloglist">'+db.catalog[key].map(s=>'<span class="badge blue">'+esc(s)+'</span>').join("")+'</div></section>').join("")+'</div><section class="panel"><h3>Dependencias</h3><div class="cataloglist">'+DEP.map(([d,n])=>'<span class="badge muted">'+esc(n)+" · "+esc(d)+'</span>').join("")+'</div><h3>Estados de conservación</h3><div class="cataloglist">'+STATES.map(badge).join("")+'</div></section>';
+}
+function openModal(title,body,footer){focusBefore=document.activeElement;$("modalTitle").textContent=title;$("modalBody").innerHTML=body;$("modalFooter").innerHTML=footer;$("overlay").hidden=false;document.body.style.overflow="hidden";$("overlay").querySelector(".modal").focus()}
+function closeModal(){if(busy||$("overlay").hidden)return;$("overlay").hidden=true;document.body.style.overflow="";if(focusBefore?.isConnected)focusBefore.focus()}
+function field(label,name,val="",type="text",full=false,required=false){return '<div class="field '+(full?"full":"")+'"><label for="f_'+name+'">'+esc(label)+'</label><input id="f_'+name+'" name="'+name+'" type="'+type+'" value="'+esc(val)+'" '+(required?"required":"")+'></div>'}
+function dropdown(label,name,options,selected,blank="Seleccionar",required=false){return '<div class="field"><label for="f_'+name+'">'+esc(label)+'</label><select id="f_'+name+'" name="'+name+'" '+(required?"required":"")+'>'+(blank===null?"":opt("",blank,selected))+options.map(x=>Array.isArray(x)?opt(x[0],x[1],selected):opt(x,x,selected)).join("")+'</select></div>'}
+function isPC(desc){return /pc de escritorio|notebook|netbook|computadora/i.test(desc)}
+function showForm(id){
+ let b=id?getB(id):null;if(b&&(!canEdit(b.dep)||b.state!=="Activo"||pending(b)))return notify("No tenés permiso para editar este bien.",true);if(!b&&!canAny())return notify("Acceso de solo lectura.",true);
+ let allowed=DEP.filter(([d])=>canEdit(d)),def=b?.dep||(filters.dep&&canEdit(filters.dep)?filters.dep:allowed[0]?.[0]);let descOptions=[...new Set([...db.catalog.descripcion,...(b?[b.desc]:[])])].sort((a,b)=>a.localeCompare(b,"es"));let procOptions=[...new Set([...db.catalog.procedencia,...(b?.procedencia?[b.procedencia]:[])])].sort();
+ openModal(b?"Editar "+code(b):"Alta de bien",'<form id="assetForm"><div class="form-grid">'+(b?'<div class="field"><label>Número de pieza</label><input value="'+esc(code(b))+'" readonly></div>':dropdown("Dependencia","dep",allowed,def,null,true))+(!b?'<div class="field"><label>Número de pieza (automático)</label><input id="nextCode" readonly></div>':field("Ubicación","fixed",nameDep(def)))+dropdown("Descripción","desc",descOptions,b?.desc||"","Seleccionar",true)+dropdown("Estado de conservación","condition",STATES,b?.condition||"","Seleccionar",true)+field("Fecha de alta","alta",b?b.alta:month(),"month")+dropdown("Procedencia","procedencia",procOptions,b?.procedencia||"","Sin especificar")+field("Libro oficial · Tomo","tomo",b?.tomo||"")+field("Libro oficial · Folio","folio",b?.folio||"")+'<div class="full" id="tech-fields"></div><div class="field full"><label for="f_observations">Observaciones / aclaraciones</label><textarea id="f_observations" name="observations">'+esc(b?.observations||"")+'</textarea></div><label class="checkrow full"><input type="checkbox" name="verified" '+(b?.verified?"checked":"")+'> Verificado y etiquetado</label><div id="formError" class="error full" role="alert"></div></div></form>',btn("Cancelar","close")+ '<button class="btn primary" type="submit" form="assetForm">'+(b?"Guardar cambios":"Registrar bien")+'</button>');
+ if(b)$("f_fixed").readOnly=true;
+ let draft={...(b?.spec||{})}, capture=()=>{TECH.forEach((k,i)=>{let f=$("tech_"+i);if(f)draft[k]=f.value})};
+ function dynamic(){capture();let desc=$("f_desc").value;$("tech-fields").innerHTML=(isPC(desc)||Object.values(draft).some(Boolean))?'<div class="form-grid"><div class="form-section">Características técnicas</div>'+TECH.map((k,i)=>'<div class="field"><label for="tech_'+i+'">'+esc(k)+'</label><input id="tech_'+i+'" value="'+esc(draft[k]||"")+'"></div>').join("")+'</div>':''}
+ function updateCode(){if(!b){let d=$("f_dep").value;$("nextCode").value=code({dep:d,n:nextNumber(d)})}}
+ $("f_desc").addEventListener("change",dynamic);if(!b)$("f_dep").addEventListener("change",updateCode);dynamic();updateCode();
+ $("assetForm").addEventListener("submit",e=>{e.preventDefault();let f=new FormData(e.currentTarget),dep=b?b.dep:f.get("dep");if(!canEdit(dep)||b&&(b.state!=="Activo"||pending(b)))return formError("No tenés permiso para esta operación.");let desc=f.get("desc"),condition=f.get("condition");if(!desc||!condition)return formError("Completá descripción y conservación.");capture();let values={desc,condition,alta:f.get("alta"),procedencia:f.get("procedencia"),tomo:f.get("tomo").trim(),folio:f.get("folio").trim(),observations:f.get("observations").trim(),verified:f.has("verified"),spec:Object.fromEntries(Object.entries(draft).filter(([,v])=>String(v).trim()))};
+ mutate(b?"editar":"alta",b?{id:b.id,values}:{dep,values},b?"Cambios guardados.":"Bien registrado correctamente.",()=>{if(!b){filters={q:"",dep,condition:"",status:"Activo"};page=1}});});
+}
+function formError(s){const el=$("formError");if(el)el.textContent=s;else if(!$("overlay").hidden){$("modalBody").insertAdjacentHTML("beforeend",'<p class="error" role="alert">'+esc(s)+'</p>')}else notify(s,true)}
+function detailItem(label,value){return '<div><dt>'+esc(label)+'</dt><dd>'+esc(value||"—")+'</dd></div>'}
+function showDetail(id){
+ let b=getB(id);if(!b)return;let linked=db.bienes.filter(x=>x.assetId===b.assetId&&x.id!==b.id);let editing=canEdit(b.dep)&&b.state==="Activo"&&!pending(b);
+ openModal(code(b)+' · '+b.desc,'<div class="buttons" style="margin-bottom:14px">'+badge(b.state)+badge(b.condition)+(pending(b)?badge("Pendiente"):"")+'</div><dl class="detail-grid">'+detailItem("Ubicación",nameDep(b.dep))+detailItem("Fecha de alta",(b.alta?fmtMonth(b.alta):b.altaOriginal||"—"))+detailItem("Procedencia",b.procedencia)+detailItem("Libro oficial",b.tomo||b.folio?"Tomo "+(b.tomo||"—")+" · Folio "+(b.folio||"—"):"—")+detailItem("Verificado y etiquetado",b.verified?"Sí":"No")+detailItem("Fecha de baja",(b.baja?fmt(b.baja):b.bajaOriginal||"—"))+Object.entries(b.spec).map(([k,v])=>detailItem(k,v)).join("")+'<div class="full"><dt>Observaciones / aclaraciones</dt><dd>'+esc(b.observations||"—")+'</dd></div></dl>'+(linked.length?'<h4>Registros vinculados</h4><div class="buttons">'+linked.map(x=>btn(code(x)+" · "+x.state,"view",x.id,"small")).join("")+'</div>':"")+'<h4>Historial</h4><div class="history">'+[...b.history].reverse().map(h=>'<p><strong>'+esc(fmt(h.at))+' · '+esc(roleName(h.by))+'</strong><br>'+esc(h.text)+'</p>').join("")+'</div>',btn("Cerrar","close")+(editing?btn("Registrar baja","retire",b.id,"danger")+btn("Trasladar","transfer",b.id)+btn("Editar","edit",b.id,"primary"):""));
+ if(!canEdit(b.dep)&&b.state==="Activo")$("modalBody").insertAdjacentHTML("beforeend",'<div class="notice" style="margin:14px 0 0">Para solicitar el traslado de este bien, escribí por correo a <a href="mailto:soportetecnico.tec495@gmail.com">Soporte</a>.</div>');
+}
+function transferModal(id){
+ let b=getB(id);if(!b||!canEdit(b.dep)||b.state!=="Activo"||pending(b))return notify("No está autorizado el traslado.",true);
+ openModal("Trasladar "+code(b),'<div class="notice">Origen: '+esc(nameDep(b.dep))+' · '+esc(b.desc)+'. El registro original se conservará.</div><form id="transferForm"><div class="form-grid"><div class="field full"><label for="destination">Dependencia de destino</label><select id="destination" required>'+selectDeps("",DEP.filter(([d])=>d!==b.dep),"Seleccionar destino")+'</select></div><div class="field full"><label for="reason">Motivo / observaciones</label><textarea id="reason" required placeholder="Motivo del traslado"></textarea></div>'+(isSupport()?'<label class="checkrow full"><input id="direct" type="checkbox"> Confirmar recepción directamente como Soporte</label>':"")+'<div id="formError" class="error full"></div></div></form>',btn("Cancelar","close")+'<button class="btn primary" type="submit" form="transferForm">Registrar traslado</button>');
+ $("transferForm").addEventListener("submit",e=>{e.preventDefault();let to=$("destination").value,reason=$("reason").value.trim();if(!DEP.some(([d])=>d===to)||to===b.dep||!reason||!canEdit(b.dep)||pending(b)||b.state!=="Activo")return formError("Verificá el destino, el motivo y la autorización.");let direct=!!(isSupport()&&$("direct")?.checked);mutate("solicitar",{id:b.id,to,reason,direct},direct?"Traslado completado.":"Solicitud registrada. Pendiente de aceptación.",()=>{tab="transfers"});});
+}
+function resolveTransfer(id,action){
+ let t=db.traslados.find(x=>x.id===id);if(!t||t.status!=="Pendiente")return notify("La solicitud ya no está pendiente.",true);
+ let allowed=action==="cancel-transfer"?canEdit(t.from):canEdit(t.to);if(!allowed)return notify("Acción no autorizada.",true);
+ let label=action==="accept"?"Aceptar recepción":action==="reject"?"Rechazar traslado":"Cancelar solicitud";
+ openModal(label,'<p>'+esc(getB(t.origin)?.desc||"Bien")+' · '+esc(nameDep(t.from))+' → '+esc(nameDep(t.to))+'</p><p class="subtle">'+(action==="accept"?"Se conservará el registro de origen y se generará "+esc(code({dep:t.to,n:nextNumber(t.to)}))+".":"El bien permanecerá activo en la dependencia de origen.")+'</p>',btn("Volver","close")+btn(label,"resolve",id+"|"+action,action==="accept"?"primary":"danger"));
+}
+function retireModal(id){
+ let b=getB(id);if(!b||!canEdit(b.dep)||b.state!=="Activo"||pending(b))return notify("No está autorizada la baja.",true);
+ openModal("Registrar baja · "+code(b),'<div class="notice">Esta acción conserva el registro y no reutiliza su número.</div><form id="retireForm"><div class="form-grid">'+field("Fecha de baja","date",today(),"date",true,true)+'<div class="field full"><label for="retireReason">Motivo de baja</label><textarea id="retireReason" required></textarea></div><div id="formError" class="error full"></div></div></form>',btn("Cancelar","close")+'<button class="btn danger" type="submit" form="retireForm">Confirmar baja</button>');
+ $("retireForm").addEventListener("submit",e=>{e.preventDefault();let reason=$("retireReason").value.trim(),date=$("f_date").value;if(!reason||!date||!canEdit(b.dep)||b.state!=="Activo"||pending(b))return formError("Completá el motivo y verificá la autorización.");mutate("baja",{id:b.id,reason,date},"Baja conservada en el historial.");});
+}
+async function permissionModal(dep){
+ if(!isSupport()||!DEP.some(([d])=>d===dep)||busy)return;
+ const current=responsible(dep);setBusy(true);
+ try{const res=await api("docentes");ELIGIBLE=res.teachers||[];if(current&&!ELIGIBLE.some(r=>r.id===current))ELIGIBLE.push({id:current,name:(db.owners[dep]?.name||current)+" (responsable actual)"});
+ setBusy(false);
+ openModal("Responsable de "+nameDep(dep),'<p class="subtle">Seleccioná una cuenta de docente de taller. La asignación sustituye al responsable anterior, si existe.</p><form id="permForm"><div class="field"><label for="teacher">Docente responsable</label><select id="teacher" name="teacher">'+opt("","Sin responsable",current)+ELIGIBLE.map(r=>opt(r.id,r.name+" · "+r.id,current)).join("")+'</select></div><div id="formError" class="error"></div></form>',btn("Cancelar","close")+'<button class="btn primary" type="submit" form="permForm">Guardar responsable</button>');
+ $("permForm").addEventListener("submit",e=>{e.preventDefault();mutate("permiso",{dep,teacher:$("teacher").value},"Responsable actualizado.");});
+ }catch(e){notify(e.message,true)}finally{setBusy(false)}
+}
+function catalogModal(id){
+ if(!isSupport()||!["descripcion","procedencia"].includes(id))return;
+ openModal("Agregar "+(id==="descripcion"?"descripción":"procedencia"),'<form id="catalogForm">'+field("Nuevo valor","value","","text",true,true)+'<div id="formError" class="error"></div></form>',btn("Cancelar","close")+'<button class="btn primary" type="submit" form="catalogForm">Agregar</button>');
+ $("catalogForm").addEventListener("submit",e=>{e.preventDefault();let v=$("f_value").value.trim();if(!isSupport()||!v)return formError("Ingresá un valor.");if(db.catalog[id].some(x=>normalized(x)===normalized(v)))return formError("El valor ya existe.");mutate("catalogo",{key:id,value:v},"Catálogo actualizado.");});
+}
+function printReportHTML(rows=inventoryRows()){
+ let filtersText=[filters.dep?"Dependencia: "+nameDep(filters.dep):"Todas las dependencias",filters.condition?"Conservación: "+filters.condition:"Toda conservación",filters.status?"Situación: "+filters.status:"Todas las situaciones",filters.q?"Búsqueda: "+filters.q:""].filter(Boolean).join(" · ");
+ let logo=document.querySelector(".brand img")?.getAttribute("src")||"";
+ const headers=["Número de pieza","Descripción","Ubicación","Conservación / situación","Alta / baja","Procedencia","Libro oficial","Verif. / etiq.","Observaciones y características"];
+ const widths=[10,12,12,11,10,9,8,7,21];
+ const rowsHTML=rows.map(b=>{let specs=Object.entries(b.spec||{}).filter(([,v])=>v).map(([k,v])=>k+": "+v).join("\n"), data=[code(b),b.desc,nameDep(b.dep),b.condition+" / "+b.state,(b.alta?fmtMonth(b.alta):b.altaOriginal||"—")+((b.baja||b.bajaOriginal)?" / "+(b.baja?fmt(b.baja):b.bajaOriginal):""),b.procedencia,b.tomo||b.folio?"Tomo "+(b.tomo||"—")+" · Folio "+(b.folio||"—"):"",b.verified?"Sí":"No",[b.observations,specs].filter(Boolean).join("\n")];return "<tr>"+data.map(v=>"<td>"+esc(v||"—").replace(/\n/g,"<br>")+"</td>").join("")+"</tr>"}).join("");
+ let date=new Intl.DateTimeFormat("es-AR",{dateStyle:"medium",timeStyle:"short",timeZone:"America/Argentina/Buenos_Aires"}).format(new Date());
+ return '<div class="print-header">'+(logo?'<img src="'+esc(logo)+'" alt="Escudo institucional">':"")+'<div><h1>E.E.T.P. N° 495 «Malvinas Argentinas»</h1><p>Inventario institucional</p></div></div><p class="print-meta">'+esc(filtersText)+'</p><p class="print-meta"><strong>'+rows.length+' registro'+(rows.length===1?"":"s")+'</strong> · Emitido: '+esc(date)+'</p><table><colgroup>'+widths.map(w=>'<col style="width:'+w+'%">').join("")+'</colgroup><thead><tr>'+headers.map(h=>'<th>'+esc(h)+'</th>').join("")+'</tr></thead><tbody>'+(rowsHTML||'<tr><td colspan="9">No se encontraron bienes para los filtros seleccionados.</td></tr>')+'</tbody></table><p class="print-foot">Inventario institucional · Integración de prueba</p>';
+}
+function endPrinting(){document.body.classList.remove("printing-inventory");$("printReport").innerHTML=""}
+function exportPDF(){
+ $("printReport").innerHTML=printReportHTML();document.body.classList.add("printing-inventory");
+ try{window.print()}catch{endPrinting();notify("No se pudo abrir la impresión. Intentá nuevamente.",true)}
+}
+window.addEventListener("afterprint",endPrinting);
+function exportCSV(){const rows=inventoryRows(),csvcell=v=>{let s=String(v??"");if(/^[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};let data=[["Número de pieza","Descripción","Ubicación","Estado","Situación","Fecha alta","Procedencia","Tomo","Folio","Observaciones","Fecha baja","Verif/Etiq",...TECH],...rows.map(b=>[code(b),b.desc,nameDep(b.dep),b.condition,b.state,b.alta||b.altaOriginal,b.procedencia,b.tomo,b.folio,b.observations,b.baja||b.bajaOriginal,b.verified?"Sí":"No",...TECH.map(k=>b.spec[k]||"")])].map(r=>r.map(csvcell).join(";")).join("\r\n");let url=URL.createObjectURL(new Blob(["\ufeff"+data],{type:"text/csv;charset=utf-8"})),a=document.createElement("a");a.href=url;a.download="Inventario-EETP495.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);notify("Archivo CSV generado.");}
+$("themeBtn").addEventListener("click",()=>{theme=theme==="dark"?"light":"dark";setTheme()});
+$("refreshBtn").addEventListener("click",refresh);
+document.addEventListener("click",e=>{let el=e.target.closest("[data-act]");if(!el||el.disabled||busy)return;if(el.dataset.act==="close"){closeModal();return}if(!db)return;let a=el.dataset.act,id=el.dataset.id||"";
+
+ switch(a){case"tab":tab=id;render();break;case"prev":page--;renderTable();break;case"next":page++;renderTable();break;case"new":showForm();break;case"edit":showForm(id);break;case"view":showDetail(id);break;case"transfer":transferModal(id);break;case"retire":retireModal(id);break;case"accept":case"reject":case"cancel-transfer":resolveTransfer(id,a);break;case"resolve":{let [tid,act]=id.split("|");if(!["accept","reject","cancel-transfer"].includes(act))break;mutate(act,{id:tid},"Solicitud actualizada.",()=>{tab="transfers"});break}case"permission":permissionModal(id);break;case"catalog":catalogModal(id);break;case"export":exportCSV();break;case"export-pdf":exportPDF();break;case"close":closeModal();break;}
+});
+document.addEventListener("keydown",e=>{if($("overlay").hidden)return;if(e.key==="Escape"){closeModal();return}if(e.key==="Tab"){const list=[...$("overlay").querySelectorAll("button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex='0']")].filter(x=>x.offsetParent!==null);if(!list.length)return;let first=list[0],last=list.at(-1);if(e.shiftKey&&(document.activeElement===first||document.activeElement===$("overlay").querySelector(".modal"))){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}});
+
+setTheme();
+function start(){
+ if(started)return;started=true;
+ const profile=window.portalUsuario;role=profile?.rol||"";
+ $("portalName").textContent=portalLabels[role]||"Portal Institucional";
+ $("backPortal").href="../"+(portalPaths[role]||"gestion")+"/";
+ onAuthStateChanged(getAuth(),user=>{if(!user){db=null;DEP=[];ELIGIBLE=[];$("content").innerHTML="";$("tabs").innerHTML="";$("loadStatus").textContent="Sesión finalizada";closeModal();}});
+ if(document.body.hasAttribute("data-sesion-bloqueada")){const observer=new MutationObserver(()=>{if(!document.body.hasAttribute("data-sesion-bloqueada")){observer.disconnect();refresh()}});observer.observe(document.body,{attributes:true,attributeFilter:["data-sesion-bloqueada"]});}else refresh();
+}
+window.addEventListener("portalUsuarioListo",start);
+if(window.portalUsuario&&!document.body.hasAttribute("data-sesion-bloqueada"))start();

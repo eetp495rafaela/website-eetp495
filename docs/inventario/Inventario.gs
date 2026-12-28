@@ -1,0 +1,267 @@
+/** Inventario institucional E.E.T.P. N° 495. Apps Script privado, v1.
+ * Ejecutar inicializarInventario únicamente desde la cuenta de Soporte.
+ * Almacenamiento privado en Sheets: base inmutable + eventos de una fila,
+ * no se escriben datos de inventario en Firestore ni se modifica el origen.
+ */
+const INV_VERSION = "2026-12-28-INVENTARIO-1";
+const INV_ORIGEN = "CONFIGURAR_ID_PLANILLA_ORIGEN"; // El ID real solo reside en Apps Script.
+const INV_PROJECT = "portal-institucional-eet-fa5c7";
+const INV_KEY = "AIzaSyAARktrOpu-Rz683q4RxTK2h1nmkUaUbuA"; // clave pública del cliente Firebase
+const INV_TZ = "America/Argentina/Buenos_Aires";
+const INV_STATES = ["Excelente","Muy Bueno","Bueno","Regular","Malo","No Corresponde","Sin especificar"];
+const INV_TECH = ["Marca / modelo","Gabinete","Motherboard","Monitor","Disco rígido","Memoria RAM","Microprocesador","Tipo de sistema","Sistema operativo","Teclado","Mouse","Parlantes"];
+const INV_ROLES = ["SOPORTE","DOCENTE","DOCENTE_APOYO","DIRECCION","SECRETARIA","PRECEPTORIA","ASISTENTE_ADMINISTRATIVO"];
+const invText_ = v => String(v == null ? "" : v).trim();
+const invNorm_ = v => invText_(v).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+const invCode_ = b => b.dep+" - "+String(b.n).padStart(4,"0");
+const invNow_ = () => new Date().toISOString();
+const invToday_ = () => Utilities.formatDate(new Date(), INV_TZ, "yyyy-MM-dd");
+function invAssert_(ok,message){ if(!ok) throw new Error(message); }
+function invJson_(v){return ContentService.createTextOutput(JSON.stringify(v)).setMimeType(ContentService.MimeType.JSON);}
+function doGet(){return invJson_({ok:true,version:INV_VERSION});}
+function invDate_(raw,v,month){
+  if(raw instanceof Date&&!isNaN(raw.getTime())) return Utilities.formatDate(raw,INV_TZ,month?"yyyy-MM":"yyyy-MM-dd");
+  let s=invText_(v), m=s.match(/^(\d{4})[-/](\d{1,2})(?:[-/](\d{1,2}))?$/);
+  if(!m){let n=s.match(/^(\d{1,2})[-/](\d{4})$/);if(n)m=[s,n[2],n[1],undefined];}
+  if(!m){let n=s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);if(n)m=[s,n[3],n[2],n[1]];}
+  if(!m||+m[2]<1||+m[2]>12||(!month&&!m[3]))return "";
+  const result=m[1]+"-"+String(m[2]).padStart(2,"0");
+  const date=result+"-"+String(m[3]||1).padStart(2,"0");
+  return invValidDate_(date)?(month?result:date):"";
+}
+function invValidDate_(s){return /^\d{4}-\d{2}-\d{2}$/.test(s)&&!isNaN(new Date(s+"T00:00:00Z").getTime())&&new Date(s+"T00:00:00Z").toISOString().slice(0,10)===s;}
+function invSource_(){
+  const source=SpreadsheetApp.openById(INV_ORIGEN), rub=source.getSheetByName("RÚBRICAS");
+  invAssert_(rub,"No se encontró RÚBRICAS.");
+  const rr=rub.getRange(1,1,Math.max(2,rub.getLastRow()),6).getDisplayValues().slice(1);
+  const dep=[],catalog={descripcion:[],procedencia:[]};
+  const unique=(a,v)=>{if(v&&!a.includes(v))a.push(v);};
+  for(const r of rr){let m=invText_(r[1]).match(/^(.*)\s-\s([^\s]+)$/);if(m&&!dep.some(d=>d[0]===m[2]))dep.push([m[2],m[1].trim()]);unique(catalog.descripcion,invText_(r[0]));unique(catalog.procedencia,invText_(r[5]));}
+  const records=[], codes=new Set(), stamp=invNow_(), originals=[];
+  for(const sh of source.getSheets()){
+    if(sh.getName()==="RÚBRICAS"||sh.isSheetHidden())continue;
+    if(sh.getLastRow()<3)continue;
+    const range=sh.getRange(1,1,sh.getLastRow(),sh.getLastColumn()), vals=range.getDisplayValues(), raw=range.getValues();
+    if(invNorm_(vals[0][0])!=="numero de pieza"||invNorm_(vals[0][2])!=="descripcion")continue;
+    const h=vals[0].map(invNorm_), obs=h.findIndex(x=>x.startsWith("observaciones")), baja=h.findIndex(x=>x.startsWith("fecha de baja")), ver=h.findIndex(x=>x.startsWith("verif"));
+    const specKeys={"marca":"Marca / modelo","marca/modelo":"Marca / modelo","gabinete":"Gabinete","motherboard":"Motherboard","monitor":"Monitor","disco rigido":"Disco rígido","memoria ram":"Memoria RAM","microprocesador":"Microprocesador","tipo de sistema":"Tipo de sistema","sistema operativo":"Sistema operativo","teclado":"Teclado","mouse":"Mouse","parlantes":"Parlantes"};
+    for(let i=2;i<vals.length;i++){
+      const r=vals[i], desc=invText_(r[2]);if(!desc)continue;
+      let m=invText_(r[0]).match(/^([\w]+)\s*-\s*(\d+)$/), loc=invText_(r[5]).match(/\s-\s([^\s]+)$/);
+      const where=sh.getName()+" fila "+(i+1);
+      invAssert_(m&&loc&&m[1]===loc[1]&&dep.some(d=>d[0]===loc[1])&&/^\d+$/.test(invText_(r[1]))&&+m[2]===+r[1]&&+m[2]>0,"Numeración inválida: "+where);
+      const key=m[1].toUpperCase()+"-"+Number(m[2]);invAssert_(!codes.has(key),"Número duplicado: "+key);codes.add(key);
+      const id=Utilities.getUuid(), spec={};
+      for(let j=9;j<h.length;j++)if(specKeys[h[j]]&&invText_(r[j]))spec[specKeys[h[j]]]=invText_(r[j]);
+      const altaOriginal=invText_(r[3]), bajaOriginal=baja>=0?invText_(r[baja]):"";
+      const alta=invDate_(raw[i][3],altaOriginal,true), fechaBaja=baja>=0?invDate_(raw[i][baja],bajaOriginal,false):"";
+      const condition=invText_(r[6])||"Sin especificar";
+      invAssert_(INV_STATES.includes(condition),"Estado no reconocido en "+where);
+      const b={id,assetId:id,dep:m[1],n:+m[2],desc,condition,alta,altaOriginal,procedencia:invText_(r[4]),tomo:invText_(r[7]),folio:invText_(r[8]),observations:obs>=0?invText_(r[obs]):"",baja:fechaBaja,bajaOriginal,state:bajaOriginal?"Baja":"Activo",verified:ver>=0&&raw[i][ver]===true,spec,history:[{at:stamp,by:"Importación institucional",text:"Importado desde "+where+"; número original "+invText_(r[0])+"."}]};
+      records.push(b);originals.push([id,JSON.stringify({hoja:sh.getName(),fila:i+1,headers:vals[0],subheaders:vals[1],values:r})]);
+      unique(catalog.descripcion,desc);unique(catalog.procedencia,b.procedencia);
+    }
+  }
+  const summary={total:records.length,bajas:records.filter(b=>b.state==="Baja").length,sinEstado:records.filter(b=>b.condition==="Sin especificar").length,dependencias:dep.length};
+  invAssert_(summary.total===1060&&summary.bajas===58&&summary.sinEstado===42,"Origen cambiado respecto de la validación: "+JSON.stringify(summary));
+  return {records,originals,config:{dep,catalog},summary};
+}
+function diagnosticarInventario(){const s=invSource_();console.log(JSON.stringify(s.summary));return s.summary;}
+function invWrite_(sheet, rows){
+  if(sheet.getMaxRows()<rows.length)sheet.insertRowsAfter(sheet.getMaxRows(),rows.length-sheet.getMaxRows());
+  sheet.getRange(1,1,rows.length,rows[0].length).setNumberFormat("@").setValues(rows);
+  sheet.setFrozenRows(1);
+}
+function inicializarInventario(){
+  const lock=LockService.getScriptLock();lock.waitLock(30000);
+  try{
+    const props=PropertiesService.getScriptProperties();
+    if(props.getProperty("INV_STORE_ID")){const d=invRead_();console.log(JSON.stringify({yaInicializado:true,bienes:d.bienes.length,revision:d.revision}));return;}
+    invAssert_(!props.getProperty("INV_STORE_PENDIENTE"),"Existe una creación previa incompleta; revisar antes de repetir.");
+    const s=invSource_(), ss=SpreadsheetApp.create("Inventario Institucional E.E.T.P. N° 495 — Base privada");
+    props.setProperty("INV_STORE_PENDIENTE",ss.getId());
+    const cfg=ss.getSheets()[0];cfg.setName("CONFIG");
+    invWrite_(cfg,[["config_json"],[JSON.stringify(s.config)]]);
+    invWrite_(ss.insertSheet("BIENES_BASE"),[["registro_id","bien_json"],...s.records.map(b=>[b.id,JSON.stringify(b)])]);
+    invWrite_(ss.insertSheet("ORIGEN"),[["registro_id","snapshot_original_json"],...s.originals]);
+    invWrite_(ss.insertSheet("EVENTOS"),[["operacion_id","evento_json"]]);
+    SpreadsheetApp.flush();
+    invAssert_(ss.getSheetByName("BIENES_BASE").getLastRow()===1061,"Cantidad de registros persistidos inesperada.");
+    invAssert_(ss.getSheetByName("ORIGEN").getLastRow()===1061,"Cantidad de respaldos de origen inesperada.");
+    props.setProperty("INV_STORE_ID",ss.getId());props.deleteProperty("INV_STORE_PENDIENTE");
+    console.log(JSON.stringify({ok:true,...s.summary,id:ss.getId(),url:ss.getUrl()}));
+  }finally{lock.releaseLock();}
+}
+function invHttp_(url,options){
+  let res=UrlFetchApp.fetch(url,{...options,muteHttpExceptions:true});
+  invAssert_(res.getResponseCode()>=200&&res.getResponseCode()<300,"No se pudo validar la autorización institucional.");
+  return JSON.parse(res.getContentText());
+}
+function invUnwrap_(val){
+  if(!val)return null;
+  if("stringValue" in val)return val.stringValue;if("integerValue" in val)return Number(val.integerValue);
+  if("booleanValue" in val)return val.booleanValue;if("timestampValue" in val)return val.timestampValue;
+  if("arrayValue" in val)return (val.arrayValue.values||[]).map(invUnwrap_);
+  return null;
+}
+function invFields_(doc){return Object.fromEntries(Object.entries(doc.fields||{}).map(([k,v])=>[k,invUnwrap_(v)]));}
+function invFirestore_(a,path,body){
+  return invHttp_("https://firestore.googleapis.com/v1/projects/"+INV_PROJECT+"/databases/(default)/documents"+path,
+  {method:body?"post":"get",contentType:"application/json",headers:{Authorization:"Bearer "+a.token,"X-Firebase-AppCheck":a.appCheck},...(body?{payload:JSON.stringify(body)}:{})});
+}
+function invRoles_(profile){return [...new Set([profile.rol,...(Array.isArray(profile.roles)?profile.roles:[])].map(v=>invText_(v).toUpperCase()))];}
+function invProfileActive_(p){
+  if(p.estado!=="ACTIVO")return false;
+  return !p.fechaFinAcceso||(invValidDate_(p.fechaFinAcceso)&&p.fechaFinAcceso>=invToday_());
+}
+function invAuth_(req){
+  const token=invText_(req.idToken), appCheck=invText_(req.appCheckToken),role=invText_(req.role).toUpperCase();
+  invAssert_(token.length>100&&token.length<10000&&appCheck.length>50&&appCheck.length<10000&&INV_ROLES.includes(role),"Acceso no autorizado.");
+  const identity=invHttp_("https://identitytoolkit.googleapis.com/v1/accounts:lookup?key="+INV_KEY,{method:"post",contentType:"application/json",headers:{"X-Firebase-AppCheck":appCheck},payload:JSON.stringify({idToken:token})});
+  const u=identity.users&&identity.users[0];
+  invAssert_(u&&u.localId&&u.email&&u.emailVerified===true&&!u.disabled,"Cuenta no autorizada.");
+  // accounts:lookup valida el token; verificar además proyecto, identidad y revocación.
+  let claims;try{claims=JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(token.split(".")[1])).getDataAsString("UTF-8"));}catch{throw Error("Token inválido.");}
+  invAssert_(claims.aud===INV_PROJECT&&claims.iss==="https://securetoken.google.com/"+INV_PROJECT&&claims.sub===u.localId&&Number(claims.exp)>Date.now()/1000&&Number(claims.auth_time)>=Number(u.validSince||0),"Sesión inválida o revocada.");
+  const email=u.email.trim().toLowerCase(),a={uid:u.localId,email,token,appCheck,role};
+  const p=invFields_(invFirestore_(a,"/usuarios/"+encodeURIComponent(email)));
+  const roles=invRoles_(p);
+  invAssert_(invProfileActive_(p)&&(!roles.includes("ALUMNO"))&&(!roles.includes("DOCENTE_APOYO")||roles.every(r=>r==="DOCENTE_APOYO")),"Cuenta institucional no activa.");
+  invAssert_(roles.includes(role)||(role==="PRECEPTORIA"&&roles.includes("DOCENTE")),"Rol no autorizado."); // preceptoría temporal: misma consulta, nunca edición
+  a.name=p.nombreCompleto||email;return a;
+}
+function invQuery_(a,filters){
+  const q={from:[{collectionId:"asignaciones_docentes"}],where:filters.length===1?filters[0]:{compositeFilter:{op:"AND",filters}}};
+  return invFirestore_(a,":runQuery",{structuredQuery:q}).filter(x=>x.document).map(x=>invFields_(x.document));
+}
+function invFilter_(field,op,value){return {fieldFilter:{field:{fieldPath:field},op,value}};}
+function invCycle_(a){const d=invFields_(invFirestore_(a,"/configuracion_institucional/ciclo_lectivo"));invAssert_(Number.isInteger(d.cicloVigente),"Ciclo lectivo no disponible.");return d.cicloVigente;}
+function invWorkshop_(a,email){
+  const c=invCycle_(a);
+  const rows=invQuery_(a,[invFilter_("docenteCorreo","EQUAL",{stringValue:email}),invFilter_("estado","IN",{arrayValue:{values:[{stringValue:"ACTIVO"},{stringValue:"ACTIVA"}]}})]);
+  return rows.some(x=>x.espacioTipo==="TALLER"&&[c,c+1].includes(+x.cicloLectivo));
+}
+function invTeachers_(a){
+  invAssert_(a.role==="SOPORTE","Acción reservada a Soporte.");
+  const c=invCycle_(a), map=new Map(), rows=invQuery_(a,[invFilter_("espacioTipo","EQUAL",{stringValue:"TALLER"})]);
+  for(const r of rows)if(["ACTIVO","ACTIVA"].includes(r.estado)&&[c,c+1].includes(+r.cicloLectivo)&&r.docenteCorreo){
+    const email=invText_(r.docenteCorreo).toLowerCase();map.set(email,{id:email,name:invText_(r.docenteNombre)||email});
+  }
+  return [...map.values()].sort((x,y)=>x.name.localeCompare(y.name,"es"));
+}
+function invStore_(){
+  const id=PropertiesService.getScriptProperties().getProperty("INV_STORE_ID");
+  invAssert_(id,"Inventario pendiente de inicialización.");return SpreadsheetApp.openById(id);
+}
+function invRows_(sheet,n){const end=sheet.getLastRow();return end<2?[]:sheet.getRange(2,1,end-1,n).getValues();}
+function invRead_(){
+  const ss=invStore_(), config=JSON.parse(ss.getSheetByName("CONFIG").getRange("A2").getValue()), eventSheet=ss.getSheetByName("EVENTOS");
+  const d={dep:config.dep,catalog:config.catalog,bienes:invRows_(ss.getSheetByName("BIENES_BASE"),2).map(r=>JSON.parse(r[1])),traslados:[],owners:{},revision:0,events:{},sheet:eventSheet};
+  for(const r of invRows_(eventSheet,2)){const event=JSON.parse(r[1]);invAssert_(r[0]===event.op&&!Object.prototype.hasOwnProperty.call(d.events,event.op),"Historial inconsistente.");invApply_(d,event);d.events[event.op]={uid:event.uid,request:event.request};d.revision++;}
+  return d;
+}
+function invFind_(d,id){return d.bienes.find(b=>b.id===id);}
+function invPending_(d,b){return d.traslados.find(t=>t.origin===b.id&&t.status==="Pendiente");}
+function invDep_(d,code){return d.dep.find(x=>x[0]===code);}
+function invName_(d,code){return invDep_(d,code)?.[1]||code;}
+function invAccess_(d,a){
+  let deps=a.role==="DOCENTE"?Object.keys(d.owners).filter(k=>d.owners[k].id===a.email):[];
+  if(deps.length&&!invWorkshop_(a,a.email))deps=[];
+  return {support:a.role==="SOPORTE",deps};
+}
+function invPublic_(d,a,access){
+  const ownerList=a.role==="SOPORTE"?d.owners:{};
+  return {revision:d.revision,dep:d.dep,catalog:d.catalog,bienes:d.bienes,traslados:d.traslados,owners:ownerList,access,name:a.name,role:a.role};
+}
+function invApply_(d,e){
+  for(const ch of e.changes){
+    if(ch.kind==="bien"){
+      const prev=invFind_(d,ch.id), item={...ch.data,history:[...(prev?.history||[]),...(ch.text?[{at:e.at,by:e.by,text:ch.text}]:[])]};
+      if(prev)d.bienes[d.bienes.indexOf(prev)]=item;else d.bienes.push(item);
+    }else if(ch.kind==="traslado"){
+      const i=d.traslados.findIndex(t=>t.id===ch.data.id);if(i<0)d.traslados.push(ch.data);else d.traslados[i]=ch.data;
+    }else if(ch.kind==="owner"){if(ch.data)d.owners[ch.id]=ch.data;else delete d.owners[ch.id];}
+    else if(ch.kind==="catalog")d.catalog[ch.id].push(ch.data);
+    else throw Error("Evento de historial inválido.");
+  }
+}
+function invNext_(d,dep){return 1+Math.max(0,...d.bienes.filter(b=>b.dep===dep).map(b=>b.n));}
+function invLimit_(v,max,required){const s=invText_(v);invAssert_(s.length<=max&&(!required||s),"Campo vacío o demasiado extenso.");return s;}
+function invValues_(d,p){
+  const desc=invLimit_(p.desc,200,true), condition=invLimit_(p.condition,60,true),procedencia=invLimit_(p.procedencia,200,false),alta=invText_(p.alta);
+  invAssert_(d.catalog.descripcion.includes(desc)&&INV_STATES.includes(condition)&&(!procedencia||d.catalog.procedencia.includes(procedencia)),"Valor fuera de catálogo.");
+  invAssert_(!alta||(/^\d{4}-\d{2}$/.test(alta)&&invValidDate_(alta+"-01")),"Fecha de alta inválida.");
+  const spec={};for(const key of INV_TECH){const v=invLimit_(p.spec?.[key],500,false);if(v)spec[key]=v;}
+  return {desc,condition,procedencia,alta,tomo:invLimit_(p.tomo,100,false),folio:invLimit_(p.folio,100,false),observations:invLimit_(p.observations,5000,false),verified:p.verified===true,spec};
+}
+function invPlan_(d,a,access,action,p,chosen){
+  const changes=[],at=invNow_(),can=dep=>access.support||access.deps.includes(dep),copy=b=>{const {history,...x}=b;return x;},
+    change=(b,text)=>changes.push({kind:"bien",id:b.id,data:copy(b),text}),transfer=t=>changes.push({kind:"traslado",data:t}),
+    find=id=>{const b=invFind_(d,id);invAssert_(b,"Bien no encontrado.");return b;},
+    active=b=>invAssert_(b.state==="Activo"&&can(b.dep)&&!invPending_(d,b),"Bien no editable o traslado pendiente.");
+  function finish(t,b){
+    invAssert_(t.status==="Pendiente"&&b.state==="Activo"&&can(t.to),"Recepción no autorizada.");
+    const dest={...copy(b),id:Utilities.getUuid(),dep:t.to,n:invNext_(d,t.to),state:"Activo",verified:false,baja:"",bajaOriginal:"",observations:[b.observations,"Procedente de "+invName_(d,b.dep)+". Número anterior "+invCode_(b)+". Motivo: "+t.reason].filter(Boolean).join("\n")};
+    change({...b,state:"Trasladado",observations:[b.observations,"Trasladado a "+invName_(d,dest.dep)+" con número "+invCode_(dest)+"."].filter(Boolean).join("\n")},"Traslado aceptado. Nuevo registro: "+invCode_(dest)+".");
+    change(dest,"Recepción de "+invCode_(b)+" desde "+invName_(d,b.dep)+".");
+    transfer({...t,status:"Aceptado",destination:dest.id,completed:at,completedBy:a.name});
+  }
+  if(action==="alta"){
+    invAssert_(invDep_(d,p.dep)&&can(p.dep),"Dependencia no autorizada.");const id=Utilities.getUuid(),b={id,assetId:id,dep:p.dep,n:invNext_(d,p.dep),state:"Activo",baja:"",bajaOriginal:"",altaOriginal:"",...invValues_(d,p.values||{})};change(b,"Alta de bien con número "+invCode_(b)+".");
+  }else if(action==="editar"){
+    const b=find(p.id);active(b);const val=invValues_(d,p.values||{});change({...b,...val,altaOriginal:val.alta===b.alta?b.altaOriginal:val.alta},"Datos del bien modificados.");
+  }else if(action==="baja"){
+    const b=find(p.id);active(b);const reason=invLimit_(p.reason,1000,true),date=invText_(p.date);invAssert_(invValidDate_(date)&&date<=invToday_(),"Fecha de baja inválida.");
+    change({...b,state:"Baja",baja:date,bajaOriginal:date,observations:[b.observations,"Baja: "+reason].filter(Boolean).join("\n")},"Baja definitiva: "+reason);
+  }else if(action==="solicitar"){
+    const b=find(p.id);active(b);invAssert_(invDep_(d,p.to)&&p.to!==b.dep,"Destino inválido.");
+    const reason=invLimit_(p.reason,1000,true),t={id:Utilities.getUuid(),origin:b.id,from:b.dep,to:p.to,reason,by:a.name,created:at,status:"Pendiente"};
+    if(p.direct===true){invAssert_(access.support,"Confirmación directa exclusiva de Soporte.");finish(t,b);}
+    else{transfer(t);change(b,"Solicitud de traslado a "+invName_(d,p.to)+": "+reason);}
+  }else if(["accept","reject","cancel-transfer"].includes(action)){
+    const t=d.traslados.find(x=>x.id===p.id);invAssert_(t&&t.status==="Pendiente","Solicitud no pendiente.");const b=find(t.origin);
+    invAssert_(b.state==="Activo"&&can(action==="cancel-transfer"?t.from:t.to),"Acción no autorizada.");
+    if(action==="accept")finish(t,b);
+    else{const status=action==="reject"?"Rechazado":"Cancelado";transfer({...t,status,completed:at,completedBy:a.name});change(b,"Solicitud de traslado "+status.toLowerCase()+".");}
+  }else if(action==="permiso"){
+    invAssert_(access.support&&invDep_(d,p.dep),"Acción reservada a Soporte.");invAssert_(!p.teacher||chosen&&chosen.id===p.teacher,"Docente no autorizado.");
+    changes.push({kind:"owner",id:p.dep,data:chosen||null});
+  }else if(action==="catalogo"){
+    invAssert_(access.support&&["descripcion","procedencia"].includes(p.key),"Acción reservada a Soporte.");const v=invLimit_(p.value,200,true);
+    invAssert_(!d.catalog[p.key].some(x=>invNorm_(x)===invNorm_(v)),"El valor ya existe.");changes.push({kind:"catalog",id:p.key,data:v});
+  }else throw Error("Acción no reconocida.");
+  return {at,by:a.name,uid:a.uid,changes};
+}
+function doPost(e){
+  let lock;
+  try{
+    const req=JSON.parse(e?.postData?.contents||"{}");const a=invAuth_(req),action=invText_(req.action),p=req.payload||{};
+    if(action==="docentes")return invJson_({ok:true,teachers:invTeachers_(a)});
+    // Todas las comprobaciones de numeración, permisos y cambio de estado usan
+    // el mismo bloqueo. La operación completa se confirma en una sola fila.
+    lock=LockService.getScriptLock();lock.waitLock(25000);
+    const d=invRead_(),access=invAccess_(d,a);
+    if(action==="listar")return invJson_({ok:true,data:invPublic_(d,a,access)});
+    const op=invText_(req.op),request=JSON.stringify([action,p]);
+    invAssert_(/^[a-f0-9-]{36}$/i.test(op),"Identificador de operación inválido.");
+    if(Object.prototype.hasOwnProperty.call(d.events,op)){
+      const prev=d.events[op];invAssert_(prev.uid===a.uid&&prev.request===request,"Identificador de operación ya utilizado.");
+      return invJson_({ok:true,data:invPublic_(d,a,access),replayed:true});
+    }
+    invAssert_(Number(req.revision)===d.revision,"El inventario cambió. Actualizá la consulta antes de confirmar.");
+    let chosen=null;
+    if(action==="permiso"&&p.teacher){
+      invAssert_(access.support,"Acción reservada a Soporte.");
+      const email=invLimit_(p.teacher,250,true).toLowerCase();
+      const profile=invFields_(invFirestore_(a,"/usuarios/"+encodeURIComponent(email)));
+      invAssert_(invProfileActive_(profile)&&invRoles_(profile).includes("DOCENTE")&&!invRoles_(profile).includes("DOCENTE_APOYO")&&invWorkshop_(a,email),"El docente no tiene una asignación de Taller activa.");
+      chosen={id:email,name:invText_(profile.nombreCompleto)||email};
+    }
+    const event={...invPlan_(d,a,access,action,p,chosen),op,request};const json=JSON.stringify(event);
+    invAssert_(json.length<48000,"La operación excede el tamaño permitido.");
+    d.sheet.appendRow([op,json]);SpreadsheetApp.flush();
+    invApply_(d,event);d.revision++;
+    return invJson_({ok:true,data:invPublic_(d,a,access)});
+  }catch(err){const msg=invText_(err?.message);return invJson_({ok:false,error:msg&&msg.length<=300?msg:"No se pudo confirmar la operación. Actualizá la consulta antes de repetir."});}
+  finally{if(lock&&lock.hasLock())lock.releaseLock();}
+}
