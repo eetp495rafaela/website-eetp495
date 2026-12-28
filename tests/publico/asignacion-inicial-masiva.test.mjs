@@ -81,3 +81,64 @@ test("lote procesado con límite de concurrencia, informe individual y una sola 
   assert.match(reportes[1].html.children[0].textContent,/7 asignación.*1 no confirmada/);
   assert.match(reportes[1].html.children.at(-1).children[0].textContent,/Ya asignado/);
 });
+
+test("confirmación masiva: capa superior al formulario en ambos temas y tamaños",()=>{
+  const css=leer("assets/css/portal-admin.css");
+  const reglas=[...css.matchAll(/\.modal-edicion\s*\{([^}]+)\}/g)];
+  const niveles=reglas.flatMap(r=>[...r[1].matchAll(/z-index:\s*(\d+)/g)].map(m=>Number(m[1])));
+  assert.ok(niveles.length>0);
+  const capa=css.match(/\.swal2-container\.confirmacion-asignacion-inicial-masiva\s*\{([^}]+)\}/)?.[1];
+  assert.ok(capa);
+  assert.ok(Number(capa.match(/z-index:\s*(\d+)\s*!important/)?.[1])>Math.max(...niveles));
+  assert.match(admin,/customClass:\s*\{container:\s*"confirmacion-asignacion-inicial-masiva"\}/);
+  assert.match(html,/portal-admin\.css\?v=asignacion-masiva-20261228/);
+  assert.match(html,/admin\.js\?v=asignacion-masiva-20261228/);
+  assert.match(css,/\.swal2-popup:not\(\.modal-cierre-sesion-portal\)\s*\{[^}]*max-width:/);
+  assert.match(leer("assets/css/portales/tema-portales-2027.css"),/html\[data-public-theme="dark"\][^\n]*\.swal2-popup:not\(\.swal2-toast\)/);
+});
+
+test("dos ingresantes al ciclo siguiente: cancelar conserva el lote y confirmar asigna a ambos",async()=>{
+  let decidir, cierres=0, recargas=0;
+  const escrituras=[], reportes=[];
+  const elemento=()=>({textContent:"",children:[],appendChild(el){this.children.push(el)}});
+  const ctx={Error,cicloVigenteAsignacion:2026,
+    Swal:{fire:args=>{
+      reportes.push(args);
+      if(args.title==="Confirmar asignación inicial") return new Promise(resolve=>{decidir=resolve});
+      return Promise.resolve({isConfirmed:true});
+    }},
+    document:{createElement:elemento},mensajeAsignarCursoEstudiante:elemento(),
+    esAltaSinMatricula:()=>true,db:{},doc(){},runTransaction(){},serverTimestamp(){},
+    asignarMatriculaInicial:async args=>{escrituras.push(args)},
+    sincronizarAlumnosRegistroCalificacionesCursoActual:async()=>{assert.fail("No sincronizar el ciclo de origen");},
+    cerrarModalAsignarCursoEstudiante(){cierres++},cargarEstudiantes:async()=>{recargas++}};
+  vm.createContext(ctx);
+  vm.runInContext(admin.slice(admin.indexOf("async function guardarAsignacionInicialMasiva"),admin.indexOf("async function cambiarEstadoCurso")),ctx);
+  const lote=[perfil("a"),perfil("b")];
+  const args={lote,curso:{id:"1-A",nombre:"1° A"},anio:1,division:"A",grupoTaller:"G1",cicloLectivoAsignacion:2027,tipoIngreso:"INGRESANTE"};
+  const cancelado=ctx.guardarAsignacionInicialMasiva(args);
+  assert.equal(reportes[0].customClass.container,"confirmacion-asignacion-inicial-masiva");
+  assert.equal(reportes[0].focusCancel,true);
+  assert.match(reportes[0].text,/2 estudiante.*1° A.*2027.*G1.*INGRESANTE/);
+  assert.equal(escrituras.length,0);
+  decidir({isConfirmed:false});
+  await cancelado;
+  assert.equal(escrituras.length,0);
+  assert.equal(cierres,0);
+  assert.equal(recargas,0);
+  assert.equal(lote.length,2);
+  const confirmado=ctx.guardarAsignacionInicialMasiva(args);
+  assert.equal(escrituras.length,0);
+  decidir({isConfirmed:true});
+  await confirmado;
+  assert.equal(escrituras.length,2);
+  assert.deepEqual(escrituras.map(e=>e.estudianteId).sort(),["a","b"]);
+  for(const e of escrituras) {
+    assert.equal(e.cursoId,"1-A"); assert.equal(e.anio,1); assert.equal(e.division,"A");
+    assert.equal(e.grupoTaller,"G1"); assert.equal(e.cicloDestino,2027);
+    assert.equal(e.cicloEsperado,2026); assert.equal(e.tipo,"INGRESANTE");
+    assert.equal(e.soloSinDatosAcademicos,true);
+  }
+  assert.equal(cierres,1);assert.equal(recargas,1);
+  assert.match(reportes.at(-1).html.children[0].textContent,/2 asignación.*0 no confirmada/);
+});

@@ -1985,6 +1985,8 @@ async function guardarAsignacionInicialMasiva({lote, curso, anio, division, grup
     title: "Confirmar asignación inicial",
     text: `${lote.length} estudiante(s) → ${curso.nombre || anio + "° " + division} · Ciclo ${cicloLectivoAsignacion} · ${grupoTaller || "Exceptuado de Taller"} · ${tipoIngreso.replaceAll("_", " ") || "Sin registrar movimiento de ingreso"}. Solo se modificarán altas sin matrícula.`,
     icon: "question", showCancelButton: true, confirmButtonText: "Asignar", cancelButtonText: "Cancelar",
+    customClass: {container: "confirmacion-asignacion-inicial-masiva"},
+    focusCancel: true,
   });
   if (!resultadoConfirmacion.isConfirmed) {
     mensajeAsignarCursoEstudiante.textContent = "";
