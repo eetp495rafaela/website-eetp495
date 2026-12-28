@@ -38,3 +38,27 @@ test('mutaciones delegadas al servidor con revisión y UUID, sin alertas o confi
  assert.match(source,/needsRefresh=true/);assert.match(source,/mutate\("solicitar"/);assert.match(source,/mutate\("baja"/);assert.match(source,/mutate\("permiso"/);
  assert.doesNotMatch(source,/\b(?:alert|confirm|prompt)\s*\(/);
 });
+
+test('backend obtiene clave privada desde propiedades y rechaza configuración faltante',()=>{
+ const gs=read('docs/inventario/Inventario.gs');
+ const ctx=vm.createContext({PropertiesService:{getScriptProperties:()=>({getProperty:k=>k==='FIREBASE_API_KEY'?'clave-de-prueba':null})}});
+ vm.runInContext(gs,ctx);assert.equal(ctx.invApiKey_(),'clave-de-prueba');
+ assert.doesNotMatch(gs,/AIza[\w-]+/);
+ ctx.PropertiesService={getScriptProperties:()=>({getProperty:()=>null})};
+ assert.throws(()=>ctx.invApiKey_(),/Falta configurar la autenticación/);
+});
+test('backend diferencia el rechazo de identidad del de perfil sin exponer credenciales',()=>{
+ const calls=[],warnings=[],ctx=vm.createContext({console:{warn:m=>warnings.push(m)},PropertiesService:{getScriptProperties:()=>({getProperty:()=> 'clave + de prueba'})},UrlFetchApp:{fetch:(url,options)=>{calls.push({url,options});return {getResponseCode:()=>403,getContentText:()=> '{"error":{"message":"secreto"}}'};}}});
+ vm.runInContext(read('docs/inventario/Inventario.gs'),ctx);
+ const req={idToken:'x'.repeat(140),appCheckToken:'y'.repeat(80),role:'SOPORTE'};
+ assert.throws(()=>ctx.invAuth_(req),/identidad, HTTP 403/);
+ assert.match(calls[0].url,/key=clave%20%2B%20de%20prueba$/);
+ assert.equal(calls[0].options.headers['X-Firebase-AppCheck'],req.appCheckToken);
+ assert.equal(JSON.parse(calls[0].options.payload).idToken,req.idToken);
+ assert.throws(()=>ctx.invFirestore_({token:req.idToken,appCheck:req.appCheckToken},'/usuarios/test'),/perfil, HTTP 403/);
+ assert.equal(calls[1].options.headers.Authorization,'Bearer '+req.idToken);
+ assert.equal(calls[1].options.headers['X-Firebase-AppCheck'],req.appCheckToken);
+ assert.doesNotMatch(warnings.join(' '),/secreto|clave de prueba|xxxxxxxx/);
+ ctx.UrlFetchApp.fetch=()=>{throw Error('clave secreta en URL');};
+ assert.throws(()=>ctx.invAuth_(req),e=>e.message==='No se pudo validar la autorización institucional (identidad).');
+});
