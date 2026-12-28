@@ -1,6 +1,6 @@
 # Inventario institucional — integración de prueba
 
-**Estado:** integración de prueba autorizada para producción el 28/12/2026. El backend Apps Script de Soporte fue creado y la importación ejecutó correctamente. El despliegue web versión 1 fue confirmado después de un 404 transitorio del retorno de Google. Consulta GET y rechazo de POST anónimo con origen institucional verificados. La prueba local del responsable llegó a la vista de Soporte, pero App Check rechazó reCAPTCHA en localhost. Se acordó probar en el dominio institucional sin modificar la seguridad de Firebase. Pendiente verificar las operaciones autenticadas y la visual con el usuario.
+**Estado:** integración de prueba autorizada para producción el 28/12/2026. El backend Apps Script de Soporte fue creado y la importación ejecutó correctamente. El despliegue web versión 1 fue confirmado después de un 404 transitorio del retorno de Google. Al probar la PWA en producción se detectó un rechazo HTTP 403 de Firebase Authentication; se corrigió en la versión 2 de Apps Script sin modificar el frontend ni la PWA. Consulta GET y rechazo de POST anónimo con origen institucional verificados. La prueba local del responsable llegó a la vista de Soporte, pero App Check rechazó reCAPTCHA en localhost. Se acordó probar en el dominio institucional sin modificar la seguridad de Firebase. Pendiente verificar las operaciones autenticadas y la visual con el usuario.
 
 ## Datos y permisos
 - 1.060 registros migrados: 1.002 activos, 58 bajas, 42 con conservación «Sin especificar», 32 dependencias, sin repetir el número de pieza. Los campos vacíos restantes y los datos técnicos se conservan. La planilla oficial de origen no fue modificada.
@@ -14,14 +14,18 @@
 
 ## Verificación de prueba pendiente
 1. El proyecto Apps Script «Inventario Institucional EETP 495» ya está implementado como Web App (ejecuta como propietario y permite llamadas de Cualquiera). Esto **no comparte la planilla**: el servicio valida Firebase en cada POST. GET respondió únicamente con versión/estado.
-2. No volver a ejecutar la migración ni crear una segunda base. El proyecto ya contiene la propiedad privada INV_STORE_ID.
-3. URL /exec configurada en BACKEND. GET HTTP 200, JSON de versión; POST anónimo HTTP 200 con ok:false y «Acceso no autorizado.». Respuestas con acceso CORS permitido para el dominio institucional.
+2. No volver a ejecutar la migración ni crear una segunda base. El proyecto ya contiene la propiedad privada INV_STORE_ID y, desde v2, FIREBASE_API_KEY (clave de servidor; no incluir en código o repositorio).
+3. URL /exec configurada en BACKEND. GET HTTP 200, JSON de versión 2; POST anónimo HTTP 200 con ok:false y «Acceso no autorizado.». Respuestas con acceso CORS permitido para el dominio institucional.
 4. Probar cuentas reales Soporte, Docente con/sin dependencia, Gestión y Docente de Apoyo; confirmar permisos, lecturas, selección de responsables, errores concurrentes y transferencia con registros de prueba aislados. Verificar responsive en PC y celular, ambos temas, impresión PDF y regreso a portal.
 5. Se integra a main en fase de prueba, por autorización expresa del responsable. Manual edición 4.2, PWA v25 y pruebas de regresión verificadas. Comprobar el despliegue en el dominio de producción y validar el flujo autenticado desde allí. No registrar operaciones ficticias en la base real.
-6. El código Apps Script versionado en esta carpeta omite el ID de la fuente; el proyecto real ya cuenta con ese valor. Este archivo no debe sustituir sin revisión el proyecto existente.
+6. El código Apps Script versionado en esta carpeta omite el ID de la fuente y obtiene la clave Firebase solo desde propiedades privadas; el proyecto real ya cuenta con ese valor. Este archivo no debe sustituir sin revisión el proyecto existente.
 
 ## Operación de prueba
 - Desde Soporte, abrir Inventario → Permisos; seleccionar dependencia y docente de Taller. Consultar Inventario, buscar un bien por código/descripción y usar «Ver», «Editar», «Trasladar» o «Registrar baja» según permiso.
 - Consultar Traslados; aceptar/rechazar en destino o cancelar en origen. Filtrar por situación «Trasladado» para verificar el historial del registro anterior.
 - Para exportación, aplicar filtros y seleccionar Exportar PDF o CSV. PDF permite elegir impresora o guardar archivo; no exige cambios en la base.
 - Si una operación no se confirma, cerrar formulario y actualizar inventario antes de repetir. El servidor valida la revisión y no reutiliza números.
+
+### Corrección de autenticación — versión 2
+
+La prueba desde la PWA identificó un rechazo de Firebase Authentication al usar la clave web en Apps Script. La clave privada de servidor se configura mediante `FIREBASE_API_KEY`, siguiendo el patrón de S.I.M.E. Se verificó que el servicio rechaza un token ficticio con `INVALID_ID_TOKEN`, sin exponer claves ni datos. Se mantiene App Check y la validación de perfil. Se publicó la versión 2 con la misma URL; no se requiere otra revisión PWA ni reinicializar la base. La consulta real debe ser confirmada por Soporte.

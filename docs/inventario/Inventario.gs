@@ -1,12 +1,15 @@
-/** Inventario institucional E.E.T.P. N° 495. Apps Script privado, v1.
+/** Inventario institucional E.E.T.P. N° 495. Apps Script privado, v2.
  * Ejecutar inicializarInventario únicamente desde la cuenta de Soporte.
  * Almacenamiento privado en Sheets: base inmutable + eventos de una fila,
  * no se escriben datos de inventario en Firestore ni se modifica el origen.
  */
-const INV_VERSION = "2026-12-28-INVENTARIO-1";
+const INV_VERSION = "2026-12-28-INVENTARIO-2";
 const INV_ORIGEN = "CONFIGURAR_ID_PLANILLA_ORIGEN"; // El ID real solo reside en Apps Script.
 const INV_PROJECT = "portal-institucional-eet-fa5c7";
-const INV_KEY = "AIzaSyAARktrOpu-Rz683q4RxTK2h1nmkUaUbuA"; // clave pública del cliente Firebase
+function invApiKey_(){
+  const key=invText_(PropertiesService.getScriptProperties().getProperty("FIREBASE_API_KEY"));
+  invAssert_(key,"Falta configurar la autenticación del inventario.");return key;
+}
 const INV_TZ = "America/Argentina/Buenos_Aires";
 const INV_STATES = ["Excelente","Muy Bueno","Bueno","Regular","Malo","No Corresponde","Sin especificar"];
 const INV_TECH = ["Marca / modelo","Gabinete","Motherboard","Monitor","Disco rígido","Memoria RAM","Microprocesador","Tipo de sistema","Sistema operativo","Teclado","Mouse","Parlantes"];
@@ -92,10 +95,14 @@ function inicializarInventario(){
     console.log(JSON.stringify({ok:true,...s.summary,id:ss.getId(),url:ss.getUrl()}));
   }finally{lock.releaseLock();}
 }
-function invHttp_(url,options){
-  let res=UrlFetchApp.fetch(url,{...options,muteHttpExceptions:true});
-  invAssert_(res.getResponseCode()>=200&&res.getResponseCode()<300,"No se pudo validar la autorización institucional.");
-  return JSON.parse(res.getContentText());
+function invHttp_(url,options,stage){
+  let res;try{res=UrlFetchApp.fetch(url,{...options,muteHttpExceptions:true});}catch{throw Error("No se pudo validar la autorización institucional ("+stage+").");}
+  const status=res.getResponseCode();
+  if(status<200||status>=300){
+    console.warn(JSON.stringify({service:"inventario",stage,http:status}));
+    throw Error("No se pudo validar la autorización institucional ("+stage+", HTTP "+status+").");
+  }
+  try{return JSON.parse(res.getContentText());}catch{throw Error("Respuesta de autorización institucional inválida ("+stage+").");}
 }
 function invUnwrap_(val){
   if(!val)return null;
@@ -107,7 +114,7 @@ function invUnwrap_(val){
 function invFields_(doc){return Object.fromEntries(Object.entries(doc.fields||{}).map(([k,v])=>[k,invUnwrap_(v)]));}
 function invFirestore_(a,path,body){
   return invHttp_("https://firestore.googleapis.com/v1/projects/"+INV_PROJECT+"/databases/(default)/documents"+path,
-  {method:body?"post":"get",contentType:"application/json",headers:{Authorization:"Bearer "+a.token,"X-Firebase-AppCheck":a.appCheck},...(body?{payload:JSON.stringify(body)}:{})});
+  {method:body?"post":"get",contentType:"application/json",headers:{Authorization:"Bearer "+a.token,"X-Firebase-AppCheck":a.appCheck},...(body?{payload:JSON.stringify(body)}:{})},path.startsWith("/usuarios/")?"perfil":"consulta");
 }
 function invRoles_(profile){return [...new Set([profile.rol,...(Array.isArray(profile.roles)?profile.roles:[])].map(v=>invText_(v).toUpperCase()))];}
 function invProfileActive_(p){
@@ -117,7 +124,7 @@ function invProfileActive_(p){
 function invAuth_(req){
   const token=invText_(req.idToken), appCheck=invText_(req.appCheckToken),role=invText_(req.role).toUpperCase();
   invAssert_(token.length>100&&token.length<10000&&appCheck.length>50&&appCheck.length<10000&&INV_ROLES.includes(role),"Acceso no autorizado.");
-  const identity=invHttp_("https://identitytoolkit.googleapis.com/v1/accounts:lookup?key="+INV_KEY,{method:"post",contentType:"application/json",headers:{"X-Firebase-AppCheck":appCheck},payload:JSON.stringify({idToken:token})});
+  const identity=invHttp_("https://identitytoolkit.googleapis.com/v1/accounts:lookup?key="+encodeURIComponent(invApiKey_()),{method:"post",contentType:"application/json",headers:{"X-Firebase-AppCheck":appCheck},payload:JSON.stringify({idToken:token})},"identidad");
   const u=identity.users&&identity.users[0];
   invAssert_(u&&u.localId&&u.email&&u.emailVerified===true&&!u.disabled,"Cuenta no autorizada.");
   // accounts:lookup valida el token; verificar además proyecto, identidad y revocación.
