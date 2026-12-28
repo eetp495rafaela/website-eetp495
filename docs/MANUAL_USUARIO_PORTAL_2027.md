@@ -1,6 +1,6 @@
 ---
 title: "Manual de Usuario del Portal Institucional"
-subtitle: "E.E.T.P. N° 495 «Malvinas Argentinas» | Edición 4.0 | 25 de diciembre de 2026"
+subtitle: "E.E.T.P. N° 495 «Malvinas Argentinas» | Edición 4.1 | 28 de diciembre de 2026"
 lang: es-AR
 ---
 
@@ -80,7 +80,7 @@ Al abrir la aplicación por primera vez, iniciá sesión con tu cuenta instituci
 
 - Si aparece **Actualización disponible**, guardá el trabajo, verificá que las operaciones se hayan confirmado y pulsá **Actualizar ahora**.
 - La aplicación se recarga en su ventana con la nueva versión. Si hay otras pestañas o ventanas del portal abiertas, guardá el trabajo en ellas, cerralas y reintentá. No hace falta desinstalar la PWA.
-- Sin Internet no se pueden consultar datos académicos ni confirmar nuevas operaciones. Si perdés conexión durante un guardado, esperá la confirmación al reconectar; no repitas la operación ni cierres la aplicación mientras está pendiente.
+- **Todos los portales, incluido Si.R.A., requieren Internet.** No hay registro de asistencia sin conexión ni sincronización posterior. Si se interrumpe un guardado, esperá la confirmación al reconectar; si no llega, consultá antes de repetir.
 
 ## Sitio público
 
@@ -91,6 +91,10 @@ Al abrir la aplicación por primera vez, iniciá sesión con tu cuenta instituci
 | Proyectos / Galería | Experiencias y fotografías publicadas por la institución. |
 | Calendario / Contacto | Fechas difundidas, datos de contacto, horarios y ubicación. |
 | Portal Institucional | Ingreso a los portales y acceso al manual. |
+
+**Inscripciones:** consultá las orientaciones para ingresantes y las preguntas frecuentes. Las fechas, vacantes y requisitos se consultan en Secretaría.
+
+**Visualización:** elegí el modo claro u oscuro con los controles de tema. En móvil, abrí el menú lateral para acceder a las herramientas de tu rol.
 
 <!-- page -->
 
@@ -180,6 +184,11 @@ El docente puede cargar y consultar sus aulas autorizadas, pero **no puede modif
 
 El portal no crea aulas, no inscribe estudiantes ni concede permisos de acceso a Classroom. El docente debe gestionar los permisos correspondientes en Google Classroom.
 
+## Consultar documentos disponibles
+
+- **Subir documentación** contiene el formulario de publicación; **Documentos disponibles** es el recuadro independiente de consulta.
+- Pulsá **Ver documentación cargada** y filtrá por curso y tipo. Abrí el PDF con Ver o accedé al aula de Classroom mediante su enlace. En celular, los controles y documentos se organizan verticalmente.
+
 <!-- page -->
 
 # 5. Portal Docentes de Apoyo
@@ -268,23 +277,28 @@ El alta, cambio y baja de un vínculo corresponden a Soporte Institucional. La c
 
 ## Altas y primeras matrículas
 
-- Desde **Usuarios**, podés dar de alta o importar usuarios, incluso estudiantes sin curso. La importación no debe utilizarse para sobrescribir matrículas existentes.
-- En **Estudiantes**, elegí **Sin asignar** en el filtro Curso para ver estudiantes activos aptos para una primera matrícula. Al seleccionar esta opción se consultan todos los ciclos y se suspende temporalmente el filtro de ciclo.
-- Asigná curso, división, ciclo y grupo de Taller si corresponde. Para una incorporación real, elegí Movimiento: **INGRESANTE** en 1° año o **DE OTRA ESCUELA** en 2° a 6° año. Una asignación ordinaria puede quedar sin registrar ese movimiento.
-- Para un destino común, seleccioná los estudiantes visibles y pulsá **Asignar curso a seleccionados**. Confirmá cantidad y destino antes de guardar. Revisá el resultado por estudiante; no repitas las operaciones ya confirmadas.
-- Importar cursos permite primeras asignaciones y cambios compatibles dentro del mismo año y ciclo, previa confirmación. Las matrículas incompatibles requieren revisión individual.
+- Desde **Usuarios**, da de alta o importá estudiantes, incluso sin curso; no sobrescribas matrículas existentes.
+- En **Estudiantes**, el filtro Curso **Sin asignar** muestra estudiantes activos aptos para una primera matrícula, de todos los ciclos; suspende el filtro de ciclo.
+- Asigná curso, división, ciclo y grupo de Taller si corresponde. En una incorporación real, elegí **INGRESANTE** (1° año) o **DE OTRA ESCUELA** (2° a 6° año). Una asignación ordinaria puede quedar sin movimiento.
+- Para un destino común, seleccioná estudiantes y pulsá **Asignar curso a seleccionados**. Confirmá cantidad y destino, revisá el resultado individual y no repitas operaciones confirmadas.
+- La importación de cursos admite primeras matrículas y cambios compatibles del mismo año y ciclo, previa confirmación. Revisá individualmente las incompatibilidades.
 
 ## Preparación del ciclo siguiente
 
-1. Revisá la matrícula del ciclo vigente y el destino de cada estudiante.
-2. En Cambio de ciclo lectivo, registrá las promociones, repitencias o Cursada Completa según corresponda. Los estudiantes preparados se identifican con el ciclo de destino, sin activar ese ciclo.
-3. Para corregir una promoción o repitencia antes de activar el nuevo ciclo, ingresá a **Movimientos realizados**. Podés revertir uno o varios movimientos elegibles hacia el mismo origen. Verificá curso, grupo y ciclo de origen. Si no consta el origen de un registro heredado, confirmá manualmente los datos reales.
-4. Los cambios de división o grupo mantienen el movimiento interanual de origen cuando está registrado. Cursada Completa, Egreso e ingresos iniciales no se revierten mediante esta herramienta.
-5. La activación del ciclo se realiza únicamente en la fecha autorizada, tras revisar pendientes e inconsistencias, contar con respaldo y confirmar que no haya operaciones de matrícula en ejecución. No activa un ciclo quien solo prepara los movimientos.
+1. Revisá matrícula vigente y destino. En **Cambio de ciclo lectivo**, registrá promociones, repitencias o Cursada Completa; preparar no activa el nuevo ciclo.
+2. En **Movimientos realizados**, antes de activar el ciclo, revertí promociones o repitencias elegibles, una o varias hacia el mismo origen. Verificá curso, grupo y ciclo; si falta el registro de origen, confirmá los datos reales.
+3. Los cambios de sección o grupo conservan el movimiento interanual registrado. Cursada Completa e ingresos iniciales no se revierten con esta herramienta; el egreso tiene su propia acción.
+4. Activá el ciclo solo en la fecha autorizada, con respaldo, sin operaciones en curso y tras revisar pendientes e inconsistencias.
+
+## Cursada Completa, egreso y reversión
+
+- Cuando estén aprobadas todas las materias adeudadas, pulsá **Ver Cursada Completa**, seleccioná al estudiante y **Marcar como Egresados**. El egresado queda inactivo, sin acceso al Portal Alumno.
+- Para corregir un egreso erróneo, pulsá **Ver egresados**, buscá por nombre o correo y elegí **Revertir egreso**. Revisá identidad, ciclo y matrícula anterior; si no consta, seleccioná curso y grupo comprobados (o sin asignación solo si corresponde). Confirmá que no se inició una Baja Global y pulsá **Sí, revertir egreso**.
+- Solo se permite pasar de EGRESADO a CURSADA COMPLETA (ACTIVO), no volver a CURSANDO. Se conserva el historial académico. Si falla, volvé a consultar antes de reintentar.
 
 ## Baja de estudiantes
 
-La baja administrativa no es lo mismo que una baja global. En **Administrar usuarios inactivos**, Soporte puede seleccionar estudiantes con rol exclusivo ALUMNO, estado INACTIVO y vínculo BAJA o EGRESADO. La baja global valida restricciones de conservación, permite excluir bloqueados y exige una confirmación explícita. Si se interrumpe, revisar los resultados antes de reintentar. Es definitiva; no usarla para corregir curso, grupo o promoción.
+La baja administrativa no es la Baja Global. En **Administrar usuarios inactivos**, Soporte puede seleccionar estudiantes de rol exclusivo ALUMNO, INACTIVO, con vínculo BAJA o EGRESADO. La Baja Global es definitiva: valida restricciones, permite excluir bloqueados y exige confirmación. Si se interrumpe, comprobá resultados antes de reintentar. No la uses para corregir matrículas o movimientos.
 
 <!-- page -->
 
@@ -342,4 +356,4 @@ La baja administrativa no es lo mismo que una baja global. En **Administrar usua
 | Mesa publicada | Mesa visible en las consultas habilitadas; no implica inscripción automática. |
 | Pizarra | Vista general de horarios institucionales. |
 
-**Fin del manual · Edición 4.0 · 25 de diciembre de 2026**
+**Fin del manual · Edición 4.1 · 28 de diciembre de 2026**
