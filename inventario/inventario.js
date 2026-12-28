@@ -1,6 +1,6 @@
 "use strict";
 import {getAuth,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js";
-const BACKEND = ""; // Completar únicamente con la URL /exec verificada del servicio institucional.
+const BACKEND = "https://script.google.com/macros/s/AKfycbyDA4pgwbuu9VrXrK9ZdrF7sOcNXR4nZdr2Xqa5py_KUw_SaVBfPzsdsp7htj6mQRrX/exec";
 let DEP=[],ELIGIBLE=[],db=null,role="",busy=false,needsRefresh=false,started=false;
 const portalLabels={SOPORTE:"Portal Soporte",DOCENTE:"Portal Docente",DOCENTE_APOYO:"Portal Docente de Apoyo",DIRECCION:"Portal Gestión",SECRETARIA:"Portal Gestión",PRECEPTORIA:"Portal Gestión",ASISTENTE_ADMINISTRATIVO:"Portal Gestión"};
 const portalPaths={SOPORTE:"admin",DOCENTE:"docentes",DOCENTE_APOYO:"docentes-apoyo",DIRECCION:"gestion",SECRETARIA:"gestion",PRECEPTORIA:"gestion",ASISTENTE_ADMINISTRATIVO:"gestion"};

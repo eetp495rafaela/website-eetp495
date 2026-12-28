@@ -1259,3 +1259,8 @@ El titular aprobó 15 convocados por grupo y área de Taller en una toma de asis
 - Revisión PWA v25 preparada, sin datos en almacenamiento local ni caché. Manual 4.1 vigente en producción; guía de prueba en docs/inventario/INTEGRACION.md. Actualizar PDF definitivo al publicar.
 - Pruebas: 406/406 en el borrador (400 regresiones + 6 nuevas de integración), 9/9 backend con fuente real en entorno aislado. Pendientes: pruebas de sesión real, endpoint, visual responsive/modos y PDF real, respaldo/operación, publicación y verificación en producción. El navegador de pruebas local no arrancó por binario Chromium ausente; no se declara revisión visual completada.
 - Este cambio debe permanecer en una rama de prueba. main y producción mantienen la revisión v24 y el manual edición 4.1 hasta validar y aprobar la integración.
+
+### Continuación — autorización y servicio verificados
+
+- La implementación Web App se completó correctamente después del 404 de retorno, con versión 1 de Apps Script. La llamada API GET sin sesión devolvió HTTP 200 y `{ok:true,version:2026-12-28-INVENTARIO-1}`. POST anónimo que intentó listar como Soporte devolvió HTTP 200 y `{ok:false,error:Acceso no autorizado.}`; se verificaron cabeceras CORS con origen del sitio institucional. La planilla sigue privada y sin cambios de permisos.
+- Se configuró URL pública del servicio (no es la URL de la base privada) en inventario/inventario.js y se repitieron 406/406 pruebas. El borrador ya permite prueba local con la sesión institucional; quedan pendientes pruebas autenticadas y visuales, actualización del manual y publicación. No modificar ni mezclar main hasta aprobar.

@@ -1,6 +1,6 @@
 # Inventario institucional — integración de prueba
 
-**Estado:** borrador no publicado. El backend Apps Script de Soporte fue creado y la importación ejecutó correctamente. El último paso de autorización del despliegue web devolvió un 404 al regresar a Google Apps Script. No activar la navegación hasta verificar el endpoint y probar sesiones reales.
+**Estado:** borrador no publicado. El backend Apps Script de Soporte fue creado y la importación ejecutó correctamente. El despliegue web versión 1 fue confirmado después de un 404 transitorio del retorno de Google. Consulta GET y rechazo de POST anónimo con origen institucional verificados. Pendiente prueba autenticada y visual antes de publicar.
 
 ## Datos y permisos
 - 1.060 registros migrados: 1.002 activos, 58 bajas, 42 con conservación «Sin especificar», 32 dependencias, sin repetir el número de pieza. Los campos vacíos restantes y los datos técnicos se conservan. La planilla oficial de origen no fue modificada.
@@ -12,10 +12,10 @@
 - PDF abre la impresión del navegador con el listado filtrado, para elegir imprimir o guardar como PDF. CSV también se conserva.
 - Conserva el diseño aprobado del piloto y el botón institucional sol/luna.
 
-## Despliegue pendiente
-1. Abrir el proyecto Apps Script «Inventario Institucional EETP 495» desde la cuenta propietaria de Soporte; completar la implementación Web App que ejecuta como propietario y permite llamadas de Cualquiera. Esto **no comparte la planilla**: el servicio valida Firebase en cada POST. GET responde únicamente con versión/estado.
+## Verificación de prueba pendiente
+1. El proyecto Apps Script «Inventario Institucional EETP 495» ya está implementado como Web App (ejecuta como propietario y permite llamadas de Cualquiera). Esto **no comparte la planilla**: el servicio valida Firebase en cada POST. GET respondió únicamente con versión/estado.
 2. No volver a ejecutar la migración ni crear una segunda base. El proyecto ya contiene la propiedad privada INV_STORE_ID.
-3. Obtener URL /exec; comprobar GET y rechazo de POST anónimo. Configurar BACKEND en inventario/inventario.js con la URL verificada.
+3. URL /exec configurada en BACKEND. GET HTTP 200, JSON de versión; POST anónimo HTTP 200 con ok:false y «Acceso no autorizado.». Respuestas con acceso CORS permitido para el dominio institucional.
 4. Probar cuentas reales Soporte, Docente con/sin dependencia, Gestión y Docente de Apoyo; confirmar permisos, lecturas, selección de responsables, errores concurrentes y transferencia con registros de prueba aislados. Verificar responsive en PC y celular, ambos temas, impresión PDF y regreso a portal.
 5. Revisar respaldo y operación antes de integrar a main. Actualizar manual de usuario al publicar; mientras tanto esta guía corresponde únicamente a la prueba. Validar PWA v25 y regresiones. Verificar producción.
 6. El código Apps Script versionado en esta carpeta omite el ID de la fuente; el proyecto real ya cuenta con ese valor. Este archivo no debe sustituir sin revisión el proyecto existente.
