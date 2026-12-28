@@ -17,7 +17,7 @@ test('el inventario utiliza sesión institucional, no selector de roles ni persi
  assert.doesNotMatch(source,/localStorage\.setItem\([^,]+,JSON\.stringify\(db\)/);
 });
 test('lectura: gestión y docente sin dependencia no editan ni solicitan traslados',()=>{
- for(const role of ['DOCENTE','DOCENTE_APOYO','SECRETARIA','DIRECCION','PRECEPTORIA']){let m=mock(role);assert.equal(m.eval('canAny()'),false);assert.equal(m.eval('canEdit("ELK")'),false);m.eval('refreshNav()');assert.doesNotMatch(m.node('tabs').innerHTML,/Permisos|Catálogos/);m.eval('renderInventory()');assert.doesNotMatch(m.node('content').innerHTML,/Alta de bien/);}
+ for(const role of ['DOCENTE','DOCENTE_APOYO','SECRETARIA','DIRECCION','PRECEPTORIA','ASISTENTE_ADMINISTRATIVO']){let m=mock(role);assert.equal(m.eval('canAny()'),false);assert.equal(m.eval('canEdit("ELK")'),false);m.eval('refreshNav()');assert.doesNotMatch(m.node('tabs').innerHTML,/Permisos|Catálogos/);m.eval('renderInventory()');assert.doesNotMatch(m.node('content').innerHTML,/Alta de bien/);assert.match(m.node('content').innerHTML,/Exportar PDF/);}
 });
 test('responsable: solo su dependencia editable; Soporte tiene acceso total',()=>{
  let m=mock('DOCENTE',['ELK']);assert.equal(m.eval('canEdit("ELK")'),true);assert.equal(m.eval('canEdit("ELE")'),false);m.eval('renderInventory()');assert.match(m.node('content').innerHTML,/Alta de bien/);
@@ -31,7 +31,7 @@ test('filtros locales y exportación PDF solo de resultados seleccionados',()=>{
 test('los cuatro portales enlazan inventario; Alumno no tiene acceso y PWA no almacena la aplicación',()=>{
  for(const portal of ['admin','docentes','docentes-apoyo','gestion'])assert.match(read(portal+'/index.html'),/href="\.\.\/inventario\/"/);
  assert.doesNotMatch(read('alumnos/index.html'),/href="\.\.\/inventario\/"/);
- const sw=read('sw.js');assert.match(sw,/"inventario"/);assert.match(sw,/CACHE_PREFIX \+ "v26"/);assert.match(sw,/await cache\.put\(OFFLINE, response\)/);
+ const sw=read('sw.js');assert.match(sw,/"inventario"/);assert.match(sw,/CACHE_PREFIX \+ "v27"/);assert.match(sw,/await cache\.put\(OFFLINE, response\)/);
 });
 test('mutaciones delegadas al servidor con revisión y UUID, sin alertas o confirmaciones nativas',()=>{
  assert.match(source,/api\(action,payload,crypto\.randomUUID\(\),db\.revision\)/);
@@ -79,35 +79,58 @@ test('el listado docente se reutiliza en memoria y solo se actualiza fuera del p
  await m.eval('loadEligible(true)');assert.equal(m.eval('calls'),2);
  m.eval('eligibleAt=Date.now()-ELIGIBLE_TTL-1');await m.eval('loadEligible()');assert.equal(m.eval('calls'),3);
 });
-test('backend: varios responsables, compatibilidad con historial anterior y acceso vivo de cada titular',()=>{
+test('backend: responsables de todos los roles institucionales, historial anterior y edición independiente del rol de ingreso',()=>{
  const ctx=vm.createContext({});vm.runInContext(read('docs/inventario/Inventario.gs'),ctx);
- vm.runInContext('var checks=0;invWorkshop_=()=>{checks++;return true;}',ctx);
  const a={id:'a@school.test',name:'Ana'},b={id:'b@school.test',name:'Beto'},d={owners:{ELK:a,AIC:[a,b]}};
- for(const [email,deps] of [[a.id,['ELK','AIC']],[b.id,['AIC']],['c@school.test',[]]]) {
-  const r=ctx.invAccess_(d,{role:'DOCENTE',email});assert.deepEqual(Array.from(r.deps),deps);
+ for(const role of ['DOCENTE','DOCENTE_APOYO','DIRECCION','SECRETARIA','PRECEPTORIA','ASISTENTE_ADMINISTRATIVO']){
+  for(const [email,deps] of [[a.id,['ELK','AIC']],[b.id,['AIC']],['c@school.test',[]]]){
+   const r=ctx.invAccess_(d,{role,email});assert.deepEqual(Array.from(r.deps),deps);
+  }
+  const m=mock(role,['ELK']);assert.equal(m.eval('canEdit("ELK")'),true);assert.equal(m.eval('canEdit("ELE")'),false);m.eval('renderInventory()');assert.match(m.node('content').innerHTML,/Alta de bien/);m.eval('refreshNav()');assert.doesNotMatch(m.node('tabs').innerHTML,/Permisos|Catálogos/);
  }
- assert.equal(vm.runInContext('checks',ctx),2);
+ assert.equal(ctx.invAccess_(d,{role:'ALUMNO',email:a.id}).deps.length,0);
+ assert.equal(ctx.invAccess_(d,{role:'SOPORTE',email:'s'}).support,true);
  const r=ctx.invPublic_(d,{role:'SOPORTE',name:'Soporte'},{});assert.equal(r.ownerLists.AIC.length,2);assert.equal(r.owners.AIC.id,a.id);
- assert.deepEqual(Object.keys(ctx.invPublic_(d,{role:'DOCENTE'},{}).ownerLists),[]);
+ assert.deepEqual(Object.keys(ctx.invPublic_(d,{role:'DIRECCION'},{}).ownerLists),[]);
  assert.throws(()=>ctx.invOwnerIds_(d,{dep:'AIC',teacher:a.id}),/Actualizá/);
  assert.throws(()=>ctx.invOwnerIds_(d,{dep:'AIC',teachers:'a'}),/Selección/);
  assert.deepEqual(Array.from(ctx.invOwnerIds_(d,{dep:'AIC',teachers:[a.id,a.id.toUpperCase(),b.id]})),[a.id,b.id]);
- vm.runInContext('invWorkshop_=()=>false',ctx);
- assert.equal(ctx.invAccess_(d,{role:'DOCENTE',email:a.id}).deps.length,0);
+ delete d.owners.AIC;assert.equal(ctx.invAccess_(d,{role:'SECRETARIA',email:b.id}).deps.length,0);
 });
-test('designaciones agregan solo validaciones necesarias y comparten una consulta del ciclo',()=>{
+test('designaciones: solo perfiles nuevos, sin consultas de Taller ni ciclo, excluye cuentas no autorizadas',()=>{
  const ctx=vm.createContext({Utilities:{formatDate:()=> '2026-12-28'}});vm.runInContext(read('docs/inventario/Inventario.gs'),ctx);
- vm.runInContext('var profiles=0,cycles=0,workshops=0; invFirestore_=()=>{profiles++;return {fields:{estado:{stringValue:"ACTIVO"},rol:{stringValue:"DOCENTE"},nombreCompleto:{stringValue:"Docente"}}}};invCycle_=()=>{cycles++;return 2026};invWorkshop_=(a,e,c)=>{workshops++;return c===2026};',ctx);
+ const roles={'b@school.test':'SECRETARIA','c@school.test':'DOCENTE_APOYO','d@school.test':'DOCENTE','s@school.test':'ALUMNO'};
+ let calls=[];
+ ctx.invFirestore_=(actor,path)=>{calls.push(path);const id=decodeURIComponent(path.split('/').pop());return {fields:{estado:{stringValue:"ACTIVO"},rol:{stringValue:roles[id]||"DIRECCION"},nombreCompleto:{stringValue:"Persona"}}}};
  const a={id:'a@school.test',name:'Ana'},d={owners:{ELK:[a]},dep:[['ELK','Electrónica']]},support={role:'SOPORTE'};
- const result=ctx.invChooseOwners_(d,support,{dep:'ELK',teachers:[a.id,'b@school.test','c@school.test']});
- assert.equal(result.length,3);
- assert.deepEqual(Array.from(vm.runInContext('[profiles,cycles,workshops]',ctx)),[2,1,2]);
- ctx.invChooseOwners_(d,support,{dep:'ELK',teachers:[]});
- ctx.invChooseOwners_(d,support,{dep:'ELK',teachers:[a.id]});
- assert.deepEqual(Array.from(vm.runInContext('[profiles,cycles,workshops]',ctx)),[2,1,2]);
+ const result=ctx.invChooseOwners_(d,support,{dep:'ELK',teachers:[a.id,'b@school.test','c@school.test','d@school.test']});
+ assert.equal(result.length,4);assert.equal(calls.length,3);assert.ok(calls.every(p=>p.startsWith('/usuarios/')));
+ ctx.invChooseOwners_(d,support,{dep:'ELK',teachers:[]});ctx.invChooseOwners_(d,support,{dep:'ELK',teachers:[a.id]});assert.equal(calls.length,3);
  assert.throws(()=>ctx.invChooseOwners_(d,{role:'DOCENTE'},{dep:'ELK',teachers:['x@school.test']}),/Soporte/);
- vm.runInContext('invWorkshop_=()=>false',ctx);
- assert.throws(()=>ctx.invChooseOwners_(d,support,{dep:'ELK',teachers:['x@school.test']}),/Taller activa/);
+ assert.throws(()=>ctx.invChooseOwners_(d,support,{dep:'ELK',teachers:['s@school.test']}),/cuenta institucional activa/);
+ for(const p of [{rol:'ALUMNO',estado:'ACTIVO'},{rol:'DOCENTE',roles:['ALUMNO'],estado:'ACTIVO'},{rol:'DOCENTE',estado:'INACTIVO'},{rol:'DIRECCION',estado:'ACTIVO',fechaFinAcceso:'2026-12-27'},{rol:'OTRO',estado:'ACTIVO'}])assert.equal(ctx.invStaffProfile_(p),false);
+ for(const rol of ['SOPORTE','DOCENTE','DOCENTE_APOYO','DIRECCION','SECRETARIA','PRECEPTORIA','ASISTENTE_ADMINISTRATIVO'])assert.equal(ctx.invStaffProfile_({rol,estado:'ACTIVO'}),true);
+});
+test('listado de responsables: solo Soporte, una consulta por roles y campos mínimos, sin alumnos ni cuentas vencidas',()=>{
+ const ctx=vm.createContext({Utilities:{formatDate:()=> '2026-12-28'}});vm.runInContext(read('docs/inventario/Inventario.gs'),ctx);
+ let calls=[];
+ const doc=(name,rol,estado='ACTIVO',extra={})=>({document:{name:'projects/test/databases/(default)/documents/usuarios/'+name+'@school.test',fields:{rol:{stringValue:rol},estado:{stringValue:estado},nombreCompleto:{stringValue:name},...extra}}});
+ ctx.invFirestore_=(a,path,body)=>{calls.push({path,body});return [doc('Ana','DOCENTE'),doc('Beto','DIRECCION'),doc('Cami','DOCENTE_APOYO'),doc('Estudiante','ALUMNO'),doc('Inactiva','SECRETARIA','INACTIVO'),doc('Vencida','PRECEPTORIA','ACTIVO',{fechaFinAcceso:{stringValue:'2026-12-27'}}),{},doc('Doble','DOCENTE','ACTIVO',{roles:{arrayValue:{values:[{stringValue:'DOCENTE'},{stringValue:'SECRETARIA'}]}}})]};
+ assert.throws(()=>ctx.invTeachers_({role:'DOCENTE'}),/Soporte/);assert.equal(calls.length,0);
+ const rows=ctx.invTeachers_({role:'SOPORTE'});assert.deepEqual(Array.from(rows,r=>r.name),['Ana','Beto','Cami','Doble']);assert.equal(calls.length,1);
+ const q=calls[0].body.structuredQuery;assert.equal(q.from[0].collectionId,'usuarios');assert.equal(q.where.compositeFilter.op,'OR');assert.deepEqual(Array.from(q.where.compositeFilter.filters,f=>f.fieldFilter.op),['IN','ARRAY_CONTAINS_ANY']);assert.doesNotMatch(JSON.stringify(q),/ALUMNO|asignaciones_docentes|ciclo_lectivo/);
+ const m=mock('SOPORTE',[],true);assert.match(m.eval('ownerChoiceHTML([{id:"b",name:"Beto",roles:["DIRECCION"]}],new Set(),"Dirección")'),/Beto/);
+});
+test('navegación: un único enlace Inventario Escolar en cada menú, sin planilla externa ni restricción de Taller',()=>{
+ for(const portal of ['docentes','gestion','docentes-apoyo']){
+  const h=read(portal+'/index.html'),nav=h.match(/<nav[^>]*id="side-nav"[\s\S]*?<\/nav>/)[0],footer=h.match(/<div class="side-footer">[\s\S]*?<\/aside>/)[0];
+  const links=[...nav.matchAll(/<a\b[^>]*href="\.\.\/inventario\/"[^>]*>[\s\S]*?<\/a\s*>/g)];
+  assert.equal(links.length,1,portal);assert.match(links[0][0],/Inventario Escolar/);assert.doesNotMatch(links[0][0].split('>')[0],/data-solo-docente-taller|\bhidden\b|target="_blank"/);assert.doesNotMatch(footer,/href="\.\.\/inventario\/"/);assert.doesNotMatch(h,/1DOCCY-1cXT2BWGwQdeYaRG3r4FasH5ICI-MXOsqyGuQ/);
+  if(portal==='docentes')assert.match(links[0][0],/data-tool="\.\.\/inventario\/"[\s\S]*data-acceso-docente-limitado/);
+ }
+ assert.match(read('assets/js/portales/docentes-2027.js'),/if \(!href\.startsWith\("#"\)\)/);
+ assert.match(read('assets/js/portales/gestion-2027.js'),/if \(!h\.startsWith\("#"\)\) return/);
+ assert.match(read('assets/js/docentes-apoyo-navegacion.js'),/document\.querySelectorAll\("#side-nav \.nav-item"\)/);
 });
 test('contraste de ambos temas: texto principal, secundario, estados y acentos sobre sus superficies',()=>{
  const root=html.match(/:root\{([^}]+)\}/)[1],dark=html.match(/html\[data-theme=dark\]\{([^}]+)\}/)[1];

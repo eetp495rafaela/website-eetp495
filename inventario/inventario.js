@@ -94,7 +94,7 @@ function renderTransfers(){
 }
 function renderPermissions(){
  if(!isSupport())return;
- $("content").innerHTML='<section class="panel"><div class="toolbar"><div><h3>Responsable de inventario por dependencia</h3><p class="subtle">Cada dependencia puede tener uno o varios docentes responsables. Un mismo docente puede tener varias dependencias.</p></div></div><div class="field" style="max-width:420px;margin-bottom:14px"><label for="ownerFilter">Buscar dependencia o responsable</label><input id="ownerFilter" value="'+esc(ownerFilter)+'" placeholder="Ej. AIC, Informática, Ana López"></div><div id="ownersResult"></div><div class="notice" style="margin:14px 0 0">Soporte mantiene acceso total. Los demás docentes pueden consultar los bienes; para trasladar uno no autorizado deben escribir a Soporte.</div></section>';
+ $("content").innerHTML='<section class="panel"><div class="toolbar"><div><h3>Responsable de inventario por dependencia</h3><p class="subtle">Cada dependencia puede tener uno o varios responsables. Una misma persona puede tener varias dependencias.</p></div></div><div class="field" style="max-width:420px;margin-bottom:14px"><label for="ownerFilter">Buscar dependencia o responsable</label><input id="ownerFilter" value="'+esc(ownerFilter)+'" placeholder="Ej. AIC, Informática, Ana López"></div><div id="ownersResult"></div><div class="notice" style="margin:14px 0 0">Soporte mantiene acceso total. El personal sin designación puede consultar los bienes y exportar PDF; para solicitar un traslado sin permiso debe escribir a Soporte.</div></section>';
  $("ownerFilter").addEventListener("input",e=>{ownerFilter=e.target.value;renderOwners()});renderOwners();
 }
 function renderOwners(){
@@ -157,9 +157,11 @@ function ownerChoices(current,eligible){
  for(const r of current)if(!map.has(r.id))map.set(r.id,{...r,unavailable:true});
  return [...map.values()].sort((x,y)=>x.name.localeCompare(y.name,"es"));
 }
+const staffRoleLabels={SOPORTE:"Soporte",DOCENTE:"Docente",DOCENTE_APOYO:"Docente de Apoyo",DIRECCION:"Dirección",SECRETARIA:"Secretaría",PRECEPTORIA:"Preceptoría",ASISTENTE_ADMINISTRATIVO:"Asistente Administrativo"};
+const staffRoles=r=>(r.roles||[]).map(role=>staffRoleLabels[role]||role).join(" · ");
 function ownerChoiceHTML(choices,selected,query){
  const q=normalized(query);
- return choices.filter(r=>normalized(r.name+" "+r.id).includes(q)).map(r=>'<label class="owner-choice"><input type="checkbox" value="'+esc(r.id)+'"'+(selected.has(r.id)?' checked':'')+(r.unavailable&&!selected.has(r.id)?' disabled':'')+'><span><strong>'+esc(r.name)+'</strong><span class="secondary">'+esc(r.id)+(r.unavailable?' · Designación anterior':'')+'</span></span></label>').join("")||'<div class="empty">No se encontraron docentes.</div>';
+ return choices.filter(r=>normalized(r.name+" "+r.id+" "+staffRoles(r)).includes(q)).map(r=>'<label class="owner-choice"><input type="checkbox" value="'+esc(r.id)+'"'+(selected.has(r.id)?' checked':'')+(r.unavailable&&!selected.has(r.id)?' disabled':'')+'><span><strong>'+esc(r.name)+'</strong><span class="secondary">'+esc(r.id)+(staffRoles(r)?" · "+esc(staffRoles(r)):"")+(r.unavailable?' · Designación anterior':'')+'</span></span></label>').join("")||'<div class="empty">No se encontraron responsables.</div>';
 }
 async function permissionModal(dep){
  if(!isSupport()||!DEP.some(([d])=>d===dep)||busy)return;
@@ -167,7 +169,7 @@ async function permissionModal(dep){
  const current=responsibles(dep),selected=new Set(current.map(r=>r.id));setBusy(true);
  try{
  await loadEligible();let choices=ownerChoices(current,ELIGIBLE);setBusy(false);
- openModal("Responsables de "+nameDep(dep),'<p class="subtle">Seleccioná los docentes de Taller autorizados. Cada persona seleccionada podrá editar esta dependencia; desmarcá para retirar el permiso.</p><form id="permForm"><div class="field"><label for="teacherFilter">Buscar docente</label><input id="teacherFilter" placeholder="Nombre o correo"><div class="owner-choice-toolbar"><span id="ownerCount" class="subtle" aria-live="polite"></span><button type="button" id="reloadTeachers" class="btn small">Actualizar listado</button></div><div id="teacherChoices" class="owner-choice-list" role="group" aria-label="Docentes responsables"></div></div><div id="formError" class="error"></div></form>',btn("Cancelar","close")+'<button class="btn primary" type="submit" form="permForm">Guardar responsables</button>');
+ openModal("Responsables de "+nameDep(dep),'<p class="subtle">Seleccioná las personas autorizadas del personal institucional activo. Cada persona seleccionada podrá editar esta dependencia; desmarcá para retirar el permiso.</p><form id="permForm"><div class="field"><label for="teacherFilter">Buscar responsable</label><input id="teacherFilter" placeholder="Nombre, correo o rol"><div class="owner-choice-toolbar"><span id="ownerCount" class="subtle" aria-live="polite"></span><button type="button" id="reloadTeachers" class="btn small">Actualizar listado</button></div><div id="teacherChoices" class="owner-choice-list" role="group" aria-label="Personas responsables"></div></div><div id="formError" class="error"></div></form>',btn("Cancelar","close")+'<button class="btn primary" type="submit" form="permForm">Guardar responsables</button>');
  function draw(){ $("teacherChoices").innerHTML=ownerChoiceHTML(choices,selected,$("teacherFilter").value);$("ownerCount").textContent=selected.size+" seleccionado"+(selected.size===1?"":"s"); }
  $("teacherFilter").addEventListener("input",draw);
  $("teacherChoices").addEventListener("change",e=>{const t=e.target;if(t.type!=="checkbox")return;if(t.checked)selected.add(t.value);else selected.delete(t.value);$("ownerCount").textContent=selected.size+" seleccionado"+(selected.size===1?"":"s");if(!t.checked&&choices.find(r=>r.id===t.value)?.unavailable)t.disabled=true;});

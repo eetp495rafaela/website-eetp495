@@ -74,7 +74,7 @@ test("Manual vigente: Documentación Académica, egresos y conectividad coincide
   const docente = read("docentes/index.html");
   const admin = read("admin/index.html");
   const egreso = read("assets/js/cambio-ciclo-estudiantes-admin.js");
-  assert.match(manual, /Edición 4\.3 \| 28 de diciembre de 2026/);
+  assert.match(manual, /Edición 4\.4 \| 28 de diciembre de 2026/);
   for (const label of ["Subir documentación", "Documentos disponibles", "Ver documentación cargada"]) {
     assert.ok(docente.includes(label), label);
     assert.ok(manual.includes(label), label);

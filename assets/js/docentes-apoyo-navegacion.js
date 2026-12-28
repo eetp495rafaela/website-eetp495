@@ -81,7 +81,7 @@ document.addEventListener("keydown", event => {
 });
 document.getElementById("module-search")?.addEventListener("input", event => {
   const texto = String(event.target.value || "").trim().toLocaleLowerCase("es");
-  enlaces.forEach(enlace => {
+  document.querySelectorAll("#side-nav .nav-item").forEach(enlace => {
     enlace.hidden = Boolean(texto) && !enlace.textContent.toLocaleLowerCase("es").includes(texto);
   });
 });
