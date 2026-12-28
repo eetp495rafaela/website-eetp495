@@ -1,0 +1,101 @@
+/* Documentación Académica · dos recuadros hermanos, sin cajas dentro del listado.
+   Capa específica posterior a los estilos institucionales y de tema. */
+html body.portal-docentes-2027 #panelDocumentacionAcademica {
+  --doc-recuadro: #fff;
+  --doc-borde: #d5e3ef;
+  --doc-divisor: #dce7f1;
+}
+html[data-public-theme="dark"] body.portal-docentes-2027 #panelDocumentacionAcademica {
+  --doc-recuadro: #192c46;
+  --doc-borde: #3b526e;
+  --doc-divisor: #3b526e;
+}
+html body.portal-docentes-2027 #panelDocumentacionAcademica > .panel-info.documentacion-recuadro {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 24px;
+  border: 1px solid var(--doc-borde) !important;
+  border-radius: 16px;
+  background: var(--doc-recuadro) !important;
+  box-shadow: none !important;
+}
+html body.portal-docentes-2027 #panelDocumentacionAcademica > .documentacion-recuadro + .documentacion-recuadro {
+  margin-top: 18px;
+}
+
+/* Mantener la cuadrícula institucional de botón y filtros sin marco adicional. */
+html body.portal-docentes-2027 #panelDocumentacionAcademica > .documentos-cargados-docente :is(.barra-consulta-documentos-docente,.filtros-documentos-docente,.tabla-documentos-contenedor,.tabla-documentos) {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0;
+  box-shadow: none !important;
+  padding: 0;
+  min-width: 0;
+}
+html body.portal-docentes-2027 #panelDocumentacionAcademica > .documentos-cargados-docente .barra-consulta-documentos-docente {
+  display: grid !important;
+  grid-template-columns: repeat(3,minmax(0,1fr)) !important;
+  align-items: end !important;
+  gap: 12px !important;
+  margin: 16px 0;
+}
+html body.portal-docentes-2027 #panelDocumentacionAcademica > .documentos-cargados-docente #btnVerDocumentosDocente {
+  width: 100% !important;
+  min-width: 0 !important;
+  height: auto !important;
+  min-height: var(--p27-control-h, 46px) !important;
+  padding: 9px 12px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+html body.portal-docentes-2027 #panelDocumentacionAcademica > .documentos-cargados-docente .tabla-documentos-contenedor {
+  max-width: 100%;
+  margin-top: 16px;
+  overflow-x: auto;
+}
+html body.portal-docentes-2027 #panelDocumentacionAcademica > .documentos-cargados-docente #tablaDocumentosDocente .tabla-documentos-vacia {
+  padding: 18px 4px;
+  background: transparent !important;
+  border: 0 !important;
+  text-align: center;
+  white-space: normal;
+}
+
+@media (max-width: 900px) {
+  html body.portal-docentes-2027 #panelDocumentacionAcademica > .documentos-cargados-docente .barra-consulta-documentos-docente {
+    grid-template-columns: minmax(0,1fr) !important;
+  }
+}
+@media (max-width: 770px) {
+  html body.portal-docentes-2027 #panelDocumentacionAcademica > .panel-info.documentacion-recuadro {
+    padding: 16px 14px;
+  }
+  html body.portal-docentes-2027 #panelDocumentacionAcademica > .documentos-cargados-docente .tabla-documentos-contenedor {
+    overflow: visible !important;
+  }
+  /* Los documentos conservan sus datos y acciones, separados por una línea
+     y no por tarjetas adicionales. El mensaje vacío tampoco tiene marco. */
+  html body.portal-docentes-2027 #panelDocumentacionAcademica > .documentos-cargados-docente #tablaDocumentosDocente tbody {
+    gap: 0;
+  }
+  html body.portal-docentes-2027 #panelDocumentacionAcademica > .documentos-cargados-docente #tablaDocumentosDocente tbody tr {
+    border: 0 !important;
+    border-top: 1px solid var(--doc-divisor) !important;
+    border-radius: 0;
+    padding: 10px 0;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+  html body.portal-docentes-2027 #panelDocumentacionAcademica > .documentos-cargados-docente #tablaDocumentosDocente tbody tr:has(.tabla-documentos-vacia) {
+    border: 0 !important;
+    padding: 0;
+  }
+  html body.portal-docentes-2027 #panelDocumentacionAcademica > .documentos-cargados-docente #tablaDocumentosDocente tbody td {
+    background: transparent !important;
+    padding-inline: 0;
+  }
+}

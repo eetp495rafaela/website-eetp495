@@ -82,6 +82,7 @@
     <script defer src="../assets/js/pwa.js?v=3"></script>
     <link rel="stylesheet" href="../assets/css/portales/sesion-pwa-2027.css?v=1" />
     <link rel="stylesheet" href="../assets/css/portales/classroom-documentacion.css?v=1" />
+    <link rel="stylesheet" href="../assets/css/portales/documentacion-docente-recuadros.css?v=1" />
     <link rel="stylesheet" href="../assets/css/portales/responsive-pwa-2027.css?v=1" />
   </head>
   <body data-sesion-bloqueada="true" data-rol-permitido="DOCENTE" class="portal-docentes-2027">
@@ -1472,7 +1473,7 @@
             id="panelDocumentacionAcademica"
           >
             <h2>Cargar Documentación Académica</h2>
-            <div class="panel-info">
+            <div class="panel-info documentacion-recuadro">
               <div class="encabezado-listado">
                 <div>
                   <h3>Subir documentación</h3>
@@ -1610,74 +1611,74 @@
                   id="mensajeDocumentacionAcademica"
                 ></p>
               </form>
-              <div class="documentos-cargados-docente">
-                <div class="encabezado-documentos-cargados">
-                  <div>
-                    <h3>Documentos disponibles</h3>
-                    <p>
-                      Consultá la documentación cargada para tus cursos y
-                      espacios curriculares asignados.
-                    </p>
+            </div>
+            <div class="panel-info documentacion-recuadro documentos-cargados-docente">
+              <div class="encabezado-documentos-cargados">
+                <div>
+                  <h3>Documentos disponibles</h3>
+                  <p>
+                    Consultá la documentación cargada para tus cursos y
+                    espacios curriculares asignados.
+                  </p>
+                </div>
+              </div>
+              <div class="barra-consulta-documentos-docente">
+                <div class="acciones acciones-consulta-documentos-docente">
+                  <button
+                    class="btn-accion"
+                    id="btnVerDocumentosDocente"
+                    type="button"
+                  >
+                    <i class="fa-solid fa-folder-open"></i>
+                    Ver documentación cargada
+                  </button>
+                </div>
+                <div class="filtros-documentos-docente">
+                  <div class="filtro-documentos-docente">
+                    <label for="filtroCursoDocumentosDocente">Curso</label>
+                    <select disabled="" id="filtroCursoDocumentosDocente">
+                      <option value="">Todos los cursos</option>
+                    </select>
+                  </div>
+                  <div class="filtro-documentos-docente">
+                    <label for="filtroTipoDocumentosDocente">
+                      Tipo de documentación
+                    </label>
+                    <select disabled="" id="filtroTipoDocumentosDocente">
+                      <option value="">Todos los tipos</option>
+                      <option value="PLAN_ANUAL">Plan Anual</option>
+                      <option value="PROGRAMA_EXAMEN">
+                        Programa de Examen
+                      </option>
+                      <option value="MATERIAL_ESTUDIO">
+                        Material de Estudio
+                      </option>
+                      <option value="AULA_CLASSROOM">Aula virtual de Classroom</option>
+                    </select>
                   </div>
                 </div>
-                <div class="barra-consulta-documentos-docente">
-                  <div class="acciones acciones-consulta-documentos-docente">
-                    <button
-                      class="btn-accion"
-                      id="btnVerDocumentosDocente"
-                      type="button"
-                    >
-                      <i class="fa-solid fa-folder-open"></i>
-                      Ver documentación cargada
-                    </button>
-                  </div>
-                  <div class="filtros-documentos-docente">
-                    <div class="filtro-documentos-docente">
-                      <label for="filtroCursoDocumentosDocente">Curso</label>
-                      <select disabled="" id="filtroCursoDocumentosDocente">
-                        <option value="">Todos los cursos</option>
-                      </select>
-                    </div>
-                    <div class="filtro-documentos-docente">
-                      <label for="filtroTipoDocumentosDocente">
-                        Tipo de documentación
-                      </label>
-                      <select disabled="" id="filtroTipoDocumentosDocente">
-                        <option value="">Todos los tipos</option>
-                        <option value="PLAN_ANUAL">Plan Anual</option>
-                        <option value="PROGRAMA_EXAMEN">
-                          Programa de Examen
-                        </option>
-                        <option value="MATERIAL_ESTUDIO">
-                          Material de Estudio
-                        </option>
-                        <option value="AULA_CLASSROOM">Aula virtual de Classroom</option>
-                      </select>
-                    </div>
-                  </div>
-                </div>
-                <p id="mensajeAulasClassroom" class="mensaje-aulas-classroom" role="status"></p>
-                <div class="tabla-documentos-contenedor">
-                  <table class="tabla-documentos" id="tablaDocumentosDocente" role="table">
-                    <thead role="rowgroup">
-                      <tr role="row">
-                        <th role="columnheader" scope="col">Tipo</th>
-                        <th role="columnheader" scope="col">Espacio Curricular</th>
-                        <th role="columnheader" scope="col" id="encabezadoTituloTemaDocumentosDocente">Ciclo Lectivo / Título / Tema</th>
-                        <th role="columnheader" scope="col">Fecha de carga</th>
-                        <th role="columnheader" scope="col">Acciones</th>
-                      </tr>
-                    </thead>
-                    <tbody role="rowgroup" id="cuerpoTablaDocumentosDocente">
-                      <tr role="row">
-                        <td role="cell" class="tabla-documentos-vacia" colspan="5">
-                          Todavía no se consultó la documentación cargada.
-                          Presioná “Ver documentación cargada” para mostrarla.
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
+              </div>
+              <p id="mensajeAulasClassroom" class="mensaje-aulas-classroom" role="status"></p>
+              <div class="tabla-documentos-contenedor">
+                <table class="tabla-documentos" id="tablaDocumentosDocente" role="table">
+                  <thead role="rowgroup">
+                    <tr role="row">
+                      <th role="columnheader" scope="col">Tipo</th>
+                      <th role="columnheader" scope="col">Espacio Curricular</th>
+                      <th role="columnheader" scope="col" id="encabezadoTituloTemaDocumentosDocente">Ciclo Lectivo / Título / Tema</th>
+                      <th role="columnheader" scope="col">Fecha de carga</th>
+                      <th role="columnheader" scope="col">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody role="rowgroup" id="cuerpoTablaDocumentosDocente">
+                    <tr role="row">
+                      <td role="cell" class="tabla-documentos-vacia" colspan="5">
+                        Todavía no se consultó la documentación cargada.
+                        Presioná “Ver documentación cargada” para mostrarla.
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
               </div>
             </div>
             <a

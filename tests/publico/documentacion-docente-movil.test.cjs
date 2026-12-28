@@ -102,3 +102,34 @@ test("Documentación móvil: se conserva la semántica de tabla y los eventos de
   assert.match(js, /event\.target\.closest\("\.btn-eliminar-material-docente"\)/);
   assert.match(js, /await eliminarMaterialEstudioPropio\(idDocumento, botonEliminar\)/);
 });
+
+const recuadrosCss = fs.readFileSync(path.join(root, "assets/css/portales/documentacion-docente-recuadros.css"), "utf8");
+
+test("Documentación Académica: carga y consulta son recuadros hermanos, con controles e IDs conservados", () => {
+  const section = html.match(/<section\b[^>]*id="panelDocumentacionAcademica"[^>]*>[\s\S]*?<\/section>/)[0];
+  assert.match(section, /<div class="panel-info documentacion-recuadro">\s*<div class="encabezado-listado">/);
+  assert.match(section, /<\/form>\s*<\/div>\s*<div class="panel-info documentacion-recuadro documentos-cargados-docente">/);
+  assert.match(section, /<\/table>\s*<\/div>\s*<\/div>\s*<a\b/);
+  assert.equal((section.match(/class="panel-info documentacion-recuadro(?: documentos-cargados-docente)?"/g) || []).length, 2);
+  for (const id of ["formDocumentacionAcademica", "btnSubirDocumentoAcademico", "mensajeDocumentacionAcademica", "btnVerDocumentosDocente", "filtroCursoDocumentosDocente", "filtroTipoDocumentosDocente", "mensajeAulasClassroom", "tablaDocumentosDocente", "cuerpoTablaDocumentosDocente"]) {
+    assert.equal((section.match(new RegExp('id="'+id+'"', 'g')) || []).length, 1, id);
+  }
+});
+
+test("Documentación Académica: la capa final elimina marcos internos, conserva ambos temas y el ancho útil móvil", () => {
+  const latest = html.indexOf("documentacion-docente-recuadros.css?v=1");
+  assert.ok(latest > html.indexOf("tema-portales-2027.css"));
+  assert.ok(latest > html.indexOf("classroom-documentacion.css"));
+  assert.ok(latest < html.indexOf("responsive-pwa-2027.css"));
+  assert.match(recuadrosCss, /--doc-recuadro: #fff;/);
+  assert.match(recuadrosCss, /html\[data-public-theme="dark"\][^{]*\{[^}]*--doc-recuadro: #192c46;/);
+  assert.match(recuadrosCss, /> \.panel-info\.documentacion-recuadro\s*\{[^}]*width: 100%;[^}]*border: 1px solid var\(--doc-borde\) !important;[^}]*background: var\(--doc-recuadro\) !important;/);
+  assert.match(recuadrosCss, /\.documentacion-recuadro \+ \.documentacion-recuadro\s*\{[^}]*margin-top: 18px/);
+  assert.match(recuadrosCss, /:is\(\.barra-consulta-documentos-docente,\.filtros-documentos-docente,\.tabla-documentos-contenedor,\.tabla-documentos\)\s*\{[^}]*background: transparent !important;[^}]*border: 0 !important;[^}]*padding: 0;/);
+  assert.match(recuadrosCss, /#btnVerDocumentosDocente\s*\{[^}]*width: 100% !important;[^}]*white-space: normal;/);
+  assert.match(recuadrosCss, /@media \(max-width: 900px\)\s*\{[^}]*grid-template-columns: minmax\(0,1fr\) !important;/);
+  const mobile = recuadrosCss.slice(recuadrosCss.indexOf("@media (max-width: 770px)"));
+  assert.match(mobile, /\.tabla-documentos-contenedor\s*\{[^}]*overflow: visible !important;/);
+  assert.match(mobile, /tbody tr\s*\{[^}]*border: 0 !important;[^}]*border-top: 1px solid var\(--doc-divisor\) !important;/);
+  assert.match(mobile, /tr:has\(\.tabla-documentos-vacia\)\s*\{[^}]*border: 0 !important;/);
+});
