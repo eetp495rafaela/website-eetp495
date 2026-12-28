@@ -68,3 +68,28 @@ test("el enlace tiene área táctil, foco visible y contraste en ambos temas", (
     assert.ok(contrast(fg, bg) >= 4.5, fg + "/" + bg);
   }
 });
+
+test("Manual vigente: Documentación Académica, egresos y conectividad coinciden con los recorridos actuales", () => {
+  const manual = read("docs/MANUAL_USUARIO_PORTAL_2027.md");
+  const docente = read("docentes/index.html");
+  const admin = read("admin/index.html");
+  const egreso = read("assets/js/cambio-ciclo-estudiantes-admin.js");
+  assert.match(manual, /Edición 4\.1 \| 28 de diciembre de 2026/);
+  for (const label of ["Subir documentación", "Documentos disponibles", "Ver documentación cargada"]) {
+    assert.ok(docente.includes(label), label);
+    assert.ok(manual.includes(label), label);
+  }
+  for (const label of ["Ver Cursada Completa", "Marcar como Egresados", "Ver egresados"]) {
+    assert.ok(admin.includes(label), label);
+    assert.ok(manual.includes(label), label);
+  }
+  for (const label of ["Revertir egreso", "Sí, revertir egreso"]) {
+    assert.ok(egreso.includes(label), label);
+    assert.ok(manual.includes(label), label);
+  }
+  assert.match(manual, /Solo se permite pasar de EGRESADO a CURSADA COMPLETA \(ACTIVO\), no volver a CURSANDO/);
+  assert.match(manual, /Confirmá que no se inició una Baja Global/);
+  assert.match(manual, /Todos los portales, incluido Si\.R\.A\., requieren Internet/);
+  assert.match(manual, /No hay registro de asistencia sin conexión ni sincronización posterior/);
+  assert.doesNotMatch(manual, /Preparar clases de hoy|Sincronizar pendientes|Ver asistencias locales/);
+});
