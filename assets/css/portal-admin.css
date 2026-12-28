@@ -3334,6 +3334,12 @@ button.btn-accion.btn-eliminar-reemplazo:hover {
   -webkit-overflow-scrolling: touch;
 }
 
+/* La confirmación de asignación masiva se abre sobre el formulario aún visible
+   (.modal-edicion, z-index 9999). No modifica las demás alertas. */
+.swal2-container.confirmacion-asignacion-inicial-masiva {
+  z-index: 10001 !important;
+}
+
 /* SweetAlert: evita popups más anchos o altos que la pantalla.
    El modal compartido de cierre de sesión queda excluido: su responsive
    lo controla proteger-portal.js, igual que en Docente/Gestión/Alumno. */

@@ -18,6 +18,6 @@ for (const estado of ["activo","inactivo"]) {
     assert.deepEqual(ajuste.slice(1),base.slice(1));
     const colores=ajuste.slice(1).map(luminancia);
     assert.ok((Math.max(...colores)+.05)/(Math.min(...colores)+.05)>=4.5);
-    assert.match(html,/portal-admin\.css\?v=estado-referente-20261223/);
+    assert.match(html,/portal-admin\.css\?v=asignacion-masiva-20261228/);
   });
 }

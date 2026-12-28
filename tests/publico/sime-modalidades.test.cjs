@@ -20,7 +20,7 @@ test("Gestión: panel oculto inicialmente y solo Dirección o Secretaría con se
 });
 test("Manual vigente en los seis accesos y nueva revisión PWA",()=>{
  for (const p of ["login.html","admin/index.html","gestion/index.html","alumnos/index.html","docentes/index.html","docentes-apoyo/index.html"]) assert.match(read(p),/Manual_Usuario_Completo_Portal_EETP495_2027\.pdf\?v=20261228-edicion-4.1/);
- assert.match(read("sw.js"),/CACHE_PREFIX \+ "v23"/);
+ assert.match(read("sw.js"),/CACHE_PREFIX \+ "v24"/);
 });
 
 test("Soporte: ambas opciones de modalidad se distribuyen en dos columnas iguales y de ancho completo",()=>{
