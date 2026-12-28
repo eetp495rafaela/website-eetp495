@@ -1,6 +1,6 @@
 ---
 title: "Manual de Usuario del Portal Institucional"
-subtitle: "E.E.T.P. N° 495 «Malvinas Argentinas» | Edición 4.3 | 28 de diciembre de 2026"
+subtitle: "E.E.T.P. N° 495 «Malvinas Argentinas» | Edición 4.4 | 28 de diciembre de 2026"
 lang: es-AR
 ---
 
@@ -361,7 +361,7 @@ La baja administrativa no es la Baja Global. En **Administrar usuarios inactivos
 
 # 9. Inventario institucional
 
-**Integración de prueba · ciclo lectivo 2027.** Desde Soporte, Gestión, Docente y Docente de Apoyo, ingresá a Inventario institucional con tu cuenta autorizada y conexión a Internet. Alumno no accede.
+**Integración de prueba · ciclo lectivo 2027.** En Docente, Gestión y Docente de Apoyo, elegí Inventario Escolar en el menú lateral; en Soporte, Inventario institucional. Usá tu cuenta autorizada y conexión a Internet. Alumno no accede.
 
 ## Consulta y exportación
 - Buscá por número de pieza, descripción o marca; filtrá dependencia, conservación y situación. Abrí Ver para consultar ficha, historial y observaciones.
@@ -369,8 +369,8 @@ La baja administrativa no es la Baja Global. En **Administrar usuarios inactivos
 - Usá sol/luna para cambiar el tema y Volver al portal para regresar.
 
 ## Permisos y responsables
-- Soporte tiene acceso total. En Permisos, marcá uno o varios docentes de Taller por dependencia; desmarcá para retirar un permiso. Un docente puede estar a cargo de varias dependencias.
-- Cada responsable registra, edita, da de baja y solicita traslados desde sus dependencias. Gestión, Docente de Apoyo y demás docentes solo consultan y solicitan a Soporte por correo.
+- Soporte tiene acceso total. En Permisos, marcá una o varias personas del personal institucional activo por dependencia; desmarcá para retirar un permiso. Una persona puede estar a cargo de varias dependencias.
+- Cada responsable registra, edita, da de baja y solicita traslados desde sus dependencias. El personal sin designación solo consulta y exporta PDF o CSV; para solicitar un traslado fuera de sus permisos, debe escribir a Soporte.
 
 ## Traslados y bajas
 - Abrí la ficha de un bien activo de tu dependencia, elegí Trasladar, destino y motivo. Cualquier responsable de destino puede aceptar o rechazar la solicitud; Soporte puede gestionarla en cualquier dependencia.
@@ -380,4 +380,4 @@ La baja administrativa no es la Baja Global. En **Administrar usuarios inactivos
 ## Durante la prueba
 - No registres operaciones ficticias en el inventario real. Esperá la confirmación. Si aparece un error, actualizá la consulta antes de repetir y comunicate con Soporte.
 
-**Fin del manual · Edición 4.3 · 28 de diciembre de 2026**
+**Fin del manual · Edición 4.4 · 28 de diciembre de 2026**

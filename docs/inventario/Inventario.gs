@@ -1,9 +1,9 @@
-/** Inventario institucional E.E.T.P. N° 495. Apps Script privado, v3.
+/** Inventario institucional E.E.T.P. N° 495. Apps Script privado, v4.
  * Ejecutar inicializarInventario únicamente desde la cuenta de Soporte.
  * Almacenamiento privado en Sheets: base inmutable + eventos de una fila,
  * no se escriben datos de inventario en Firestore ni se modifica el origen.
  */
-const INV_VERSION = "2026-12-28-INVENTARIO-3";
+const INV_VERSION = "2026-12-28-INVENTARIO-4";
 const INV_ORIGEN = "CONFIGURAR_ID_PLANILLA_ORIGEN"; // El ID real solo reside en Apps Script.
 const INV_PROJECT = "portal-institucional-eet-fa5c7";
 function invApiKey_(){
@@ -116,10 +116,17 @@ function invFirestore_(a,path,body){
   return invHttp_("https://firestore.googleapis.com/v1/projects/"+INV_PROJECT+"/databases/(default)/documents"+path,
   {method:body?"post":"get",contentType:"application/json",headers:{Authorization:"Bearer "+a.token,"X-Firebase-AppCheck":a.appCheck},...(body?{payload:JSON.stringify(body)}:{})},path.startsWith("/usuarios/")?"perfil":"consulta");
 }
-function invRoles_(profile){return [...new Set([profile.rol,...(Array.isArray(profile.roles)?profile.roles:[])].map(v=>invText_(v).toUpperCase()))];}
+function invRoles_(profile){return [...new Set([profile.rol,...(Array.isArray(profile.roles)?profile.roles:[])].map(v=>invText_(v).toUpperCase()).filter(Boolean))];}
 function invProfileActive_(p){
   if(p.estado!=="ACTIVO")return false;
   return !p.fechaFinAcceso||(invValidDate_(p.fechaFinAcceso)&&p.fechaFinAcceso>=invToday_());
+}
+// Únicamente cuentas institucionales activas que pueden acceder al inventario.
+function invStaffProfile_(p){
+  const roles=invRoles_(p);
+  return invProfileActive_(p)&&!roles.includes("ALUMNO")&&
+    (!roles.includes("DOCENTE_APOYO")||roles.every(r=>r==="DOCENTE_APOYO"))&&
+    roles.some(r=>INV_ROLES.includes(r));
 }
 function invAuth_(req){
   const token=invText_(req.idToken), appCheck=invText_(req.appCheckToken),role=invText_(req.role).toUpperCase();
@@ -133,27 +140,26 @@ function invAuth_(req){
   const email=u.email.trim().toLowerCase(),a={uid:u.localId,email,token,appCheck,role};
   const p=invFields_(invFirestore_(a,"/usuarios/"+encodeURIComponent(email)));
   const roles=invRoles_(p);
-  invAssert_(invProfileActive_(p)&&(!roles.includes("ALUMNO"))&&(!roles.includes("DOCENTE_APOYO")||roles.every(r=>r==="DOCENTE_APOYO")),"Cuenta institucional no activa.");
-  invAssert_(roles.includes(role)||(role==="PRECEPTORIA"&&roles.includes("DOCENTE")),"Rol no autorizado."); // preceptoría temporal: misma consulta, nunca edición
+  invAssert_(invStaffProfile_(p),"Cuenta institucional no activa.");
+  invAssert_(roles.includes(role)||(role==="PRECEPTORIA"&&roles.includes("DOCENTE")),"Rol no autorizado."); // preceptoría temporal: la designación de Inventario se vincula a la cuenta, no al rol de ingreso
   a.name=p.nombreCompleto||email;return a;
 }
-function invQuery_(a,filters){
-  const q={from:[{collectionId:"asignaciones_docentes"}],where:filters.length===1?filters[0]:{compositeFilter:{op:"AND",filters}}};
-  return invFirestore_(a,":runQuery",{structuredQuery:q}).filter(x=>x.document).map(x=>invFields_(x.document));
-}
 function invFilter_(field,op,value){return {fieldFilter:{field:{fieldPath:field},op,value}};}
-function invCycle_(a){const d=invFields_(invFirestore_(a,"/configuracion_institucional/ciclo_lectivo"));invAssert_(Number.isInteger(d.cicloVigente),"Ciclo lectivo no disponible.");return d.cicloVigente;}
-function invWorkshop_(a,email,c=invCycle_(a)){
-  const rows=invQuery_(a,[invFilter_("docenteCorreo","EQUAL",{stringValue:email}),invFilter_("estado","IN",{arrayValue:{values:[{stringValue:"ACTIVO"},{stringValue:"ACTIVA"}]}})]);
-  return rows.some(x=>x.espacioTipo==="TALLER"&&[c,c+1].includes(+x.cicloLectivo));
-}
 function invTeachers_(a){
   invAssert_(a.role==="SOPORTE","Acción reservada a Soporte.");
-  const c=invCycle_(a), map=new Map(), rows=invQuery_(a,[invFilter_("espacioTipo","EQUAL",{stringValue:"TALLER"})]);
-  for(const r of rows)if(["ACTIVO","ACTIVA"].includes(r.estado)&&[c,c+1].includes(+r.cicloLectivo)&&r.docenteCorreo){
-    const email=invText_(r.docenteCorreo).toLowerCase();map.set(email,{id:email,name:invText_(r.docenteNombre)||email});
+  // Consulta solo perfiles de personal, sin recorrer los alumnos ni las asignaciones.
+  // Una OR permite contemplar rol principal y roles múltiples/legados sin duplicar documentos.
+  const values={arrayValue:{values:INV_ROLES.map(stringValue=>({stringValue}))}};
+  const q={from:[{collectionId:"usuarios"}],
+    select:{fields:["rol","roles","estado","fechaFinAcceso","nombreCompleto"].map(fieldPath=>({fieldPath}))},
+    where:{compositeFilter:{op:"OR",filters:[invFilter_("rol","IN",values),invFilter_("roles","ARRAY_CONTAINS_ANY",values)]}}};
+  const rows=invFirestore_(a,":runQuery",{structuredQuery:q}),map=new Map();
+  for(const r of rows){
+    if(!r.document)continue;
+    const p=invFields_(r.document),email=invText_(r.document.name?.split("/").pop()).toLowerCase();
+    if(email&&invStaffProfile_(p))map.set(email,{id:email,name:invText_(p.nombreCompleto)||email,roles:invRoles_(p).filter(r=>INV_ROLES.includes(r))});
   }
-  return [...map.values()].sort((x,y)=>x.name.localeCompare(y.name,"es"));
+  return [...map.values()].sort((x,y)=>x.name.localeCompare(y.name,"es")||x.id.localeCompare(y.id));
 }
 function invStore_(){
   const id=PropertiesService.getScriptProperties().getProperty("INV_STORE_ID");
@@ -179,28 +185,26 @@ function invOwnerIds_(d,p){
   const requested=multiple?p.teachers:(p.teacher?[p.teacher]:[]);
   invAssert_(requested.length<=50,"Demasiados responsables en una sola dependencia.");
   return [...new Set(requested.map(v=>{
-    invAssert_(typeof v==="string","Docente no válido.");
+    invAssert_(typeof v==="string","Responsable no válido.");
     return invLimit_(v,250,true).toLowerCase();
   }))];
 }
 function invChooseOwners_(d,a,p){
   invAssert_(a.role==="SOPORTE"&&invDep_(d,p.dep),"Acción reservada a Soporte.");
   const ids=invOwnerIds_(d,p),previous=new Map(invOwners_(d,p.dep).map(v=>[v.id,v]));
-  let cycle;
   return ids.map(email=>{
-    // Conservar una designación existente no concede nuevos permisos.
-    // Cada petición del docente sigue validando perfil y asignación activa.
+    // Las designaciones existentes no conceden permisos nuevos. Cada operación
+    // autentica de nuevo la cuenta y comprueba que su perfil siga activo y autorizado.
     if(previous.has(email))return previous.get(email);
     const profile=invFields_(invFirestore_(a,"/usuarios/"+encodeURIComponent(email)));
-    invAssert_(invProfileActive_(profile)&&invRoles_(profile).includes("DOCENTE")&&!invRoles_(profile).includes("DOCENTE_APOYO"),"El docente no tiene una cuenta válida de Taller.");
-    if(cycle===undefined)cycle=invCycle_(a);
-    invAssert_(invWorkshop_(a,email,cycle),"El docente no tiene una asignación de Taller activa.");
+    invAssert_(invStaffProfile_(profile),"La persona no tiene una cuenta institucional activa autorizada.");
     return {id:email,name:invText_(profile.nombreCompleto)||email};
   });
 }
 function invAccess_(d,a){
-  let deps=a.role==="DOCENTE"?Object.keys(d.owners).filter(k=>invOwners_(d,k).some(owner=>owner.id===a.email)):[];
-  if(deps.length&&!invWorkshop_(a,a.email))deps=[];
+  // invAuth_ verifica identidad, cuenta activa y rol en cada llamada. Los
+  // permisos de edición se asignan a la persona y se limitan a sus dependencias.
+  const deps=INV_ROLES.includes(a.role)&&a.role!=="SOPORTE"?Object.keys(d.owners).filter(k=>invOwners_(d,k).some(owner=>owner.id===a.email)): [];
   return {support:a.role==="SOPORTE",deps};
 }
 function invPublic_(d,a,access){
@@ -263,7 +267,7 @@ function invPlan_(d,a,access,action,p,chosen){
   }else if(action==="permiso"){
     invAssert_(access.support&&invDep_(d,p.dep),"Acción reservada a Soporte.");
     const ids=invOwnerIds_(d,p);
-    invAssert_(Array.isArray(chosen)&&chosen.length===ids.length&&chosen.every((v,i)=>v.id===ids[i]),"Docente no autorizado.");
+    invAssert_(Array.isArray(chosen)&&chosen.length===ids.length&&chosen.every((v,i)=>v.id===ids[i]),"Responsable no autorizado.");
     changes.push({kind:"owner",id:p.dep,data:chosen});
   }else if(action==="catalogo"){
     invAssert_(access.support&&["descripcion","procedencia"].includes(p.key),"Acción reservada a Soporte.");const v=invLimit_(p.value,200,true);
