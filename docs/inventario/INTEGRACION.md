@@ -1,6 +1,6 @@
 # Inventario institucional — integración de prueba
 
-**Estado:** borrador no publicado. El backend Apps Script de Soporte fue creado y la importación ejecutó correctamente. El despliegue web versión 1 fue confirmado después de un 404 transitorio del retorno de Google. Consulta GET y rechazo de POST anónimo con origen institucional verificados. Pendiente prueba autenticada y visual antes de publicar.
+**Estado:** integración de prueba autorizada para producción el 28/12/2026. El backend Apps Script de Soporte fue creado y la importación ejecutó correctamente. El despliegue web versión 1 fue confirmado después de un 404 transitorio del retorno de Google. Consulta GET y rechazo de POST anónimo con origen institucional verificados. La prueba local del responsable llegó a la vista de Soporte, pero App Check rechazó reCAPTCHA en localhost. Se acordó probar en el dominio institucional sin modificar la seguridad de Firebase. Pendiente verificar las operaciones autenticadas y la visual con el usuario.
 
 ## Datos y permisos
 - 1.060 registros migrados: 1.002 activos, 58 bajas, 42 con conservación «Sin especificar», 32 dependencias, sin repetir el número de pieza. Los campos vacíos restantes y los datos técnicos se conservan. La planilla oficial de origen no fue modificada.
@@ -17,7 +17,7 @@
 2. No volver a ejecutar la migración ni crear una segunda base. El proyecto ya contiene la propiedad privada INV_STORE_ID.
 3. URL /exec configurada en BACKEND. GET HTTP 200, JSON de versión; POST anónimo HTTP 200 con ok:false y «Acceso no autorizado.». Respuestas con acceso CORS permitido para el dominio institucional.
 4. Probar cuentas reales Soporte, Docente con/sin dependencia, Gestión y Docente de Apoyo; confirmar permisos, lecturas, selección de responsables, errores concurrentes y transferencia con registros de prueba aislados. Verificar responsive en PC y celular, ambos temas, impresión PDF y regreso a portal.
-5. Revisar respaldo y operación antes de integrar a main. Actualizar manual de usuario al publicar; mientras tanto esta guía corresponde únicamente a la prueba. Validar PWA v25 y regresiones. Verificar producción.
+5. Se integra a main en fase de prueba, por autorización expresa del responsable. Manual edición 4.2, PWA v25 y pruebas de regresión verificadas. Comprobar el despliegue en el dominio de producción y validar el flujo autenticado desde allí. No registrar operaciones ficticias en la base real.
 6. El código Apps Script versionado en esta carpeta omite el ID de la fuente; el proyecto real ya cuenta con ese valor. Este archivo no debe sustituir sin revisión el proyecto existente.
 
 ## Operación de prueba

@@ -1,6 +1,6 @@
 ---
 title: "Manual de Usuario del Portal Institucional"
-subtitle: "E.E.T.P. N° 495 «Malvinas Argentinas» | Edición 4.1 | 28 de diciembre de 2026"
+subtitle: "E.E.T.P. N° 495 «Malvinas Argentinas» | Edición 4.2 | 28 de diciembre de 2026"
 lang: es-AR
 ---
 
@@ -21,6 +21,7 @@ Esta guía explica las herramientas disponibles en el Portal Institucional y las
 | 7.1. Estudiantes y ciclo lectivo | 11 |
 | 7.2. Documentación, contactos y mantenimiento | 12 |
 | 8. Seguridad y términos del portal | 13 |
+| 9. Inventario institucional (integración de prueba) | 14 |
 
 **Acceso al portal:** [https://eetp495rafaela.edu.ar/](https://eetp495rafaela.edu.ar/)
 
@@ -356,4 +357,27 @@ La baja administrativa no es la Baja Global. En **Administrar usuarios inactivos
 | Mesa publicada | Mesa visible en las consultas habilitadas; no implica inscripción automática. |
 | Pizarra | Vista general de horarios institucionales. |
 
-**Fin del manual · Edición 4.1 · 28 de diciembre de 2026**
+<!-- page -->
+
+# 9. Inventario institucional
+
+**Integración de prueba · ciclo lectivo 2027.** Desde Soporte, Gestión, Docente y Docente de Apoyo, ingresá a Inventario institucional con tu cuenta autorizada y conexión a Internet. Alumno no accede.
+
+## Consulta y exportación
+- Buscá por número de pieza, descripción o marca; filtrá dependencia, conservación y situación. Abrí Ver para consultar ficha, historial y observaciones.
+- Exportar PDF abre la impresión del navegador: seleccioná impresora o guardar como PDF. Exportar CSV descarga el listado filtrado.
+- Usá sol/luna para cambiar el tema y Volver al portal para regresar.
+
+## Permisos y responsables
+- Soporte tiene acceso total y designa un responsable docente de Taller por dependencia; un docente puede estar a cargo de varias.
+- Cada responsable registra, edita, da de baja y solicita traslados desde sus dependencias. Gestión, Docente de Apoyo y demás docentes solo consultan y solicitan a Soporte por correo.
+
+## Traslados y bajas
+- Abrí la ficha de un bien activo de tu dependencia, elegí Trasladar, destino y motivo. El responsable de destino puede aceptar o rechazar la solicitud; Soporte puede gestionarla en cualquier dependencia.
+- Tras la aceptación, el original queda como Trasladado y el destino recibe un nuevo número correlativo. El historial y las observaciones vinculan ambos registros.
+- La baja definitiva conserva el registro (situación Baja). No se reutiliza el número.
+
+## Durante la prueba
+- No registres operaciones ficticias en el inventario real. Esperá la confirmación. Si aparece un error, actualizá la consulta antes de repetir y comunicate con Soporte.
+
+**Fin del manual · Edición 4.2 · 28 de diciembre de 2026**
