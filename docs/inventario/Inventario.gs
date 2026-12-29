@@ -1,9 +1,9 @@
-/** Inventario institucional E.E.T.P. N° 495. Apps Script privado, v6.
+/** Inventario institucional E.E.T.P. N° 495. Apps Script privado, v7.
  * Ejecutar inicializarInventario únicamente desde la cuenta de Soporte.
  * Almacenamiento privado en Sheets: base inmutable + eventos de una fila,
  * no se escriben datos de inventario en Firestore ni se modifica el origen.
  */
-const INV_VERSION = "2026-12-29-INVENTARIO-6";
+const INV_VERSION = "2026-12-29-INVENTARIO-7";
 const INV_ORIGEN = "CONFIGURAR_ID_PLANILLA_ORIGEN";
 const INV_PROJECT = "portal-institucional-eet-fa5c7";
 function invApiKey_(){
@@ -212,7 +212,7 @@ function invPublic_(d,a,access){
   // API anterior: conservar el primer nombre para clientes v25; el servidor
   // rechaza una edición antigua de una dependencia con varios responsables.
   const owners=Object.fromEntries(Object.entries(ownerLists).filter(([,v])=>v.length).map(([k,v])=>[k,v[0]]));
-  return {revision:d.revision,dep:d.dep,catalog:{...d.catalog,conservacion:invCatalogList_(d,"conservacion")},bienes:d.bienes,traslados:d.traslados,owners,ownerLists,access,name:a.name,role:a.role,...(a.role==="SOPORTE"&&d.sheet?{sheetUrl:d.sheet.getParent().getUrl()}:{})};
+  return {revision:d.revision,dep:d.dep,catalog:{...d.catalog,conservacion:invCatalogList_(d,"conservacion")},bienes:d.bienes,traslados:d.traslados,owners,ownerLists,access,name:a.name,role:a.role,...(a.role==="SOPORTE"&&d.viewUrl?{sheetUrl:d.viewUrl}:{})};
 }
 function invApply_(d,e){
   for(const ch of e.changes){
@@ -285,12 +285,12 @@ function doPost(e){
     // el mismo bloqueo. La operación completa se confirma en una sola fila.
     lock=LockService.getScriptLock();lock.waitLock(25000);
     const d=invRead_(),access=invAccess_(d,a);
-    if(action==="listar")return invJson_({ok:true,data:invPublic_(d,a,access)});
+    if(action==="listar"){if(access.support)invTryView_(d);return invJson_({ok:true,data:invPublic_(d,a,access)});}
     const op=invText_(req.op),request=JSON.stringify([action,p]);
     invAssert_(/^[a-f0-9-]{36}$/i.test(op),"Identificador de operación inválido.");
     if(Object.prototype.hasOwnProperty.call(d.events,op)){
       const prev=d.events[op];invAssert_(prev.uid===a.uid&&prev.request===request,"Identificador de operación ya utilizado.");
-      return invJson_({ok:true,data:invPublic_(d,a,access),replayed:true});
+      if(access.support)invTryView_(d);return invJson_({ok:true,data:invPublic_(d,a,access),replayed:true});
     }
     invAssert_(Number(req.revision)===d.revision,"El inventario cambió. Actualizá la consulta antes de confirmar.");
     const chosen=action==="permiso"?invChooseOwners_(d,a,p):null;
@@ -298,6 +298,7 @@ function doPost(e){
     invAssert_(json.length<48000,"La operación excede el tamaño permitido.");
     d.sheet.appendRow([op,json]);SpreadsheetApp.flush();
     invApply_(d,event);d.revision++;
+    invTryView_(d);
     return invJson_({ok:true,data:invPublic_(d,a,access)});
   }catch(err){const msg=invText_(err?.message);return invJson_({ok:false,error:msg&&msg.length<=300?msg:"No se pudo confirmar la operación. Actualizá la consulta antes de repetir."});}
   finally{if(lock&&lock.hasLock())lock.releaseLock();}
@@ -404,5 +405,108 @@ function actualizarAulaNorteBis(){
     const result=invRead_();
     invAssert_(!invDep_(result,old)&&invDep_(result,code)?.[1]===value&&result.bienes.length===d.bienes.length&&invOwners_(result,code).length===owners.length,"Se requiere revisar el evento registrado.");
     console.log(JSON.stringify({ok:true,nombre:value,codigo:code,registros:result.bienes.length,responsables:owners.length,revision:result.revision}));
+  }finally{lock.releaseLock();}
+}
+
+// Vista de consulta para Soporte. Es una proyección del estado reconstruido,
+// no una segunda fuente de datos. No se modifica ninguna hoja técnica.
+const INV_VIEW_NAME="INVENTARIO ACTUAL";
+const INV_VIEW_TECH=["CONFIG","BIENES_BASE","ORIGEN","EVENTOS"];
+const INV_VIEW_HEADERS=["Número de pieza","Descripción","Dependencia","Estado de conservación","Situación","Fecha de alta","Procedencia","Tomo","Folio","Observaciones / aclaraciones","Fecha de baja","Verificado y etiquetado",...INV_TECH];
+const INV_VIEW_WIDTHS=[142,220,200,150,112,110,160,75,75,340,110,140,200,150,150,150,140,120,230,140,180,150,150,150];
+function invViewCell_(value){
+  const s=String(value??"");
+  // setValues interpreta '=' como fórmula. Conservar texto literal incluso
+  // cuando contenga caracteres que una hoja de cálculo pueda interpretar.
+  return /^\s*[=+\-@']/.test(s)?"'"+s:s;
+}
+function invViewDate_(value,original){
+  const s=String(value||"");
+  if(/^\d{4}-\d{2}$/.test(s))return s.slice(5)+"/"+s.slice(0,4);
+  if(/^\d{4}-\d{2}-\d{2}$/.test(s))return s.slice(8)+"/"+s.slice(5,7)+"/"+s.slice(0,4);
+  return original||s;
+}
+function invViewRows_(d){
+  return [...d.bienes].sort((a,b)=>invName_(d,a.dep).localeCompare(invName_(d,b.dep),"es",{numeric:true})||a.n-b.n).map(b=>[
+    invCode_(b),b.desc,invName_(d,b.dep),b.condition,b.state,invViewDate_(b.alta,b.altaOriginal),
+    b.procedencia,b.tomo,b.folio,b.observations,invViewDate_(b.baja,b.bajaOriginal),b.verified?"Sí":"No",
+    ...INV_TECH.map(k=>b.spec?.[k]||"")
+  ].map(invViewCell_));
+}
+function invViewRefresh_(d,force=false){
+  const ss=d.sheet.getParent(),cols=INV_VIEW_HEADERS.length,marker="Revisión "+d.revision;
+  let sh=ss.getSheetByName(INV_VIEW_NAME);
+  const created=!sh;
+  if(created)sh=ss.insertSheet(INV_VIEW_NAME);
+  const stale=created||force||sh.getRange("A2").getValue()!==marker;
+  if(stale){
+    const rows=invViewRows_(d),last=rows.length+3,previous=Math.max(3,sh.getLastRow());
+    if(sh.getMaxColumns()<cols)sh.insertColumnsAfter(sh.getMaxColumns(),cols-sh.getMaxColumns());
+    if(sh.getMaxRows()<last)sh.insertRowsAfter(sh.getMaxRows(),last-sh.getMaxRows());
+    // Marcador pendiente antes de escribir. El marcador definitivo se escribe
+    // únicamente después de completar y validar la proyección.
+    sh.getRange("A2").setValue("Actualización pendiente");
+    if(created||force){
+      sh.getRange(1,1,3,cols).breakApart();
+      sh.getRange(1,2,1,cols-1).merge();sh.getRange(2,2,1,cols-1).merge();
+      sh.getRange("A1").setValue("INVENTARIO ACTUAL");
+      sh.getRange("B1").setValue("E.E.T.P. N° 495 · Consulta. Editá los bienes desde el Portal Institucional.");
+      sh.getRange(1,1,1,cols).setBackground("#e2eaf4").setFontColor("#102b49").setFontWeight("bold");
+      sh.getRange(2,1,1,cols).setBackground("#f3f6fa").setFontColor("#26384b");
+      sh.getRange(3,1,1,cols).setBackground("#e7ebf0").setFontColor("#102b49").setFontWeight("bold").setWrap(true).setVerticalAlignment("middle");
+      sh.setRowHeight(1,30);sh.setRowHeight(2,28);sh.setRowHeight(3,44);
+      INV_VIEW_WIDTHS.forEach((w,i)=>sh.setColumnWidth(i+1,w));
+      sh.setFrozenRows(3);sh.setFrozenColumns(1);sh.setTabColor("#2166a1");
+    }
+    sh.getRange("B2").setValue("Preparando la vista de consulta. No edites esta hoja.");
+    sh.getRange(3,1,1,cols).setValues([INV_VIEW_HEADERS]);
+    if(rows.length){
+      const formatFrom=created||force?4:Math.max(4,previous+1);
+      if(formatFrom<=last)sh.getRange(formatFrom,1,last-formatFrom+1,cols).setNumberFormat("@").setFontColor("#18293a").setBackground("#ffffff").setVerticalAlignment("middle").setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP);
+      sh.getRange(4,1,rows.length,cols).setValues(rows);
+    }
+    if(previous>last)sh.getRange(last+1,1,previous-last,cols).clearContent();
+    // Conservar filtros existentes si su rango no cambia; si crece, ampliar
+    // el filtro sin perder los criterios de las columnas.
+    const existing=sh.getFilter(),height=Math.max(2,rows.length+1);
+    if(!existing||existing.getRange().getNumRows()!==height||existing.getRange().getNumColumns()!==cols){
+      const criteria=existing?INV_VIEW_HEADERS.map((_,i)=>existing.getColumnFilterCriteria(i+1)):[];
+      if(existing)existing.remove();
+      const filter=sh.getRange(3,1,height,cols).createFilter();
+      criteria.forEach((c,i)=>{if(c)filter.setColumnFilterCriteria(i+1,c);});
+    }
+    if(!sh.getProtections(SpreadsheetApp.ProtectionType.SHEET).some(p=>p.getDescription()==="Vista de consulta del inventario"))sh.protect().setDescription("Vista de consulta del inventario").setWarningOnly(true);
+    SpreadsheetApp.flush();
+    invAssert_(sh.getLastRow()===last,"La cantidad de filas de la vista no coincide con el inventario.");
+    if(rows.length)invAssert_(sh.getRange(4,1).getDisplayValue()===rows[0][0]&&sh.getRange(last,1).getDisplayValue()===rows[rows.length-1][0],"La vista no pasó el control de numeración.");
+    const stamp=Utilities.formatDate(new Date(),INV_TZ,"dd/MM/yyyy HH:mm:ss");
+    sh.getRange("B2").setValue("Actualizado: "+stamp+" · "+rows.length+" registros · Solo consulta");
+    sh.getRange("A2").setValue(marker);SpreadsheetApp.flush();
+  }
+  return {sheet:sh,url:ss.getUrl()+"#gid="+sh.getSheetId(),updated:stale};
+}
+function invTryView_(d){
+  try{d.viewUrl=invViewRefresh_(d).url;}
+  catch(err){
+    // La proyección es auxiliar: no convertir un evento patrimonial ya
+    // confirmado en un error de guardado. Soporte reintenta al consultar.
+    d.viewUrl="";console.warn("No se actualizó la vista de consulta del inventario: "+invText_(err?.message));
+  }
+}
+// Ejecutar desde el editor de la cuenta de Soporte para crear/regenerar la
+// vista y ocultar las cuatro hojas originales, solo después de verificarla.
+function prepararVistaInventario(){
+  const lock=LockService.getScriptLock();lock.waitLock(25000);
+  try{
+    const d=invRead_(),ss=d.sheet.getParent(),result=invViewRefresh_(d,true),sh=result.sheet;
+    const technical=INV_VIEW_TECH.map(n=>ss.getSheetByName(n));
+    invAssert_(technical.every(Boolean),"No se encontraron todas las hojas técnicas.");
+    const formulas=d.bienes.length?sh.getRange(4,1,d.bienes.length,INV_VIEW_HEADERS.length).getFormulas():[];
+    invAssert_(formulas.every(row=>row.every(v=>!v)),"La vista contiene fórmulas inesperadas.");
+    if(sh.isSheetHidden())sh.showSheet();
+    ss.setActiveSheet(sh);technical.forEach(s=>{if(!s.isSheetHidden())s.hideSheet();});
+    SpreadsheetApp.flush();
+    invAssert_(technical.every(s=>s.isSheetHidden())&&!sh.isSheetHidden(),"No se pudo completar la ocultación de las hojas técnicas.");
+    console.log(JSON.stringify({ok:true,revision:d.revision,registros:d.bienes.length,activas:d.bienes.filter(b=>b.state==="Activo").length,trasladadas:d.bienes.filter(b=>b.state==="Trasladado").length,bajas:d.bienes.filter(b=>b.state==="Baja").length,hojasTecnicasOcultas:technical.length,url:result.url}));
   }finally{lock.releaseLock();}
 }

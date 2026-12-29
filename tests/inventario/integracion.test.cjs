@@ -31,7 +31,7 @@ test('filtros locales y exportación PDF solo de resultados seleccionados',()=>{
 test('los cuatro portales enlazan inventario; Alumno no tiene acceso y PWA no almacena la aplicación',()=>{
  for(const portal of ['admin','docentes','docentes-apoyo','gestion'])assert.match(read(portal+'/index.html'),/href="\.\.\/inventario\/"/);
  assert.doesNotMatch(read('alumnos/index.html'),/href="\.\.\/inventario\/"/);
- const sw=read('sw.js');assert.match(sw,/"inventario"/);assert.match(sw,/CACHE_PREFIX \+ "v30"/);assert.match(sw,/await cache\.put\(OFFLINE, response\)/);
+ const sw=read('sw.js');assert.match(sw,/"inventario"/);assert.match(sw,/CACHE_PREFIX \+ "v31"/);assert.match(sw,/await cache\.put\(OFFLINE, response\)/);
 });
 test('mutaciones delegadas al servidor con revisión y UUID, sin alertas o confirmaciones nativas',()=>{
  assert.match(source,/api\(action,payload,crypto\.randomUUID\(\),db\.revision\)/);
@@ -155,13 +155,14 @@ test('Catálogos: cuatro listas editables solo desde Soporte y estados dinámico
  assert.match(html,/catalog-row/);assert.match(html,/min-height:44px/);
 });
 test('Google Sheets privado: URL solo para Soporte, sin enlaces para otros responsables',()=>{
- const url="https://docs.google.com/spreadsheets/d/privada-test/edit",m=mock('SOPORTE',[],true);
+ const url="https://docs.google.com/spreadsheets/d/privada-test/edit#gid=4321",m=mock('SOPORTE',[],true);
  m.ctx.testData.sheetUrl=url;m.eval('setData(testData)');assert.equal(m.node('sheetLink').hidden,false);assert.equal(m.node('sheetLink').href,url);
  const readOnly=mock('DOCENTE',['ELK']);readOnly.ctx.testData.sheetUrl=url;readOnly.eval('setData(testData)');assert.equal(readOnly.node('sheetLink').hidden,true);
  const ctx=vm.createContext({});vm.runInContext(read('docs/inventario/Inventario.gs'),ctx);
- const d={owners:{},catalog:{},sheet:{getParent:()=>({getUrl:()=>url})}};
+ const d={owners:{},catalog:{},viewUrl:url,sheet:{getParent:()=>({getUrl:()=>url.split("#")[0]})}};
  assert.equal(ctx.invPublic_(d,{role:'SOPORTE'},{}).sheetUrl,url);
  assert.equal(ctx.invPublic_(d,{role:'DOCENTE'},{}).sheetUrl,undefined);
+ delete d.viewUrl;assert.equal(ctx.invPublic_(d,{role:'SOPORTE'},{}).sheetUrl,undefined);
  assert.match(html,/id="sheetLink" target="_blank" rel="noopener noreferrer" hidden/);
 });
 test('PDF agrupa todos los resultados filtrados por dependencia con encabezado repetible',()=>{
@@ -187,4 +188,22 @@ test('inventario oficial 2027: encabezado y PDF sin textos de prueba; acciones a
  assert.match(html,/Inventario institucional · Registro oficial/);assert.match(html,/Vigente desde el ciclo lectivo 2027/);
  assert.doesNotMatch(html,/Integración de prueba/);assert.match(html,/\.title-row\{flex-direction:column;align-items:stretch\}/);
  const m=mock('SOPORTE',[],true);assert.match(m.eval('printReportHTML()'),/Registro oficial/);assert.doesNotMatch(m.eval('printReportHTML()'),/Integración de prueba/);
+});
+test('Vista de Google Sheets: todos los bienes, códigos, historial patrimonial, fechas y texto literal',()=>{
+ const ctx=vm.createContext({});vm.runInContext(read('docs/inventario/Inventario.gs'),ctx);
+ const d={dep:[["ELK","Electrónica"],["AUB","Aula Norte Bis"]],bienes:[
+ {dep:"ELK",n:7,desc:"=IMPORTXML(1)",condition:"Bueno",state:"Trasladado",alta:"2021-09",procedencia:"Programa 39",observations:"=1+1",verified:true,spec:{"Memoria RAM":"4 GB"}},
+ {dep:"AUB",n:1,desc:"Banco",condition:"Regular",state:"Baja",baja:"2026-12-29",verified:false,spec:{}},
+ {dep:"AUB",n:3,desc:"PC",condition:"Excelente",state:"Activo",altaOriginal:"Sin dato",spec:{}}]};
+ const original=JSON.stringify(d);const rows=ctx.invViewRows_(d);
+ assert.equal(rows.length,3);assert.equal(rows[0][0],"AUB - 0001");assert.equal(rows[0][4],"Baja");assert.equal(rows[0][10],"29/12/2026");assert.equal(rows[1][4],"Activo");assert.equal(rows[1][5],"Sin dato");
+ assert.equal(rows[2][0],"ELK - 0007");assert.equal(rows[2][1],"'=IMPORTXML(1)");assert.equal(rows[2][9],"'=1+1");assert.equal(rows[2][5],"09/2021");assert.equal(rows[2][11],"Sí");assert.ok(rows[2].includes("4 GB"));assert.equal(JSON.stringify(d),original);
+});
+test('La proyección se repara sin comprometer una operación confirmada ni devolver URL técnica',()=>{
+ const ctx=vm.createContext({console:{warn(){}}});vm.runInContext(read('docs/inventario/Inventario.gs'),ctx);
+ const d={revision:14,bienes:[],viewUrl:"old"};
+ ctx.invViewRefresh_=()=>{throw Error("sin cuota Sheets")};ctx.invTryView_(d);assert.equal(d.viewUrl,"");assert.equal(d.revision,14);
+ ctx.invViewRefresh_=()=>({url:"https://docs.google.com/spreadsheets/d/private/edit#gid=9"});ctx.invTryView_(d);assert.match(d.viewUrl,/#gid=9$/);
+ const gs=read('docs/inventario/Inventario.gs');assert.match(gs,/if\(action==="listar"\)\{if\(access.support\)invTryView_\(d\)/);assert.match(gs,/invApply_\(d,event\);d.revision\+\+;\s*invTryView_\(d\);/);
+ assert.match(gs,/technical\.every\(s=>s.isSheetHidden\(\)\)/);assert.match(gs,/sh\.protect\(\)\.setDescription\("Vista de consulta del inventario"\)\.setWarningOnly\(true\)/);
 });
