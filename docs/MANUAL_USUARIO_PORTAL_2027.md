@@ -1,6 +1,6 @@
 ---
 title: "Manual de Usuario del Portal Institucional"
-subtitle: "E.E.T.P. N° 495 «Malvinas Argentinas» | Edición 4.8 | 29 de diciembre de 2026"
+subtitle: "E.E.T.P. N° 495 «Malvinas Argentinas» | Edición 4.9 | 29 de diciembre de 2026"
 lang: es-AR
 ---
 
@@ -370,7 +370,7 @@ La baja administrativa no es la Baja Global. En **Administrar usuarios inactivos
 
 ## Permisos y responsables
 - Soporte tiene acceso total. En Permisos, marcá una o varias personas del personal institucional activo por dependencia; desmarcá para retirar un permiso. Una persona puede estar a cargo de varias dependencias.
-- Cada responsable registra, edita, da de baja y solicita traslados desde sus dependencias. El personal sin designación solo consulta y exporta PDF o CSV; para solicitar un traslado fuera de sus permisos, debe escribir a Soporte.
+- En + Alta de bien, seleccioná Cantidad (1 por defecto, hasta 10) para cargar bienes iguales con números de pieza correlativos. Cada responsable registra, edita, da de baja y solicita traslados desde sus dependencias. El personal sin designación solo consulta y exporta PDF o CSV; para solicitar un traslado fuera de sus permisos, debe escribir a Soporte.
 
 ## Traslados y bajas
 - Abrí la ficha de un bien activo de tu dependencia, elegí Trasladar, destino y motivo. Cualquier responsable de destino puede aceptar o rechazar la solicitud; Soporte puede gestionarla en cualquier dependencia.
@@ -385,4 +385,4 @@ La baja administrativa no es la Baja Global. En **Administrar usuarios inactivos
 ## Uso responsable
 - Registrá únicamente operaciones reales en el inventario institucional. Esperá la confirmación. Si aparece un error, actualizá la consulta antes de repetir y comunicate con Soporte.
 
-**Fin del manual · Edición 4.8 · 29 de diciembre de 2026**
+**Fin del manual · Edición 4.9 · 29 de diciembre de 2026**
