@@ -424,3 +424,18 @@ body.portal-gestion-2027 .p27-pane [hidden] {
     min-width: 0;
   }
 }
+
+
+/* Reemplazos Docentes: separar los paneles visibles sin alterar los formularios. */
+body.portal-gestion-2027 #reemplazos-docentes-gestion
+  > .panel-gestion-listado:not([hidden])
+  ~ .panel-gestion-listado:not([hidden]) {
+  margin-block-start: 24px;
+}
+@media (max-width: 770px) {
+  body.portal-gestion-2027 #reemplazos-docentes-gestion
+    > .panel-gestion-listado:not([hidden])
+    ~ .panel-gestion-listado:not([hidden]) {
+    margin-block-start: 16px;
+  }
+}
