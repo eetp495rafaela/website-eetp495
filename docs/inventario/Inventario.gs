@@ -1,9 +1,9 @@
-/** Inventario institucional E.E.T.P. N° 495. Apps Script privado, v7.
+/** Inventario institucional E.E.T.P. N° 495. Apps Script privado, v8.
  * Ejecutar inicializarInventario únicamente desde la cuenta de Soporte.
  * Almacenamiento privado en Sheets: base inmutable + eventos de una fila,
  * no se escriben datos de inventario en Firestore ni se modifica el origen.
  */
-const INV_VERSION = "2026-12-29-INVENTARIO-7";
+const INV_VERSION = "2026-12-29-INVENTARIO-8";
 const INV_ORIGEN = "CONFIGURAR_ID_PLANILLA_ORIGEN";
 const INV_PROJECT = "portal-institucional-eet-fa5c7";
 function invApiKey_(){
@@ -212,13 +212,19 @@ function invPublic_(d,a,access){
   // API anterior: conservar el primer nombre para clientes v25; el servidor
   // rechaza una edición antigua de una dependencia con varios responsables.
   const owners=Object.fromEntries(Object.entries(ownerLists).filter(([,v])=>v.length).map(([k,v])=>[k,v[0]]));
-  return {revision:d.revision,dep:d.dep,catalog:{...d.catalog,conservacion:invCatalogList_(d,"conservacion")},bienes:d.bienes,traslados:d.traslados,owners,ownerLists,access,name:a.name,role:a.role,...(a.role==="SOPORTE"&&d.viewUrl?{sheetUrl:d.viewUrl}:{})};
+  return {revision:d.revision,altaMultiple:true,dep:d.dep,catalog:{...d.catalog,conservacion:invCatalogList_(d,"conservacion")},bienes:d.bienes,traslados:d.traslados,owners,ownerLists,access,name:a.name,role:a.role,...(a.role==="SOPORTE"&&d.viewUrl?{sheetUrl:d.viewUrl}:{})};
 }
 function invApply_(d,e){
   for(const ch of e.changes){
     if(ch.kind==="bien"){
       const prev=invFind_(d,ch.id), item={...ch.data,history:[...(prev?.history||[]),...(ch.text?[{at:e.at,by:e.by,text:ch.text}]:[])]};
       if(prev)d.bienes[d.bienes.indexOf(prev)]=item;else d.bienes.push(item);
+    }else if(ch.kind==="alta-multiple"){
+      // Un único evento compacto, con datos comunes e identidades individuales.
+      for(const entry of ch.items){
+        const b={...ch.data,spec:{...ch.data.spec},id:entry.id,assetId:entry.id,n:entry.n};
+        d.bienes.push({...b,history:[{at:e.at,by:e.by,text:"Alta de bien con número "+invCode_(b)+"."}]});
+      }
     }else if(ch.kind==="traslado"){
       const i=d.traslados.findIndex(t=>t.id===ch.data.id);if(i<0)d.traslados.push(ch.data);else d.traslados[i]=ch.data;
     }else if(ch.kind==="owner"){const list=Array.isArray(ch.data)?ch.data:(ch.data?[ch.data]:[]);if(list.length)d.owners[ch.id]=list;else delete d.owners[ch.id];}
@@ -250,6 +256,13 @@ function invPlan_(d,a,access,action,p,chosen){
   }
   if(action==="alta"){
     invAssert_(invDep_(d,p.dep)&&can(p.dep),"Dependencia no autorizada.");const id=Utilities.getUuid(),b={id,assetId:id,dep:p.dep,n:invNext_(d,p.dep),state:"Activo",baja:"",bajaOriginal:"",altaOriginal:"",...invValues_(d,p.values||{})};change(b,"Alta de bien con número "+invCode_(b)+".");
+  }else if(action==="alta-multiple"){
+    invAssert_(invDep_(d,p.dep)&&can(p.dep),"Dependencia no autorizada.");
+    invAssert_(Number.isInteger(p.cantidad)&&p.cantidad>=2&&p.cantidad<=10,"Seleccioná una cantidad entre 2 y 10.");
+    const values=invValues_(d,p.values||{}),start=invNext_(d,p.dep);
+    invAssert_(Number.isSafeInteger(start+p.cantidad-1),"Numeración fuera de rango.");
+    const items=Array.from({length:p.cantidad},(_,i)=>({id:Utilities.getUuid(),n:start+i}));
+    changes.push({kind:"alta-multiple",data:{dep:p.dep,state:"Activo",baja:"",bajaOriginal:"",altaOriginal:"",...values},items});
   }else if(action==="editar"){
     const b=find(p.id);active(b);const val=invValues_(d,p.values||{});change({...b,...val,altaOriginal:val.alta===b.alta?b.altaOriginal:val.alta},"Datos del bien modificados.");
   }else if(action==="baja"){

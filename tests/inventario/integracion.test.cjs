@@ -37,7 +37,20 @@ test('el filtro Dependencia ordena por nombre en español, conserva selección y
   assert.deepEqual(m.ctx.testData.dep,deps);assert.equal(m.eval('DEP[0][0]'),'Z');
   assert.match(m.eval('selectDeps("",DEP.filter(([d])=>d!=="ELE"),"Seleccionar destino")'),/^<option value="" selected>Seleccionar destino<\/option><option value="Z">Taller Mecánico/);
  }
- assert.match(html,/inventario\.js\?v=6/);
+ assert.match(html,/inventario\.js\?v=7/);
+});
+test('alta: dependencias autorizadas ordenadas, selector de cantidad sólo con backend compatible y no en edición',()=>{
+ const m=mock('DOCENTE',['ELK','A2']);m.ctx.testData.dep=[['ELK','Electrónica'],['ELE','Electricidad'],['A2','Aula 2']];
+ m.ctx.testData.altaMultiple=true;m.eval('setData(testData); openModal=(title,body,footer)=>{$("modalBody").innerHTML=body;$("modalFooter").innerHTML=footer};');
+ m.node('f_dep').value='ELK';m.node('f_cantidad').value='1';m.node('f_desc').value='Multímetro Digital';m.eval('showForm()');
+ const html=m.node('modalBody').innerHTML;
+ assert.match(html,/<select id="f_dep"[^>]*><option value="A2">Aula 2<\/option><option value="ELK" selected>Electrónica<\/option>/);
+ const q=html.match(/<select id="f_cantidad"[^>]*>([\s\S]*?)<\/select>/)[1];
+ assert.deepEqual([...q.matchAll(/<option value="(\d+)"[^>]*>/g)].map(x=>Number(x[1])),[1,2,3,4,5,6,7,8,9,10]);
+ assert.match(q,/<option value="1" selected>/);
+ assert.equal(m.node('nextCode').value,'ELK - 0002');
+ m.eval('showForm("x")');assert.doesNotMatch(m.node('modalBody').innerHTML,/id="f_cantidad"/);
+ m.eval('db.altaMultiple=false;showForm()');assert.doesNotMatch(m.node('modalBody').innerHTML,/id="f_cantidad"/);
 });
 test('filtros locales y exportación PDF solo de resultados seleccionados',()=>{
  const m=mock('DOCENTE');assert.equal(m.eval('inventoryRows().length'),2);m.eval('filters.dep="ELK"');assert.equal(m.eval('inventoryRows().length'),1);
@@ -47,7 +60,7 @@ test('filtros locales y exportación PDF solo de resultados seleccionados',()=>{
 test('los cuatro portales enlazan inventario; Alumno no tiene acceso y PWA no almacena la aplicación',()=>{
  for(const portal of ['admin','docentes','docentes-apoyo','gestion'])assert.match(read(portal+'/index.html'),/href="\.\.\/inventario\/"/);
  assert.doesNotMatch(read('alumnos/index.html'),/href="\.\.\/inventario\/"/);
- const sw=read('sw.js');assert.match(sw,/"inventario"/);assert.match(sw,/CACHE_PREFIX \+ "v34"/);assert.match(sw,/await cache\.put\(OFFLINE, response\)/);
+ const sw=read('sw.js');assert.match(sw,/"inventario"/);assert.match(sw,/CACHE_PREFIX \+ "v35"/);assert.match(sw,/await cache\.put\(OFFLINE, response\)/);
 });
 test('mutaciones delegadas al servidor con revisión y UUID, sin alertas o confirmaciones nativas',()=>{
  assert.match(source,/api\(action,payload,crypto\.randomUUID\(\),db\.revision\)/);
