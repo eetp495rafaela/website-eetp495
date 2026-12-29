@@ -41,3 +41,7 @@ Se sustituye el enlace antiguo a la planilla por Inventario Escolar y se retiran
 ### Catálogos, PDF agrupado y base privada — versiones 5/6
 
 Soporte administra descripciones, procedencias, dependencias y conservación. Los nombres se validan sin distinguir mayúsculas, minúsculas, tildes y espacios repetidos; las eliminaciones de opciones en uso requieren reasignación. Dependencias con bienes, traslados o responsables no se eliminan; el código se conserva al editar. Los cambios son eventos compactos con historial de bienes afectados. Se mantiene la importación original inmutable. Normalizaciones realizadas en la base privada: «programa 39» → «Programa 39» (1 registro, 499 canónicos, revisión 13), y «Aula Informática Norte Bis» (AINb) → «Aula Norte Bis» (AUB), sin bienes ni traslados y con 2 responsables preservados (revisión 14). Total 1.060 registros. Botón exclusivo Soporte abre la base privada; no cambia su compartición. No editar las hojas técnicas directamente. PDF agrupa todos los resultados filtrados por dependencia, con encabezados repetibles. Backend v6, PWA v29, Manual 4.5. No se consumió cuota Firestore en las migraciones; autenticación habitual sin cambios.
+
+### Registro oficial desde 2027
+
+Se retira la leyenda de prueba del Inventario y del PDF, conforme a la decisión institucional. La base privada en Sheets constituye el registro operativo oficial, sin modificar el archivo de origen. Manual 4.6, PWA v30. No cambia el backend v6 ni los permisos.

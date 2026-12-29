@@ -56,5 +56,5 @@ test("alineación acotada a Egresados, responsive y revisión PWA",()=>{
  assert.ok(css.includes("justify-content: flex-end"));
  assert.ok(css.includes('html[data-public-theme="dark"] body.portal-soporte-2027 .swal2-popup.modal-reversion-egreso-admin'));
  assert.ok(css.includes("@media (max-width: 700px)"));
- assert.ok(fs.readFileSync(path.join(base,"sw.js"),"utf8").includes('CACHE_PREFIX + "v29"'));
+ assert.ok(fs.readFileSync(path.join(base,"sw.js"),"utf8").includes('CACHE_PREFIX + "v30"'));
 });
