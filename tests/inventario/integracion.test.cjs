@@ -23,6 +23,22 @@ test('responsable: solo su dependencia editable; Soporte tiene acceso total',()=
  let m=mock('DOCENTE',['ELK']);assert.equal(m.eval('canEdit("ELK")'),true);assert.equal(m.eval('canEdit("ELE")'),false);m.eval('renderInventory()');assert.match(m.node('content').innerHTML,/Alta de bien/);
  m=mock('SOPORTE',[],true);m.eval('refreshNav()');assert.match(m.node('tabs').innerHTML,/Permisos/);assert.equal(m.eval('canEdit("ELE")'),true);assert.equal(m.eval('responsible("ELK")'),'teacher@example.test');
 });
+test('el filtro Dependencia ordena por nombre en español, conserva selección y códigos sin modificar catálogo',()=>{
+ const deps=[['Z','Taller Mecánico'],['ELK','Electrónica'],['A10','Aula 10'],['ELE','Electricidad'],['A2','Aula 2'],['BIO','Ámbito de Biología'],['ADM','Administración']];
+ for(const [role,access,support] of [['DOCENTE',[],false],['SOPORTE',[],true],['SECRETARIA',['ELE'],false]]){
+  const m=mock(role,access,support);m.ctx.testData.dep=deps; m.eval('setData(testData);filters.dep="ELE";renderInventory()');
+  const select=m.node('content').innerHTML.match(/<select id="dep">([\s\S]*?)<\/select>/)[1];
+  assert.deepEqual([...select.matchAll(/<option value="([^"]*)"[^>]*>(.*?)<\/option>/g)].map(x=>[x[1],x[2]]),[
+   ['','Todas las dependencias'],['ADM','Administración'],['BIO','Ámbito de Biología'],['A2','Aula 2'],['A10','Aula 10'],['ELE','Electricidad'],['ELK','Electrónica'],['Z','Taller Mecánico']
+  ]);
+  assert.match(select,/<option value="ELE" selected>Electricidad<\/option>/);
+  assert.equal(m.eval('inventoryRows().length'),1);
+  assert.equal(m.eval('inventoryRows()[0].dep'),'ELE');
+  assert.deepEqual(m.ctx.testData.dep,deps);assert.equal(m.eval('DEP[0][0]'),'Z');
+  assert.match(m.eval('selectDeps("",DEP.filter(([d])=>d!=="ELE"),"Seleccionar destino")'),/^<option value="" selected>Seleccionar destino<\/option><option value="Z">Taller Mecánico/);
+ }
+ assert.match(html,/inventario\.js\?v=6/);
+});
 test('filtros locales y exportación PDF solo de resultados seleccionados',()=>{
  const m=mock('DOCENTE');assert.equal(m.eval('inventoryRows().length'),2);m.eval('filters.dep="ELK"');assert.equal(m.eval('inventoryRows().length'),1);
  const report=m.eval('printReportHTML()');assert.match(report,/ELK - 0001/);assert.doesNotMatch(report,/ELE - 0001/);assert.match(report,/E.E.T.P. N° 495/);assert.match(report,/UNI-T/);
@@ -31,7 +47,7 @@ test('filtros locales y exportación PDF solo de resultados seleccionados',()=>{
 test('los cuatro portales enlazan inventario; Alumno no tiene acceso y PWA no almacena la aplicación',()=>{
  for(const portal of ['admin','docentes','docentes-apoyo','gestion'])assert.match(read(portal+'/index.html'),/href="\.\.\/inventario\/"/);
  assert.doesNotMatch(read('alumnos/index.html'),/href="\.\.\/inventario\/"/);
- const sw=read('sw.js');assert.match(sw,/"inventario"/);assert.match(sw,/CACHE_PREFIX \+ "v33"/);assert.match(sw,/await cache\.put\(OFFLINE, response\)/);
+ const sw=read('sw.js');assert.match(sw,/"inventario"/);assert.match(sw,/CACHE_PREFIX \+ "v34"/);assert.match(sw,/await cache\.put\(OFFLINE, response\)/);
 });
 test('mutaciones delegadas al servidor con revisión y UUID, sin alertas o confirmaciones nativas',()=>{
  assert.match(source,/api\(action,payload,crypto\.randomUUID\(\),db\.revision\)/);
