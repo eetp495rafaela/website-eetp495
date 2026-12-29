@@ -1,6 +1,6 @@
 ---
 title: "Manual de Usuario del Portal Institucional"
-subtitle: "E.E.T.P. N° 495 «Malvinas Argentinas» | Edición 4.5 | 29 de diciembre de 2026"
+subtitle: "E.E.T.P. N° 495 «Malvinas Argentinas» | Edición 4.6 | 29 de diciembre de 2026"
 lang: es-AR
 ---
 
@@ -361,7 +361,7 @@ La baja administrativa no es la Baja Global. En **Administrar usuarios inactivos
 
 # 9. Inventario institucional
 
-**Integración de prueba · ciclo lectivo 2027.** En Docente, Gestión y Docente de Apoyo, elegí Inventario Escolar en el menú lateral; en Soporte, Inventario institucional. Usá tu cuenta autorizada y conexión a Internet. Alumno no accede.
+**Registro oficial a partir del ciclo lectivo 2027.** En Docente, Gestión y Docente de Apoyo, elegí Inventario Escolar en el menú lateral; en Soporte, Inventario institucional. Usá tu cuenta autorizada y conexión a Internet. Alumno no accede.
 
 ## Consulta y exportación
 - Buscá por número de pieza, descripción o marca; filtrá dependencia, conservación y situación. Abrí Ver para consultar ficha, historial y observaciones.
@@ -382,7 +382,7 @@ La baja administrativa no es la Baja Global. En **Administrar usuarios inactivos
 - Editar actualiza los registros relacionados. Al eliminar una opción en uso, elegí un reemplazo; no se permite eliminar dependencias que tengan bienes, traslados o responsables. El código de dependencia no cambia.
 - Abrir Google Sheets abre la base privada (historial incluido) en otra pestaña; no edites sus hojas directamente. Usá la aplicación para preservar las validaciones y el historial.
 
-## Durante la prueba
-- No registres operaciones ficticias en el inventario real. Esperá la confirmación. Si aparece un error, actualizá la consulta antes de repetir y comunicate con Soporte.
+## Uso responsable
+- Registrá únicamente operaciones reales en el inventario institucional. Esperá la confirmación. Si aparece un error, actualizá la consulta antes de repetir y comunicate con Soporte.
 
-**Fin del manual · Edición 4.5 · 29 de diciembre de 2026**
+**Fin del manual · Edición 4.6 · 29 de diciembre de 2026**

@@ -31,7 +31,7 @@ test('filtros locales y exportación PDF solo de resultados seleccionados',()=>{
 test('los cuatro portales enlazan inventario; Alumno no tiene acceso y PWA no almacena la aplicación',()=>{
  for(const portal of ['admin','docentes','docentes-apoyo','gestion'])assert.match(read(portal+'/index.html'),/href="\.\.\/inventario\/"/);
  assert.doesNotMatch(read('alumnos/index.html'),/href="\.\.\/inventario\/"/);
- const sw=read('sw.js');assert.match(sw,/"inventario"/);assert.match(sw,/CACHE_PREFIX \+ "v29"/);assert.match(sw,/await cache\.put\(OFFLINE, response\)/);
+ const sw=read('sw.js');assert.match(sw,/"inventario"/);assert.match(sw,/CACHE_PREFIX \+ "v30"/);assert.match(sw,/await cache\.put\(OFFLINE, response\)/);
 });
 test('mutaciones delegadas al servidor con revisión y UUID, sin alertas o confirmaciones nativas',()=>{
  assert.match(source,/api\(action,payload,crypto\.randomUUID\(\),db\.revision\)/);
@@ -182,4 +182,9 @@ test('backend: opciones case-insensitive, reasignación histórica y código fij
  run({key:'conservacion',mode:'add',value:'En reparación'});assert.ok(d.catalog.conservacion.includes('En reparación'));
  assert.throws(()=>run({key:'dependencia',mode:'delete',old:'ELK'}),/bienes/);
  run({key:'dependencia',mode:'edit',old:'ELK',value:'Taller Electrónica'});assert.equal(d.dep[0][0],'ELK');assert.equal(d.bienes[0].n,1);
+});
+test('inventario oficial 2027: encabezado y PDF sin textos de prueba; acciones adaptadas al móvil',()=>{
+ assert.match(html,/Inventario institucional · Registro oficial/);assert.match(html,/Vigente desde el ciclo lectivo 2027/);
+ assert.doesNotMatch(html,/Integración de prueba/);assert.match(html,/\.title-row\{flex-direction:column;align-items:stretch\}/);
+ const m=mock('SOPORTE',[],true);assert.match(m.eval('printReportHTML()'),/Registro oficial/);assert.doesNotMatch(m.eval('printReportHTML()'),/Integración de prueba/);
 });
