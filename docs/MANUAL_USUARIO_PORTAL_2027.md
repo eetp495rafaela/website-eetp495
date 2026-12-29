@@ -1,6 +1,6 @@
 ---
 title: "Manual de Usuario del Portal Institucional"
-subtitle: "E.E.T.P. N° 495 «Malvinas Argentinas» | Edición 4.6 | 29 de diciembre de 2026"
+subtitle: "E.E.T.P. N° 495 «Malvinas Argentinas» | Edición 4.7 | 29 de diciembre de 2026"
 lang: es-AR
 ---
 
@@ -380,9 +380,9 @@ La baja administrativa no es la Baja Global. En **Administrar usuarios inactivos
 ## Catálogos y base privada (solo Soporte)
 - En Catálogos, agregá, editá o eliminá descripciones, procedencias, dependencias y estados de conservación. No se permiten duplicados por diferencias de mayúsculas/minúsculas.
 - Editar actualiza los registros relacionados. Al eliminar una opción en uso, elegí un reemplazo; no se permite eliminar dependencias que tengan bienes, traslados o responsables. El código de dependencia no cambia.
-- Abrir Google Sheets abre la base privada (historial incluido) en otra pestaña; no edites sus hojas directamente. Usá la aplicación para preservar las validaciones y el historial.
+- Abrir Google Sheets abre INVENTARIO ACTUAL, con los bienes, filtros y última actualización. Las hojas técnicas están ocultas. Modificá los bienes únicamente desde la aplicación; la vista se actualiza al guardar y, si quedó pendiente, al actualizar la consulta de Soporte.
 
 ## Uso responsable
 - Registrá únicamente operaciones reales en el inventario institucional. Esperá la confirmación. Si aparece un error, actualizá la consulta antes de repetir y comunicate con Soporte.
 
-**Fin del manual · Edición 4.6 · 29 de diciembre de 2026**
+**Fin del manual · Edición 4.7 · 29 de diciembre de 2026**

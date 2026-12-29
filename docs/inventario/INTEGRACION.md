@@ -45,3 +45,7 @@ Soporte administra descripciones, procedencias, dependencias y conservación. Lo
 ### Registro oficial desde 2027
 
 Se retira la leyenda de prueba del Inventario y del PDF, conforme a la decisión institucional. La base privada en Sheets constituye el registro operativo oficial, sin modificar el archivo de origen. Manual 4.6, PWA v30. No cambia el backend v6 ni los permisos.
+
+### Vista de consulta en la base privada — versión 7
+
+La hoja INVENTARIO ACTUAL proyecta el estado reconstruido a partir de la base y sus eventos, con 24 columnas, encabezados fijos, filtros y revisión/fecha de actualización. Se genera en la misma planilla privada sin consultar Firestore adicionalmente, sin triggers ni cambios de permisos; la URL entregada exclusivamente a Soporte apunta al gid de la vista. La actualización se intenta después de guardar cada evento y se reintenta en las consultas de Soporte si la revisión no coincide; los fallos de la proyección no revierten eventos confirmados. Las cuatro hojas CONFIG, BIENES_BASE, ORIGEN y EVENTOS se conservan y permanecen ocultas; la vista tiene protección de advertencia y no es la fuente de datos. Editar únicamente desde el portal. Inicialización real verificada: revisión 15, 1.060 registros (1.002 activos, 58 bajas, 0 trasladados), cuatro hojas técnicas ocultas, vista privada. Backend v7, mismo endpoint, Manual 4.7, PWA v31.
