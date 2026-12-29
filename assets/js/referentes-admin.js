@@ -14,10 +14,15 @@ import {
   collection,
   doc,
   getDocs,
+  getDocsFromServer,
+  getDocFromServer,
+  writeBatch,
   addDoc,
   updateDoc,
   serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
+
+import { modeloPreceptoria, firmaPreceptoria, planificarPreceptoria } from "./preceptoria-asignaciones.mjs?v=20261229-1";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAARktrOpu-Rz683q4RxTK2h1nmkUaUbuA",
@@ -99,6 +104,9 @@ let usuarioAdministrador = null;
 let usuariosReferentesCargados = [];
 let cursosReferentesCargados = [];
 let referentesInstitucionalesCargados = [];
+let referentesListaCargada = false;
+let referentesPreparados = false;
+let gestionPreceptoriaAbierta = false;
 
 /* =====================================================
    FUNCIONES GENERALES
@@ -371,12 +379,13 @@ function actualizarCampoCursoReferente() {
 
   const esPreceptor = referenteCargo.value === "PRECEPTOR";
 
-  campoCursoReferenteInstitucional.hidden = !esPreceptor;
-  referenteCurso.required = esPreceptor;
-
-  if (!esPreceptor) {
-    referenteCurso.value = "";
-  }
+  campoCursoReferenteInstitucional.hidden = true;
+  referenteCurso.required = false;
+  referenteCurso.value = "";
+  document.getElementById("campoEstadoReferenteInstitucional").hidden = esPreceptor;
+  btnGuardarReferenteInstitucional.innerHTML = esPreceptor
+    ? '<i class="fa-solid fa-list-check"></i> Gestionar cursos'
+    : '<i class="fa-solid fa-floppy-disk"></i> Guardar referente';
 }
 
 function restablecerFormularioReferente() {
@@ -388,6 +397,7 @@ function restablecerFormularioReferente() {
 
   campoCursoReferenteInstitucional.hidden = true;
   referenteCurso.required = false;
+  document.getElementById("campoEstadoReferenteInstitucional").hidden = false;
 
   referentePersona.innerHTML = `
     <option value="">
@@ -504,6 +514,11 @@ async function guardarReferenteInstitucional(event) {
       "error",
     );
 
+    return;
+  }
+
+  if (cargo === "PRECEPTOR") {
+    await abrirGestionCursosPreceptoria(persona, true);
     return;
   }
 
@@ -630,6 +645,9 @@ function obtenerUsuarioIdReferente(referente) {
 }
 
 function editarReferenteInstitucional(referente) {
+  if (referente.cargo === "PRECEPTOR") {
+    return abrirGestionCursosPreceptoriaDesdeRegistro(referente);
+  }
   referenteInstitucionalId.value = referente.id;
 
   referenteCargo.value = referente.cargo || "";
@@ -665,6 +683,9 @@ function editarReferenteInstitucional(referente) {
 ===================================================== */
 
 async function cambiarEstadoReferente(referente) {
+  if (referente.cargo === "PRECEPTOR") {
+    return abrirGestionCursosPreceptoriaDesdeRegistro(referente);
+  }
   const estadoActual = String(referente.estado || "")
     .trim()
     .toUpperCase();
@@ -919,12 +940,244 @@ function ordenarAsignacionesReferente(registros) {
   );
 }
 
+function usuarioEsPreceptorActivo(persona) {
+  return String(persona?.estado || "").trim().toUpperCase() === "ACTIVO" &&
+    [persona?.rol, ...(Array.isArray(persona?.roles) ? persona.roles : [])]
+      .some(rol => String(rol || "").trim().toUpperCase() === "PRECEPTORIA");
+}
+
+function abrirGestionCursosPreceptoriaDesdeRegistro(referente) {
+  const id = obtenerUsuarioIdReferente(referente);
+  const persona = usuariosReferentesCargados.find(usuario => usuario.id === id);
+  return abrirGestionCursosPreceptoria(persona || {
+    id: referente.usuarioId || id || "",
+    correo: referente.correo,
+    nombreCompleto: referente.nombreCompleto,
+  });
+}
+
+function ordenarReferentesInstitucionales(registros) {
+    const ordenCargos = {
+      DIRECTORA: 1,
+      VICE_DIRECTORA: 2,
+      SECRETARIO: 3,
+      PRO_SECRETARIO: 4,
+      PRECEPTOR: 5,
+    };
+
+    return registros.sort((a, b) => {
+      const ordenA = ordenCargos[a.cargo] || 99;
+      const ordenB = ordenCargos[b.cargo] || 99;
+
+      if (ordenA !== ordenB) {
+        return ordenA - ordenB;
+      }
+
+      return String(a.cursoNombre || a.nombreCompleto || "").localeCompare(
+        String(b.cursoNombre || b.nombreCompleto || ""),
+        "es",
+        {
+          numeric: true,
+          sensitivity: "base",
+        },
+      );
+    });
+
+}
+
+async function consultarReferentesServidor() {
+  const consulta = await getDocsFromServer(collection(db, "referentes_institucionales"));
+  return ordenarReferentesInstitucionales(consulta.docs.map(d => ({...d.data(),id:d.id})));
+}
+
+function anioCursoPreceptoria(curso) {
+  const anio = Number(curso.anio) || Number(String(curso.nombre).match(/^\s*(\d+)/)?.[1]);
+  return Number.isInteger(anio) && anio > 0 ? anio + "° año" : "Otros cursos";
+}
+
+function renderizarSelectorPreceptoria(elemento, modelo, seleccion, resumen, aviso) {
+  const grupos = new Map();
+  for (const curso of modelo) {
+    const anio = anioCursoPreceptoria(curso);
+    if (!grupos.has(anio)) grupos.set(anio,[]);
+    grupos.get(anio).push(curso);
+  }
+  const inicial = new Set(modelo.filter(c => c.seleccionado).map(c => c.id));
+  const actualizar = () => {
+    const altas = [...seleccion].filter(id => !inicial.has(id)).length;
+    const bajas = [...inicial].filter(id => !seleccion.has(id)).length;
+    resumen.textContent = seleccion.size + " curso(s) seleccionado(s) · " + altas + " alta(s) · " + bajas + " baja(s)";
+    const conflicto = modelo.some(c => seleccion.has(c.id) && (c.ocupado || c.duplicadoPropio));
+    aviso.textContent = conflicto ? "Hay asignaciones incompatibles. Desmarcá el curso en esta persona para resolverlas." : "";
+    Swal.getConfirmButton().disabled = altas + bajas === 0 || conflicto;
+  };
+  for (const [anio,cursos] of grupos) {
+    const grupo = document.createElement("fieldset");
+    grupo.className = "grupo-cursos-preceptoria";
+    const titulo = document.createElement("legend");
+    titulo.textContent = anio;
+    grupo.append(titulo);
+    const grilla = document.createElement("div");
+    grilla.className = "grilla-cursos-preceptoria";
+    for (const curso of cursos) {
+      const label = document.createElement("label");
+      label.className = "opcion-curso-preceptoria";
+      const input = document.createElement("input");
+      input.type = "checkbox";
+      input.value = curso.id;
+      input.checked = seleccion.has(curso.id);
+      input.disabled = curso.bloqueado;
+      const texto = document.createElement("span");
+      const nombre = document.createElement("strong");
+      nombre.textContent = curso.nombre;
+      texto.append(nombre);
+      const estado = document.createElement("small");
+      estado.textContent = curso.ocupado ? "Asignado a: " + curso.responsables.join(", ")
+        : !curso.disponible ? "Curso fuera del listado vigente"
+        : curso.duplicadoPropio ? "Registros activos duplicados"
+        : curso.bloqueado ? "Cuenta sin permiso de alta"
+        : " ";
+      if (estado.textContent.trim()) texto.append(estado);
+      label.classList.toggle("ocupado", curso.ocupado || curso.bloqueado);
+      label.append(input,texto);
+      input.addEventListener("change", () => {
+        if(input.checked) seleccion.add(curso.id);
+        else seleccion.delete(curso.id);
+        actualizar();
+      });
+      grilla.append(label);
+    }
+    grupo.append(grilla);
+    elemento.append(grupo);
+  }
+  actualizar();
+}
+
+async function guardarCursosPreceptoria(persona, seleccion, firma, adminEmail) {
+  const actuales = await consultarReferentesServidor();
+  referentesInstitucionalesCargados = actuales;
+  referentesListaCargada = true;
+  const puedeAsignar = usuarioEsPreceptorActivo(persona);
+  const operaciones = planificarPreceptoria({
+    cursos:cursosReferentesCargados,referentes:actuales,persona,
+    seleccion:[...seleccion],firmaInicial:firma,puedeAsignar
+  });
+  if (!operaciones.length) return {altas:0,bajas:0};
+  if (!usuarioAdministrador || normalizarCorreoReferente(usuarioAdministrador.email) !== adminEmail) {
+    throw new Error("La sesión cambió. Volvé a ingresar al portal.");
+  }
+  if (operaciones.some(op => op.tipo !== "desactivar")) {
+    const perfil = await getDocFromServer(doc(db,"usuarios",persona.id));
+    if (!perfil.exists() || !usuarioEsPreceptorActivo(perfil.data())) throw new Error("La persona ya no tiene un perfil activo de Preceptoría.");
+  }
+  if (!usuarioAdministrador || normalizarCorreoReferente(usuarioAdministrador.email) !== adminEmail) throw new Error("La sesión cambió. Volvé a ingresar al portal.");
+  const lote = writeBatch(db);
+  const actualizados = new Map(actuales.map(r => [r.id,r]));
+  const auditoria = {actualizadoEn:serverTimestamp(),actualizadoPor:adminEmail};
+  let altas=0,bajas=0;
+  for (const op of operaciones) {
+    if (op.tipo === "crear") {
+      const curso = op.curso;
+      const ref = doc(collection(db,"referentes_institucionales"));
+      const datos = {
+        cargo:"PRECEPTOR", cargoNombre:textoCargoReferente("PRECEPTOR"),
+        usuarioId:persona.id,nombreCompleto:String(persona.nombreCompleto || persona.correo || persona.id),
+        correo:normalizarCorreoReferente(persona.correo || persona.id),
+        alcance:"CURSO",cursoId:curso.id,cursoNombre:curso.nombre,
+        cursoAnio:curso.anio || null,cursoDivision:curso.division || null,estado:"ACTIVO",
+        ...auditoria,creadoEn:serverTimestamp(),creadoPor:adminEmail
+      };
+      lote.set(ref,datos);
+      actualizados.set(ref.id,{id:ref.id,...datos});
+      altas++;
+    } else {
+      const estado = op.tipo === "desactivar" ? "INACTIVO" : "ACTIVO";
+      const datos = {estado,...auditoria};
+      lote.update(doc(db,"referentes_institucionales",op.id),datos);
+      actualizados.set(op.id,{...actualizados.get(op.id),...datos});
+      if (estado==="ACTIVO") altas++; else bajas++;
+    }
+  }
+  await lote.commit();
+  // La consulta fresca y las operaciones confirmadas bastan para actualizar la tabla.
+  referentesInstitucionalesCargados = ordenarReferentesInstitucionales([...actualizados.values()]);
+  aplicarFiltrosReferentesInstitucionales();
+  return {altas,bajas};
+}
+
+async function abrirGestionCursosPreceptoria(persona, desdeFormulario=false) {
+  if (gestionPreceptoriaAbierta) return;
+  if (!usuarioAdministrador || !referentesPreparados) {
+    await Swal.fire({icon:"info",title:"Aguardá un momento",text:"Primero deben cargarse los usuarios y los cursos disponibles.",confirmButtonText:"Aceptar"});
+    return;
+  }
+  gestionPreceptoriaAbierta=true;
+  const adminEmail = normalizarCorreoReferente(usuarioAdministrador.email);
+  try {
+    if (!referentesListaCargada) {
+      referentesInstitucionalesCargados = await consultarReferentesServidor();
+      referentesListaCargada=true;
+    }
+    const modelo=modeloPreceptoria(cursosReferentesCargados,referentesInstitucionalesCargados,persona,usuarioEsPreceptorActivo(persona));
+    const firma = firmaPreceptoria(referentesInstitucionalesCargados,persona);
+    const seleccion=new Set(modelo.filter(c => c.seleccionado).map(c=>c.id));
+    if (!modelo.length) {
+      await Swal.fire({icon:"info",title:"No hay cursos disponibles",text:"Revisá los cursos activos del portal.",confirmButtonText:"Aceptar"});
+      return;
+    }
+    const respuesta=await Swal.fire({
+      title:"Gestionar cursos",
+      html:`<div class="selector-preceptoria">
+        <p class="persona-preceptoria" id="personaGestionPreceptoria"></p>
+        <p class="ayuda-preceptoria">Marcá los cursos a cargo y desmarcá los que deja. Para asignar un curso ocupado, primero desmarcalo en la otra persona y guardá.</p>
+        <div id="grillaGestionPreceptoria"></div>
+        <p class="resumen-preceptoria" id="resumenGestionPreceptoria" role="status" aria-live="polite"></p>
+        <p class="aviso-preceptoria" id="avisoGestionPreceptoria" role="alert"></p>
+      </div>`,
+      customClass:{container:"contenedor-gestion-referente-admin contenedor-cursos-preceptoria",popup:"modal-gestion-referente-admin modal-cursos-preceptoria"},
+      showCancelButton:true,confirmButtonText:"Guardar asignaciones",cancelButtonText:"Cancelar",
+      reverseButtons:true,focusConfirm:false,showLoaderOnConfirm:true,
+      allowOutsideClick:()=>!Swal.isLoading(),allowEscapeKey:()=>!Swal.isLoading(),
+      didOpen:()=>{
+        document.getElementById("personaGestionPreceptoria").textContent=persona.nombreCompleto || persona.correo || persona.id;
+        renderizarSelectorPreceptoria(document.getElementById("grillaGestionPreceptoria"),modelo,seleccion,
+          document.getElementById("resumenGestionPreceptoria"),document.getElementById("avisoGestionPreceptoria"));
+      },
+      preConfirm:async()=>{
+        const seleccionGuardado = new Set(seleccion);
+        const controles = [...document.querySelectorAll("#grillaGestionPreceptoria input")].filter(input=>!input.disabled);
+        controles.forEach(input=>input.disabled=true);
+        try {return await guardarCursosPreceptoria(persona,seleccionGuardado,firma,adminEmail);}
+        catch(error){
+          console.error("Error al guardar cursos de Preceptoría:",error);
+          controles.forEach(input=>input.disabled=false);
+          const mensaje = error instanceof Error && !error.code ? error.message : "No se pudieron guardar los cambios. Revisá la conexión y los permisos.";
+          Swal.showValidationMessage(" ");
+          const validacion = Swal.getValidationMessage();
+          if (validacion) validacion.textContent = mensaje;
+          return false;
+        }
+      }
+    });
+    if(respuesta.isConfirmed){
+      if(desdeFormulario) restablecerFormularioReferente();
+      await Swal.fire({icon:"success",title:"Asignaciones actualizadas",text:`${respuesta.value.altas} alta(s) y ${respuesta.value.bajas} baja(s). Se conservaron los registros históricos.`,confirmButtonText:"Aceptar"});
+    } else if (referentesListaCargada) aplicarFiltrosReferentesInstitucionales();
+  } catch(error) {
+    console.error("Error al consultar cursos de Preceptoría:",error);
+    await Swal.fire({icon:"error",title:"No se pudo abrir la gestión",text:"Revisá la conexión y los datos de los cursos.",confirmButtonText:"Aceptar"});
+  } finally {gestionPreceptoriaAbierta=false;}
+}
+
 async function abrirGestionAsignacionesReferente(registros) {
   const asignaciones = ordenarAsignacionesReferente(registros);
 
   if (!asignaciones.length) return;
 
   const referente = asignaciones[0];
+  if (referente.cargo === "PRECEPTOR") {
+    return abrirGestionCursosPreceptoriaDesdeRegistro(referente);
+  }
 
   await Swal.fire({
     title: "Gestionar asignaciones",
@@ -1229,32 +1482,9 @@ async function cargarReferentesInstitucionales() {
   try {
     referentesInstitucionalesCargados =
       await obtenerReferentesInstitucionales();
+    referentesListaCargada = true;
 
-    const ordenCargos = {
-      DIRECTORA: 1,
-      VICE_DIRECTORA: 2,
-      SECRETARIO: 3,
-      PRO_SECRETARIO: 4,
-      PRECEPTOR: 5,
-    };
-
-    referentesInstitucionalesCargados.sort((a, b) => {
-      const ordenA = ordenCargos[a.cargo] || 99;
-      const ordenB = ordenCargos[b.cargo] || 99;
-
-      if (ordenA !== ordenB) {
-        return ordenA - ordenB;
-      }
-
-      return String(a.cursoNombre || a.nombreCompleto || "").localeCompare(
-        String(b.cursoNombre || b.nombreCompleto || ""),
-        "es",
-        {
-          numeric: true,
-          sensitivity: "base",
-        },
-      );
-    });
+    ordenarReferentesInstitucionales(referentesInstitucionalesCargados);
 
     aplicarFiltrosReferentesInstitucionales();
   } catch (error) {
@@ -1322,15 +1552,20 @@ filtroEstadoReferente?.addEventListener(
 ===================================================== */
 
 onAuthStateChanged(auth, async (usuario) => {
-  if (!usuario) return;
-
+  if (!usuario || usuarioAdministrador?.uid !== usuario.uid) {
+    referentesPreparados = false;
+    referentesListaCargada = false;
+    referentesInstitucionalesCargados = [];
+  }
   usuarioAdministrador = usuario;
+  if (!usuario) return;
 
   try {
     await Promise.all([
       cargarUsuariosDisponiblesReferentes(),
       cargarCursosDisponiblesReferentes(),
     ]);
+    referentesPreparados = true;
   } catch (error) {
     console.error("Error al preparar el módulo de referentes:", error);
 

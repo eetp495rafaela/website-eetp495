@@ -23,8 +23,10 @@ for (const page of pages) {
     assert.ok(mobileIndex >= 0, "la capa móvil debe ser una hoja de estilos");
     if (page === "admin/index.html") {
       // La capa de Egresados, aprobada el 26/12, conserva su precedencia específica.
-      // Solo se admite esta excepción: no pasar por alto nuevas hojas globales.
-      assert.equal(links.length - mobileIndex - 1, 1);
+      // Se admiten únicamente las dos excepciones específicas aprobadas.
+      assert.equal(links.length - mobileIndex - 1, 2);
+      assert.match(links.at(-2), /href="\.\.\/assets\/css\/portales\/preceptoria-asignaciones\.css\?v=[\w.-]+"/);
+      assert.ok(fs.existsSync(path.resolve(root, "assets/css/portales/preceptoria-asignaciones.css")));
       assert.match(links.at(-1), /href="\.\.\/assets\/css\/portales\/egresados-admin\.css\?v=[\w.-]+"/);
       assert.ok(fs.existsSync(path.resolve(root, "assets/css/portales/egresados-admin.css")));
     } else {

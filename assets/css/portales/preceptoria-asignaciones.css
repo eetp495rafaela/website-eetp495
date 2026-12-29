@@ -1,0 +1,138 @@
+/* Selector de asignaciones de Preceptoría: exclusivo de Soporte. */
+#referentes-institucionales #campoEstadoReferenteInstitucional[hidden] { display: none !important; }
+body.portal-soporte-2027 #referentes-institucionales #formReferenteInstitucional .grid-ajuste-referentes:has(> #campoEstadoReferenteInstitucional[hidden]) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+}
+.swal2-container.contenedor-gestion-referente-admin.contenedor-cursos-preceptoria .swal2-popup.modal-gestion-referente-admin.modal-cursos-preceptoria {
+  flex-basis: 760px !important;
+  width: min(760px, calc(100vw - 24px)) !important;
+  max-width: calc(100vw - 24px) !important;
+}
+.modal-cursos-preceptoria .selector-preceptoria {
+  --preceptor-texto:#193450;
+  --preceptor-secundario:#475f77;
+  --preceptor-borde:#c7d7e8;
+  --preceptor-fondo:#f6f9fd;
+  --preceptor-marcado:#e8f2fd;
+  --preceptor-ocupado:#eef1f5;
+  text-align:left;
+  color:var(--preceptor-texto);
+  font-size:14px;
+}
+.modal-cursos-preceptoria .selector-preceptoria .persona-preceptoria {
+  font-size:1.05rem;
+  line-height:1.4;
+  font-weight:800;
+  color:var(--preceptor-texto) !important;
+  margin:0 0 8px;
+}
+.modal-cursos-preceptoria .selector-preceptoria .ayuda-preceptoria {
+  color:var(--preceptor-secundario) !important;
+  margin:0 0 16px;
+  line-height:1.45;
+}
+.modal-cursos-preceptoria .grupo-cursos-preceptoria {
+  border:0;
+  min-inline-size:0;
+  padding:0;
+  margin:0 0 14px;
+}
+.modal-cursos-preceptoria .grupo-cursos-preceptoria legend {
+  display:block;
+  padding:0;
+  margin:0 0 8px;
+  color:var(--preceptor-texto) !important;
+  font-weight:800;
+}
+.modal-cursos-preceptoria .grilla-cursos-preceptoria {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:8px;
+}
+.modal-cursos-preceptoria .opcion-curso-preceptoria {
+  box-sizing:border-box;
+  display:flex;
+  align-items:flex-start;
+  gap:9px;
+  min-width:0;
+  min-height:46px;
+  padding:10px;
+  margin:0;
+  border:1px solid var(--preceptor-borde);
+  border-radius:9px;
+  background:var(--preceptor-fondo);
+  color:var(--preceptor-texto) !important;
+  cursor:pointer;
+}
+.modal-cursos-preceptoria .opcion-curso-preceptoria:has(input:checked) {
+  border-color:#4687c7;
+  background:var(--preceptor-marcado);
+}
+.modal-cursos-preceptoria .opcion-curso-preceptoria:has(input:disabled) {
+  background:var(--preceptor-ocupado);
+  cursor:not-allowed;
+}
+.modal-cursos-preceptoria .opcion-curso-preceptoria input[type="checkbox"] {
+  flex:0 0 20px;
+  appearance:auto;
+  width:20px;
+  height:20px;
+  margin:1px 0 0;
+  accent-color:#1761ab;
+}
+.modal-cursos-preceptoria .opcion-curso-preceptoria span {
+  min-width:0;
+  overflow-wrap:anywhere;
+}
+.modal-cursos-preceptoria .opcion-curso-preceptoria strong {
+  display:block;
+  color:var(--preceptor-texto) !important;
+  line-height:1.35;
+}
+.modal-cursos-preceptoria .opcion-curso-preceptoria small {
+  display:block;
+  color:var(--preceptor-secundario) !important;
+  font-size:.78rem;
+  line-height:1.35;
+  margin-top:4px;
+}
+.modal-cursos-preceptoria .resumen-preceptoria {
+  border-top:1px solid var(--preceptor-borde);
+  padding-top:12px;
+  margin:0;
+  font-weight:800;
+  color:var(--preceptor-texto) !important;
+}
+.modal-cursos-preceptoria .aviso-preceptoria { color:#962929 !important; margin:8px 0 0; }
+.modal-cursos-preceptoria .aviso-preceptoria:empty { display:none; }
+html[data-public-theme="dark"] body.portal-soporte-2027 .modal-cursos-preceptoria .selector-preceptoria {
+  --preceptor-texto:#edf5ff;
+  --preceptor-secundario:#bad0e6;
+  --preceptor-borde:#526b87;
+  --preceptor-fondo:#192e49;
+  --preceptor-marcado:#27496b;
+  --preceptor-ocupado:#26374c;
+}
+html[data-public-theme="dark"] body.portal-soporte-2027 .modal-cursos-preceptoria .aviso-preceptoria { color:#ffb4b4 !important; }
+@media(max-width:700px){
+  body.portal-soporte-2027 #referentes-institucionales #formReferenteInstitucional .grid-ajuste-referentes:has(> #campoEstadoReferenteInstitucional[hidden]) {
+    grid-template-columns:minmax(0,1fr);
+  }
+  .modal-cursos-preceptoria .grilla-cursos-preceptoria {grid-template-columns:repeat(2,minmax(0,1fr));}
+  .swal2-container.contenedor-gestion-referente-admin.contenedor-cursos-preceptoria .swal2-popup.modal-gestion-referente-admin.modal-cursos-preceptoria {
+    width:calc(100vw - 20px) !important;
+    max-width:calc(100vw - 20px) !important;
+  }
+  .modal-cursos-preceptoria .swal2-actions {width:100%; gap:8px;flex-wrap:wrap;}
+  .modal-cursos-preceptoria .swal2-actions button {min-height:44px;white-space:normal;}
+}
+/* Mantener las acciones a la vista, incluso cuando se desplazan muchos cursos. */
+.modal-cursos-preceptoria .swal2-html-container {
+  max-height:calc(100dvh - 170px);
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  scrollbar-gutter:stable;
+}
+@media(max-width:700px){
+  .modal-cursos-preceptoria .swal2-html-container {max-height:calc(100dvh - 250px);}
+}

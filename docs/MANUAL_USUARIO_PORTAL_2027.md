@@ -1,6 +1,6 @@
 ---
 title: "Manual de Usuario del Portal Institucional"
-subtitle: "E.E.T.P. N° 495 «Malvinas Argentinas» | Edición 4.7 | 29 de diciembre de 2026"
+subtitle: "E.E.T.P. N° 495 «Malvinas Argentinas» | Edición 4.8 | 29 de diciembre de 2026"
 lang: es-AR
 ---
 
@@ -315,7 +315,7 @@ La baja administrativa no es la Baja Global. En **Administrar usuarios inactivos
 ## Contactos, referentes y reemplazos
 
 - En Contactos Institucionales, filtrá por etiqueta (incluida Sin etiquetas) o generá planillas según los destinatarios autorizados. La etiqueta Docentes puede incorporarse automáticamente por un reemplazo vigente y retirarse al finalizarlo si no corresponde conservarla por otro motivo. Las etiquetas de agenda no otorgan roles de acceso.
-- Verificá vigencia, ciclo y curso al administrar referentes y asignaciones. Para un cambio de preceptor, conservá la trazabilidad del registro que deja de estar vigente y registrá la nueva designación según las fechas y alcance correspondientes.
+- En Referentes Institucionales, elegí Gestionar o seleccioná Preceptor/a y la persona. Marcá o desmarcá los cursos y guardá. Para un curso ocupado, desasignalo primero del titular. Las bajas conservan el historial. Se admite un único preceptor/a activo por curso.
 - En reemplazos temporales, verificá las fechas, titular y reemplazante. Los accesos se limitan a los permisos del reemplazo vigente.
 
 ## Configuración y tareas especiales
@@ -385,4 +385,4 @@ La baja administrativa no es la Baja Global. En **Administrar usuarios inactivos
 ## Uso responsable
 - Registrá únicamente operaciones reales en el inventario institucional. Esperá la confirmación. Si aparece un error, actualizá la consulta antes de repetir y comunicate con Soporte.
 
-**Fin del manual · Edición 4.7 · 29 de diciembre de 2026**
+**Fin del manual · Edición 4.8 · 29 de diciembre de 2026**
