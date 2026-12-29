@@ -6,7 +6,8 @@ const portalLabels={SOPORTE:"Portal Soporte",DOCENTE:"Portal Docente",DOCENTE_AP
 const portalPaths={SOPORTE:"admin",DOCENTE:"docentes",DOCENTE_APOYO:"docentes-apoyo",DIRECCION:"gestion",SECRETARIA:"gestion",PRECEPTORIA:"gestion",ASISTENTE_ADMINISTRATIVO:"gestion"};
 
 const TECH=["Marca / modelo","Gabinete","Motherboard","Monitor","Disco rígido","Memoria RAM","Microprocesador","Tipo de sistema","Sistema operativo","Teclado","Mouse","Parlantes"];
-const STATES=["Excelente","Muy Bueno","Bueno","Regular","Malo","No Corresponde","Sin especificar"];
+const DEFAULT_STATES=["Excelente","Muy Bueno","Bueno","Regular","Malo","No Corresponde","Sin especificar"];
+let STATES=[...DEFAULT_STATES];
 const today=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Argentina/Buenos_Aires",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date()), month=()=>today().slice(0,7);
 const nameDep=d=>DEP.find(x=>x[0]===d)?.[1]||d, code=b=>b.dep+" - "+String(b.n).padStart(4,"0");
 const roleName=r=>ELIGIBLE.find(x=>x.id===r)?.name||DEP.flatMap(([d])=>responsibles(d)).find(x=>x.id===r)?.name||r;
@@ -24,9 +25,12 @@ function setTheme(){document.documentElement.dataset.theme=theme;document.docume
 const isSupport=()=>db?.access?.support===true,canEdit=d=>isSupport()||db?.access?.deps?.includes(d)===true,canAny=()=>isSupport()||!!db?.access?.deps?.length;
 function responsibles(dep){const list=db?.ownerLists?.[dep];return Array.isArray(list)?list:db?.owners?.[dep]?[db.owners[dep]]:[]}
 function responsible(dep){return responsibles(dep)[0]?.id||""}
+function setSheetLink(){const link=$("sheetLink"),url=isSupport()?db.sheetUrl:"";if(/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[A-Za-z0-9_-]+(?:\/|$)/.test(url||"")){link.href=url;link.hidden=false;}else{link.removeAttribute?.("href");link.hidden=true;}}
 function setData(data){
  if(!data||!Array.isArray(data.bienes)||!Array.isArray(data.dep)||!Array.isArray(data.traslados)||!data.access||!Number.isInteger(data.revision))throw Error("La respuesta del inventario no es válida.");
- db=data;DEP=data.dep;role=data.role;
+ db=data;DEP=data.dep;role=data.role;STATES=Array.isArray(data.catalog?.conservacion)?data.catalog.conservacion:[...DEFAULT_STATES];
+ setSheetLink();
+ if(filters.dep&&!DEP.some(([code])=>code===filters.dep))filters.dep="";if(filters.condition&&!STATES.includes(filters.condition))filters.condition="";
 }
 async function api(action,payload={},op,revision){
  const profile=window.portalUsuario,user=getAuth().currentUser;
@@ -48,7 +52,7 @@ function setBusy(value){
 async function refresh(){
  if(busy)return;setBusy(true);$("loadStatus").textContent="Consultando inventario…";
  try{const res=await api("listar");setData(res.data);needsRefresh=false;render();$("loadStatus").textContent=db.name+" · Inventario actualizado";}
- catch(e){db=null;DEP=[];$("tabs").innerHTML="";$("content").innerHTML='<section class="panel"><p class="error" role="alert">'+esc(e.message)+'</p><p>Verificá la conexión e intentá actualizar el inventario.</p></section>';$("scopeText").textContent="Inventario no disponible";$("loadStatus").textContent="Consulta no disponible";}
+ catch(e){db=null;DEP=[];setSheetLink();$("tabs").innerHTML="";$("content").innerHTML='<section class="panel"><p class="error" role="alert">'+esc(e.message)+'</p><p>Verificá la conexión e intentá actualizar el inventario.</p></section>';$("scopeText").textContent="Inventario no disponible";$("loadStatus").textContent="Consulta no disponible";}
  finally{setBusy(false)}
 }
 async function mutate(action,payload,message,after){
@@ -101,9 +105,15 @@ function renderOwners(){
  let rows=DEP.filter(([dep,label])=>normalized([dep,label,...responsibles(dep).flatMap(o=>[roleName(o.id),o.id])].join(" ")).includes(normalized(ownerFilter)));
  $("ownersResult").innerHTML=rows.length?'<div class="table-wrap"><table class="table"><thead><tr><th>Dependencia</th><th>Responsables asignados</th><th>Acciones</th></tr></thead><tbody>'+rows.map(([d,n])=>{let owners=responsibles(d);return '<tr><td data-label="Dependencia"><strong>'+esc(n)+'</strong><span class="secondary">'+esc(d)+'</span></td><td data-label="Responsables">'+(owners.length?'<div class="cataloglist">'+owners.map(o=>'<span class="badge blue">'+esc(roleName(o.id))+'</span>').join("")+'</div>':'<span class="badge muted">Sin responsable</span>')+'</td><td>'+btn(owners.length?"Cambiar responsables":"Asignar responsables","permission",d,"small")+'</td></tr>'}).join("")+'</tbody></table></div>':'<div class="empty">No se encontraron dependencias.</div>';
 }
+const CATALOGS=[["descripcion","Descripciones","descripción"],["procedencia","Procedencias","procedencia"],["dependencia","Dependencias","dependencia"],["conservacion","Estados de conservación","estado de conservación"]];
+const catalogOptions=key=>key==="dependencia"?DEP:key==="conservacion"?STATES:db.catalog[key];
+const catalogKey=value=>normalized(value).trim().replace(/\s+/g," ");
+function catalogRows(key){
+ return catalogOptions(key).map(x=>Array.isArray(x)?{id:x[0],name:x[1]}:{id:x,name:x});
+}
 function renderCatalogs(){
  if(!isSupport())return;
- $("content").innerHTML='<div class="columns">'+[["descripcion","Descripciones"],["procedencia","Procedencias"]].map(([key,title])=>'<section class="panel"><div class="toolbar"><h3>'+title+'</h3>'+btn("+ Agregar","catalog",key,"small primary")+'</div><div class="cataloglist">'+db.catalog[key].map(s=>'<span class="badge blue">'+esc(s)+'</span>').join("")+'</div></section>').join("")+'</div><section class="panel"><h3>Dependencias</h3><div class="cataloglist">'+DEP.map(([d,n])=>'<span class="badge muted">'+esc(n)+" · "+esc(d)+'</span>').join("")+'</div><h3>Estados de conservación</h3><div class="cataloglist">'+STATES.map(badge).join("")+'</div></section>';
+ $("content").innerHTML='<div class="columns catalog-grid">'+CATALOGS.map(([key,title])=>'<section class="panel catalog-panel"><div class="toolbar"><h3>'+title+'</h3>'+btn("+ Agregar","catalog",key,"small primary")+'</div><div class="catalog-items">'+catalogRows(key).map(row=>'<div class="catalog-row"><span class="catalog-name">'+esc(row.name)+(key==="dependencia"?' <span class="subtle">· '+esc(row.id)+'</span>':'')+'</span><div class="catalog-actions">'+btn("Editar","catalog-edit",JSON.stringify([key,row.id]),"small")+btn("Eliminar","catalog-delete",JSON.stringify([key,row.id]),"small")+'</div></div>').join("")+'</div></section>').join("")+'</div>';
 }
 function openModal(title,body,footer){focusBefore=document.activeElement;$("modalTitle").textContent=title;$("modalBody").innerHTML=body;$("modalFooter").innerHTML=footer;$("overlay").hidden=false;document.body.style.overflow="hidden";$("overlay").querySelector(".modal").focus()}
 function closeModal(){if(busy||$("overlay").hidden)return;$("overlay").hidden=true;document.body.style.overflow="";if(focusBefore?.isConnected)focusBefore.focus()}
@@ -177,19 +187,36 @@ async function permissionModal(dep){
  $("permForm").addEventListener("submit",e=>{e.preventDefault();mutate("permiso",{dep,teachers:[...selected]},"Responsables actualizados.");});draw();
  }catch(e){notify(e.message,true)}finally{setBusy(false)}
 }
-function catalogModal(id){
- if(!isSupport()||!["descripcion","procedencia"].includes(id))return;
- openModal("Agregar "+(id==="descripcion"?"descripción":"procedencia"),'<form id="catalogForm">'+field("Nuevo valor","value","","text",true,true)+'<div id="formError" class="error"></div></form>',btn("Cancelar","close")+'<button class="btn primary" type="submit" form="catalogForm">Agregar</button>');
- $("catalogForm").addEventListener("submit",e=>{e.preventDefault();let v=$("f_value").value.trim();if(!isSupport()||!v)return formError("Ingresá un valor.");if(db.catalog[id].some(x=>normalized(x)===normalized(v)))return formError("El valor ya existe.");mutate("catalogo",{key:id,value:v},"Catálogo actualizado.");});
+function catalogModal(key,mode="add",old=""){
+ const entry=CATALOGS.find(x=>x[0]===key);if(!isSupport()||!entry)return;
+ const row=catalogRows(key).find(x=>x.id===old);if(mode!=="add"&&!row)return;
+ const dependency=key==="dependencia",fields={descripcion:"desc",procedencia:"procedencia",conservacion:"condition"},label=entry[2];
+ const used=mode!=="add"&&(dependency?db.bienes.some(b=>b.dep===old)||db.traslados.some(t=>t.from===old||t.to===old)||responsibles(old).length>0:db.bienes.some(b=>b[fields[key]]===old));
+ const count=dependency?db.bienes.filter(b=>b.dep===old).length:db.bienes.filter(b=>b[fields[key]]===old).length;
+ const deleting=mode==="delete",blocked=deleting&&dependency&&used;
+ let body=deleting?'<p>Eliminar <strong>'+esc(row.name)+'</strong> del catálogo.</p>':(dependency?(mode==="add"?field("Código fijo de dependencia","code","","text",true,true):'<p>Código de dependencia: <strong>'+esc(old)+'</strong> (no se modifica).</p>'):'')+field("Nombre","value",row?.name||"","text",true,true);
+ if(deleting&&used){body+='<p class="subtle">'+(dependency?'No se puede eliminar una dependencia con bienes, traslados o responsables asociados.':'Hay '+count+' registro(s) que utilizan esta opción, incluidos los históricos. Elegí un reemplazo para conservar sus datos.')+'</p>';if(!dependency)body+=dropdown("Reemplazar por","replacement",catalogRows(key).filter(x=>x.id!==old).map(x=>[x.id,x.name]),"","Seleccionar",true);}
+ if(mode==="edit")body+='<p class="subtle">El cambio se reflejará en los registros que utilizan esta opción y quedará en el historial.</p>';
+ const verb=mode==="add"?"Agregar":deleting?"Eliminar":"Guardar cambios";
+ openModal((mode==="add"?"Agregar ":deleting?"Eliminar ":"Editar ")+label,'<form id="catalogForm">'+body+'<div id="formError" class="error" role="alert"></div></form>',btn(blocked?"Cerrar":"Cancelar","close")+(blocked?'':'<button class="btn '+(deleting?'danger':'primary')+'" type="submit" form="catalogForm">'+verb+'</button>'));
+ $("catalogForm").addEventListener("submit",e=>{
+  e.preventDefault();if(!isSupport()||blocked)return;
+  const value=$("f_value")?.value?.trim()||"",replacement=deleting&&used&&!dependency?$("f_replacement").value:"",depCode=dependency&&mode==="add"?$("f_code").value.trim().toUpperCase():"";
+  if(!deleting){if(!value)return formError("Ingresá un nombre.");if(catalogRows(key).some(x=>(mode==="add"||x.id!==old)&&catalogKey(x.name)===catalogKey(value)))return formError("El valor ya existe.");if(dependency&&mode==="add"&&(!/^[A-Z0-9]{1,20}$/.test(depCode)||DEP.some(([c])=>catalogKey(c)===catalogKey(depCode))))return formError("Ingresá un código único (solo letras y números).");if(mode==="edit"&&value===row.name)return formError("No hay cambios para guardar.");}
+  if(deleting&&used&&!replacement)return formError("Seleccioná un reemplazo.");
+  mutate("catalogo-gestionar",{key,mode,old,value,code:depCode,replacement},"Catálogo actualizado.");
+ });
 }
 function printReportHTML(rows=inventoryRows()){
  let filtersText=[filters.dep?"Dependencia: "+nameDep(filters.dep):"Todas las dependencias",filters.condition?"Conservación: "+filters.condition:"Toda conservación",filters.status?"Situación: "+filters.status:"Todas las situaciones",filters.q?"Búsqueda: "+filters.q:""].filter(Boolean).join(" · ");
  let logo=document.querySelector(".brand img")?.getAttribute("src")||"";
  const headers=["Número de pieza","Descripción","Ubicación","Conservación / situación","Alta / baja","Procedencia","Libro oficial","Verif. / etiq.","Observaciones y características"];
  const widths=[10,12,12,11,10,9,8,7,21];
- const rowsHTML=rows.map(b=>{let specs=Object.entries(b.spec||{}).filter(([,v])=>v).map(([k,v])=>k+": "+v).join("\n"), data=[code(b),b.desc,nameDep(b.dep),b.condition+" / "+b.state,(b.alta?fmtMonth(b.alta):b.altaOriginal||"—")+((b.baja||b.bajaOriginal)?" / "+(b.baja?fmt(b.baja):b.bajaOriginal):""),b.procedencia,b.tomo||b.folio?"Tomo "+(b.tomo||"—")+" · Folio "+(b.folio||"—"):"",b.verified?"Sí":"No",[b.observations,specs].filter(Boolean).join("\n")];return "<tr>"+data.map(v=>"<td>"+esc(v||"—").replace(/\n/g,"<br>")+"</td>").join("")+"</tr>"}).join("");
+ const rowHTML=b=>{let specs=Object.entries(b.spec||{}).filter(([,v])=>v).map(([k,v])=>k+": "+v).join("\n"), data=[code(b),b.desc,nameDep(b.dep),b.condition+" / "+b.state,(b.alta?fmtMonth(b.alta):b.altaOriginal||"—")+((b.baja||b.bajaOriginal)?" / "+(b.baja?fmt(b.baja):b.bajaOriginal):""),b.procedencia,b.tomo||b.folio?"Tomo "+(b.tomo||"—")+" · Folio "+(b.folio||"—"):"",b.verified?"Sí":"No",[b.observations,specs].filter(Boolean).join("\n")];return "<tr>"+data.map(v=>"<td>"+esc(v||"—").replace(/\n/g,"<br>")+"</td>").join("")+"</tr>"};
+ const byDep=new Map();for(const b of rows){if(!byDep.has(b.dep))byDep.set(b.dep,[]);byDep.get(b.dep).push(b);}
+ const tables=[...byDep.entries()].sort((a,b)=>nameDep(a[0]).localeCompare(nameDep(b[0]),"es",{numeric:true})).map(([dep,items])=>'<table class="print-dependency"><colgroup>'+widths.map(w=>'<col style="width:'+w+'%">').join("")+'</colgroup><thead><tr class="print-dependency-title"><th colspan="9">'+esc(nameDep(dep))+" · "+esc(dep)+" · "+items.length+" registro"+(items.length===1?"":"s")+'</th></tr><tr>'+headers.map(h=>'<th>'+esc(h)+'</th>').join("")+'</tr></thead><tbody>'+[...items].sort((a,b)=>a.n-b.n).map(rowHTML).join("")+'</tbody></table>').join("");
  let date=new Intl.DateTimeFormat("es-AR",{dateStyle:"medium",timeStyle:"short",timeZone:"America/Argentina/Buenos_Aires"}).format(new Date());
- return '<div class="print-header">'+(logo?'<img src="'+esc(logo)+'" alt="Escudo institucional">':"")+'<div><h1>E.E.T.P. N° 495 «Malvinas Argentinas»</h1><p>Inventario institucional</p></div></div><p class="print-meta">'+esc(filtersText)+'</p><p class="print-meta"><strong>'+rows.length+' registro'+(rows.length===1?"":"s")+'</strong> · Emitido: '+esc(date)+'</p><table><colgroup>'+widths.map(w=>'<col style="width:'+w+'%">').join("")+'</colgroup><thead><tr>'+headers.map(h=>'<th>'+esc(h)+'</th>').join("")+'</tr></thead><tbody>'+(rowsHTML||'<tr><td colspan="9">No se encontraron bienes para los filtros seleccionados.</td></tr>')+'</tbody></table><p class="print-foot">Inventario institucional · Integración de prueba</p>';
+ return '<div class="print-header">'+(logo?'<img src="'+esc(logo)+'" alt="Escudo institucional">':"")+'<div><h1>E.E.T.P. N° 495 «Malvinas Argentinas»</h1><p>Inventario institucional</p></div></div><p class="print-meta">'+esc(filtersText)+'</p><p class="print-meta"><strong>'+rows.length+' registro'+(rows.length===1?"":"s")+'</strong> · Emitido: '+esc(date)+'</p>'+(tables||'<p>No se encontraron bienes para los filtros seleccionados.</p>')+'<p class="print-foot">Inventario institucional · Integración de prueba</p>';
 }
 function endPrinting(){document.body.classList.remove("printing-inventory");$("printReport").innerHTML=""}
 function exportPDF(){
@@ -202,7 +229,7 @@ $("themeBtn").addEventListener("click",()=>{theme=theme==="dark"?"light":"dark";
 $("refreshBtn").addEventListener("click",refresh);
 document.addEventListener("click",e=>{let el=e.target.closest("[data-act]");if(!el||el.disabled||busy)return;if(el.dataset.act==="close"){closeModal();return}if(!db)return;let a=el.dataset.act,id=el.dataset.id||"";
 
- switch(a){case"tab":tab=id;render();break;case"prev":page--;renderTable();break;case"next":page++;renderTable();break;case"new":showForm();break;case"edit":showForm(id);break;case"view":showDetail(id);break;case"transfer":transferModal(id);break;case"retire":retireModal(id);break;case"accept":case"reject":case"cancel-transfer":resolveTransfer(id,a);break;case"resolve":{let [tid,act]=id.split("|");if(!["accept","reject","cancel-transfer"].includes(act))break;mutate(act,{id:tid},"Solicitud actualizada.",()=>{tab="transfers"});break}case"permission":permissionModal(id);break;case"catalog":catalogModal(id);break;case"export":exportCSV();break;case"export-pdf":exportPDF();break;case"close":closeModal();break;}
+ switch(a){case"tab":tab=id;render();break;case"prev":page--;renderTable();break;case"next":page++;renderTable();break;case"new":showForm();break;case"edit":showForm(id);break;case"view":showDetail(id);break;case"transfer":transferModal(id);break;case"retire":retireModal(id);break;case"accept":case"reject":case"cancel-transfer":resolveTransfer(id,a);break;case"resolve":{let [tid,act]=id.split("|");if(!["accept","reject","cancel-transfer"].includes(act))break;mutate(act,{id:tid},"Solicitud actualizada.",()=>{tab="transfers"});break}case"permission":permissionModal(id);break;case"catalog":catalogModal(id);break;case"catalog-edit":case"catalog-delete":{let [key,old]=JSON.parse(id);catalogModal(key,a==="catalog-edit"?"edit":"delete",old);break;}case"export":exportCSV();break;case"export-pdf":exportPDF();break;case"close":closeModal();break;}
 });
 document.addEventListener("keydown",e=>{if($("overlay").hidden)return;if(e.key==="Escape"){closeModal();return}if(e.key==="Tab"){const list=[...$("overlay").querySelectorAll("button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex='0']")].filter(x=>x.offsetParent!==null);if(!list.length)return;let first=list[0],last=list.at(-1);if(e.shiftKey&&(document.activeElement===first||document.activeElement===$("overlay").querySelector(".modal"))){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}});
 
@@ -212,7 +239,7 @@ function start(){
  const profile=window.portalUsuario;role=profile?.rol||"";
  $("portalName").textContent=portalLabels[role]||"Portal Institucional";
  $("backPortal").href="../"+(portalPaths[role]||"gestion")+"/";
- onAuthStateChanged(getAuth(),user=>{if(!user){db=null;DEP=[];ELIGIBLE=[];eligibleAt=0;$("content").innerHTML="";$("tabs").innerHTML="";$("loadStatus").textContent="Sesión finalizada";closeModal();}});
+ onAuthStateChanged(getAuth(),user=>{if(!user){db=null;DEP=[];setSheetLink();ELIGIBLE=[];eligibleAt=0;$("content").innerHTML="";$("tabs").innerHTML="";$("loadStatus").textContent="Sesión finalizada";closeModal();}});
  if(document.body.hasAttribute("data-sesion-bloqueada")){const observer=new MutationObserver(()=>{if(!document.body.hasAttribute("data-sesion-bloqueada")){observer.disconnect();refresh()}});observer.observe(document.body,{attributes:true,attributeFilter:["data-sesion-bloqueada"]});}else refresh();
 }
 window.addEventListener("portalUsuarioListo",start);

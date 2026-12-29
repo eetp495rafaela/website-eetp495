@@ -1,10 +1,10 @@
-/** Inventario institucional E.E.T.P. N° 495. Apps Script privado, v4.
+/** Inventario institucional E.E.T.P. N° 495. Apps Script privado, v6.
  * Ejecutar inicializarInventario únicamente desde la cuenta de Soporte.
  * Almacenamiento privado en Sheets: base inmutable + eventos de una fila,
  * no se escriben datos de inventario en Firestore ni se modifica el origen.
  */
-const INV_VERSION = "2026-12-28-INVENTARIO-4";
-const INV_ORIGEN = "CONFIGURAR_ID_PLANILLA_ORIGEN"; // El ID real solo reside en Apps Script.
+const INV_VERSION = "2026-12-29-INVENTARIO-6";
+const INV_ORIGEN = "CONFIGURAR_ID_PLANILLA_ORIGEN";
 const INV_PROJECT = "portal-institucional-eet-fa5c7";
 function invApiKey_(){
   const key=invText_(PropertiesService.getScriptProperties().getProperty("FIREBASE_API_KEY"));
@@ -212,7 +212,7 @@ function invPublic_(d,a,access){
   // API anterior: conservar el primer nombre para clientes v25; el servidor
   // rechaza una edición antigua de una dependencia con varios responsables.
   const owners=Object.fromEntries(Object.entries(ownerLists).filter(([,v])=>v.length).map(([k,v])=>[k,v[0]]));
-  return {revision:d.revision,dep:d.dep,catalog:d.catalog,bienes:d.bienes,traslados:d.traslados,owners,ownerLists,access,name:a.name,role:a.role};
+  return {revision:d.revision,dep:d.dep,catalog:{...d.catalog,conservacion:invCatalogList_(d,"conservacion")},bienes:d.bienes,traslados:d.traslados,owners,ownerLists,access,name:a.name,role:a.role,...(a.role==="SOPORTE"&&d.sheet?{sheetUrl:d.sheet.getParent().getUrl()}:{})};
 }
 function invApply_(d,e){
   for(const ch of e.changes){
@@ -223,6 +223,7 @@ function invApply_(d,e){
       const i=d.traslados.findIndex(t=>t.id===ch.data.id);if(i<0)d.traslados.push(ch.data);else d.traslados[i]=ch.data;
     }else if(ch.kind==="owner"){const list=Array.isArray(ch.data)?ch.data:(ch.data?[ch.data]:[]);if(list.length)d.owners[ch.id]=list;else delete d.owners[ch.id];}
     else if(ch.kind==="catalog")d.catalog[ch.id].push(ch.data);
+    else if(ch.kind==="catalog-admin")invApplyCatalog_(d,e,ch);
     else throw Error("Evento de historial inválido.");
   }
 }
@@ -230,7 +231,7 @@ function invNext_(d,dep){return 1+Math.max(0,...d.bienes.filter(b=>b.dep===dep).
 function invLimit_(v,max,required){const s=invText_(v);invAssert_(s.length<=max&&(!required||s),"Campo vacío o demasiado extenso.");return s;}
 function invValues_(d,p){
   const desc=invLimit_(p.desc,200,true), condition=invLimit_(p.condition,60,true),procedencia=invLimit_(p.procedencia,200,false),alta=invText_(p.alta);
-  invAssert_(d.catalog.descripcion.includes(desc)&&INV_STATES.includes(condition)&&(!procedencia||d.catalog.procedencia.includes(procedencia)),"Valor fuera de catálogo.");
+  invAssert_(d.catalog.descripcion.includes(desc)&&invCatalogList_(d,"conservacion").includes(condition)&&(!procedencia||d.catalog.procedencia.includes(procedencia)),"Valor fuera de catálogo.");
   invAssert_(!alta||(/^\d{4}-\d{2}$/.test(alta)&&invValidDate_(alta+"-01")),"Fecha de alta inválida.");
   const spec={};for(const key of INV_TECH){const v=invLimit_(p.spec?.[key],500,false);if(v)spec[key]=v;}
   return {desc,condition,procedencia,alta,tomo:invLimit_(p.tomo,100,false),folio:invLimit_(p.folio,100,false),observations:invLimit_(p.observations,5000,false),verified:p.verified===true,spec};
@@ -269,9 +270,9 @@ function invPlan_(d,a,access,action,p,chosen){
     const ids=invOwnerIds_(d,p);
     invAssert_(Array.isArray(chosen)&&chosen.length===ids.length&&chosen.every((v,i)=>v.id===ids[i]),"Responsable no autorizado.");
     changes.push({kind:"owner",id:p.dep,data:chosen});
-  }else if(action==="catalogo"){
-    invAssert_(access.support&&["descripcion","procedencia"].includes(p.key),"Acción reservada a Soporte.");const v=invLimit_(p.value,200,true);
-    invAssert_(!d.catalog[p.key].some(x=>invNorm_(x)===invNorm_(v)),"El valor ya existe.");changes.push({kind:"catalog",id:p.key,data:v});
+  }else if(action==="catalogo"||action==="catalogo-gestionar"){
+    invAssert_(access.support,"Acción reservada a Soporte.");
+    changes.push(invPlanCatalog_(d,action==="catalogo"?{...p,mode:"add"}:p));
   }else throw Error("Acción no reconocida.");
   return {at,by:a.name,uid:a.uid,changes};
 }
@@ -300,4 +301,108 @@ function doPost(e){
     return invJson_({ok:true,data:invPublic_(d,a,access)});
   }catch(err){const msg=invText_(err?.message);return invJson_({ok:false,error:msg&&msg.length<=300?msg:"No se pudo confirmar la operación. Actualizá la consulta antes de repetir."});}
   finally{if(lock&&lock.hasLock())lock.releaseLock();}
+}
+
+// Administración de catálogos: las operaciones se registran como eventos compactos.
+// Los datos de importación permanecen intactos; cada cambio se reproduce en orden.
+const INV_CATALOG_FIELDS={descripcion:"desc",procedencia:"procedencia",conservacion:"condition"};
+const INV_CATALOG_LABELS={descripcion:"Descripción",procedencia:"Procedencia",conservacion:"Estado de conservación",dependencia:"Dependencia"};
+const invCatalogNorm_=v=>invNorm_(v).replace(/\s+/g," ");
+function invCatalogList_(d,key){
+  return key==="conservacion"?(d.catalog?.conservacion||INV_STATES):d.catalog[key];
+}
+function invCatalogUsed_(d,key,value){
+  if(key==="dependencia")return d.bienes.some(b=>b.dep===value)||d.traslados.some(t=>t.from===value||t.to===value)||invOwners_(d,value).length>0;
+  return d.bienes.some(b=>b[INV_CATALOG_FIELDS[key]]===value);
+}
+function invPlanCatalog_(d,p){
+  const key=p.key,mode=p.mode;
+  invAssert_(Object.prototype.hasOwnProperty.call(INV_CATALOG_LABELS,key)&&["add","edit","delete"].includes(mode),"Catálogo u operación inválidos.");
+  if(key==="dependencia"){
+    const code=mode==="add"?invLimit_(p.code,20,true).toUpperCase():invText_(p.old);
+    invAssert_(/^[A-Za-z0-9]{1,20}$/.test(code),"Código de dependencia inválido (solo letras y números).");
+    const old=invDep_(d,code);
+    if(mode==="add")invAssert_(!d.dep.some(([c])=>invCatalogNorm_(c)===invCatalogNorm_(code)),"El código ya existe.");
+    else invAssert_(old,"Dependencia no encontrada.");
+    if(mode==="delete"){
+      invAssert_(!invCatalogUsed_(d,key,code),"No se puede eliminar: tiene bienes, traslados o responsables asociados.");
+      return {kind:"catalog-admin",id:key,mode,old:code};
+    }
+    const value=invLimit_(p.value,200,true);
+    invAssert_(!d.dep.some(([c,n])=>c!==code&&invCatalogNorm_(n)===invCatalogNorm_(value)),"El nombre de dependencia ya existe.");
+    invAssert_(mode==="add"||old[1]!==value,"No hay cambios para guardar.");
+    return {kind:"catalog-admin",id:key,mode,old:code,value};
+  }
+  const list=invCatalogList_(d,key),old=invText_(p.old);
+  if(mode!=="add")invAssert_(list.includes(old),"La opción ya no existe.");
+  if(mode==="delete"){
+    const replacement=invText_(p.replacement);
+    if(replacement)invAssert_(replacement!==old&&list.includes(replacement),"Seleccioná otra opción existente.");
+    if(invCatalogUsed_(d,key,old))invAssert_(replacement,"La opción está en uso. Seleccioná un valor de reemplazo.");
+    return {kind:"catalog-admin",id:key,mode,old,replacement};
+  }
+  const value=invLimit_(p.value,key==="conservacion"?60:200,true);
+  invAssert_(!list.some(x=>!(mode==="edit"&&x===old)&&invCatalogNorm_(x)===invCatalogNorm_(value)),"El valor ya existe.");
+  invAssert_(mode==="add"||value!==old,"No hay cambios para guardar.");
+  return {kind:"catalog-admin",id:key,mode,old,value};
+}
+function invApplyCatalog_(d,e,ch){
+  const key=ch.id,mode=ch.mode,old=ch.old;
+  if(key==="dependencia"){
+    if(mode==="add")d.dep.push([old,ch.value]);
+    else if(mode==="delete")d.dep=d.dep.filter(x=>x[0]!==old);
+    else{
+      const dep=invDep_(d,old),before=dep[1];dep[1]=ch.value;
+      for(const b of d.bienes)if(b.dep===old)b.history.push({at:e.at,by:e.by,text:"Catálogo de dependencias: "+before+" → "+ch.value+". Código conservado."});
+    }
+    return;
+  }
+  const list=invCatalogList_(d,key);
+  if(mode==="add"){d.catalog[key]=[...list,ch.value];return;}
+  const value=mode==="edit"?ch.value:ch.replacement;
+  d.catalog[key]=mode==="edit"?list.map(x=>x===old?value:x):list.filter(x=>x!==old);
+  if(value)for(const b of d.bienes)if(b[INV_CATALOG_FIELDS[key]]===old){
+    b[INV_CATALOG_FIELDS[key]]=value;
+    b.history.push({at:e.at,by:e.by,text:"Catálogo · "+INV_CATALOG_LABELS[key]+": "+old+" → "+value+"."});
+  }
+}
+// Ejecución exclusiva desde el editor Apps Script, no expuesta por doPost.
+// Corrige cualquier variante de mayúsculas/minúsculas de Programa 39 en la base
+// operativa. No toca la planilla original, Firestore ni los números de pieza.
+function normalizarPrograma39(){
+  const lock=LockService.getScriptLock();lock.waitLock(25000);
+  try{
+    const d=invRead_(),key="procedencia",target="Programa 39";
+    const list=invCatalogList_(d,key),variants=list.filter(v=>v!==target&&invCatalogNorm_(v)===invCatalogNorm_(target));
+    const affected=d.bienes.filter(b=>variants.includes(b.procedencia)).length;
+    if(!variants.length){console.log(JSON.stringify({ok:true,modificados:0,variantes:0,revision:d.revision}));return;}
+    const changes=[];
+    if(!list.includes(target))changes.push({kind:"catalog-admin",id:key,mode:"add",old:"",value:target});
+    for(const v of variants)changes.push({kind:"catalog-admin",id:key,mode:"delete",old:v,replacement:target});
+    const op=Utilities.getUuid(),event={op,request:JSON.stringify(["normalizarPrograma39"]),uid:"mantenimiento-inventario",at:invNow_(),by:"Soporte · mantenimiento de catálogos",changes};
+    d.sheet.appendRow([op,JSON.stringify(event)]);SpreadsheetApp.flush();
+    invApply_(d,event);
+    console.log(JSON.stringify({ok:true,modificados:affected,variantes:variants.length,revision:d.revision+1,registros:d.bienes.length,canonicos:d.bienes.filter(b=>b.procedencia===target).length}));
+  }finally{lock.releaseLock();}
+}
+
+// Mantenimiento puntual exclusivo del editor: cambia el código solo si nunca
+// hubo bienes ni traslados. Las designaciones existentes se trasladan intactas.
+function actualizarAulaNorteBis(){
+  const lock=LockService.getScriptLock();lock.waitLock(25000);
+  try{
+    const d=invRead_(),old="AINb",code="AUB",value="Aula Norte Bis";
+    if(!invDep_(d,old)&&invDep_(d,code)?.[1]===value){console.log(JSON.stringify({ok:true,yaActualizado:true,revision:d.revision}));return;}
+    invAssert_(invDep_(d,old)?.[1]==="Aula Informática Norte Bis","Dependencia original no reconocida.");
+    invAssert_(!d.bienes.some(b=>b.dep===old)&&!d.traslados.some(t=>t.from===old||t.to===old),"La dependencia tiene registros o traslados; no se modificó nada.");
+    const changes=[invPlanCatalog_(d,{key:"dependencia",mode:"add",code,value})];
+    const owners=invOwners_(d,old);
+    if(owners.length)changes.push({kind:"owner",id:code,data:owners},{kind:"owner",id:old,data:[]});
+    changes.push({kind:"catalog-admin",id:"dependencia",mode:"delete",old});
+    const op=Utilities.getUuid(),event={op,request:JSON.stringify(["actualizarAulaNorteBis"]),uid:"mantenimiento-inventario",at:invNow_(),by:"Soporte · mantenimiento de catálogos",changes};
+    d.sheet.appendRow([op,JSON.stringify(event)]);SpreadsheetApp.flush();
+    const result=invRead_();
+    invAssert_(!invDep_(result,old)&&invDep_(result,code)?.[1]===value&&result.bienes.length===d.bienes.length&&invOwners_(result,code).length===owners.length,"Se requiere revisar el evento registrado.");
+    console.log(JSON.stringify({ok:true,nombre:value,codigo:code,registros:result.bienes.length,responsables:owners.length,revision:result.revision}));
+  }finally{lock.releaseLock();}
 }

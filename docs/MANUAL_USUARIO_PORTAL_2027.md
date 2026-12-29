@@ -1,6 +1,6 @@
 ---
 title: "Manual de Usuario del Portal Institucional"
-subtitle: "E.E.T.P. N° 495 «Malvinas Argentinas» | Edición 4.4 | 28 de diciembre de 2026"
+subtitle: "E.E.T.P. N° 495 «Malvinas Argentinas» | Edición 4.5 | 29 de diciembre de 2026"
 lang: es-AR
 ---
 
@@ -365,7 +365,7 @@ La baja administrativa no es la Baja Global. En **Administrar usuarios inactivos
 
 ## Consulta y exportación
 - Buscá por número de pieza, descripción o marca; filtrá dependencia, conservación y situación. Abrí Ver para consultar ficha, historial y observaciones.
-- Exportar PDF abre la impresión del navegador: seleccioná impresora o guardar como PDF. Exportar CSV descarga el listado filtrado.
+- Exportar PDF abre la impresión del navegador: seleccioná impresora o guardar como PDF. Exportar PDF incluye todos los resultados filtrados, aunque no estén en la página visible, agrupados por dependencia. Exportar CSV descarga el listado filtrado.
 - Usá sol/luna para cambiar el tema y Volver al portal para regresar.
 
 ## Permisos y responsables
@@ -377,7 +377,12 @@ La baja administrativa no es la Baja Global. En **Administrar usuarios inactivos
 - Tras la aceptación, el original queda como Trasladado y el destino recibe un nuevo número correlativo. El historial y las observaciones vinculan ambos registros.
 - La baja definitiva conserva el registro (situación Baja). No se reutiliza el número.
 
+## Catálogos y base privada (solo Soporte)
+- En Catálogos, agregá, editá o eliminá descripciones, procedencias, dependencias y estados de conservación. No se permiten duplicados por diferencias de mayúsculas/minúsculas.
+- Editar actualiza los registros relacionados. Al eliminar una opción en uso, elegí un reemplazo; no se permite eliminar dependencias que tengan bienes, traslados o responsables. El código de dependencia no cambia.
+- Abrir Google Sheets abre la base privada (historial incluido) en otra pestaña; no edites sus hojas directamente. Usá la aplicación para preservar las validaciones y el historial.
+
 ## Durante la prueba
 - No registres operaciones ficticias en el inventario real. Esperá la confirmación. Si aparece un error, actualizá la consulta antes de repetir y comunicate con Soporte.
 
-**Fin del manual · Edición 4.4 · 28 de diciembre de 2026**
+**Fin del manual · Edición 4.5 · 29 de diciembre de 2026**
