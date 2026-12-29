@@ -58,3 +58,37 @@ test('doPost: lote atómico de una fila, reintento idempotente y revisión desac
  const wrong=post({...request,payload:{...request.payload,cantidad:4}});assert.equal(wrong.ok,false);assert.equal(rows.length,1);
  assert.equal(auth,4);assert.equal(locks,4);assert.equal(unlocks,4);
 });
+
+test('corrección AUB a ANB conserva responsables, bienes e historial; correlativo inicial e idempotencia',()=>{
+ const {ctx,initial}=fixture();const rows=[],logs=[];let views=0;
+ initial.dep.push(['AUB','Aula Norte Bis']);
+ initial.owners.AUB=[{id:'uno@example.test',name:'Uno'},{id:'dos@example.test',name:'Dos'}];
+ ctx.console={log:x=>logs.push(JSON.parse(x))};
+ ctx.LockService={getScriptLock:()=>({waitLock(){},releaseLock(){}})};
+ ctx.SpreadsheetApp={flush(){}};
+ ctx.invTryView_=d=>{views++;d.viewUrl='privada';};
+ ctx.invRead_=()=>{const d=clone(initial);for(const row of rows){ctx.invApply_(d,JSON.parse(row[1]));d.revision++;}d.sheet={appendRow:row=>rows.push(row)};return d;};
+ ctx.corregirCodigoAulaNorteBis();let d=ctx.invRead_();
+ assert.equal(rows.length,1);assert.equal(logs[0].siguiente,'ANB - 0001');assert.equal(views,1);
+ assert.equal(ctx.invDep_(d,'AUB'),undefined);assert.equal(ctx.invDep_(d,'ANB')[1],'Aula Norte Bis');
+ assert.deepEqual(clone(d.owners.ANB),initial.owners.AUB);assert.equal(d.owners.AUB,undefined);
+ assert.deepEqual(d.bienes,initial.bienes);assert.deepEqual(d.traslados,initial.traslados);
+ assert.equal(ctx.invAccess_(d,{role:'DOCENTE',email:'uno@example.test'}).deps.join(','),'ANB');
+ ctx.corregirCodigoAulaNorteBis();assert.equal(rows.length,1);assert.equal(logs[1].yaActualizado,true);
+ const e=ctx.invPlan_(d,actor,{support:true,deps:[]},'alta-multiple',{dep:'ANB',cantidad:3,values});
+ ctx.invApply_(d,e);assert.deepEqual(d.bienes.slice(-3).map(b=>b.dep+" - "+String(b.n).padStart(4,"0")),['ANB - 0001','ANB - 0002','ANB - 0003']);
+});
+test('corrección de prefijo aborta sin escritura si hay bienes históricos, traslados o colisión del código',()=>{
+ for(const conflict of ['bien','traslado','codigo','responsables']){
+  const {ctx,initial}=fixture();let writes=0,unlocks=0;
+  initial.dep.push(['AUB','Aula Norte Bis']);
+  if(conflict==='bien')initial.bienes.push({dep:'AUB',state:'Baja'});
+  if(conflict==='traslado')initial.traslados.push({from:'ELE',to:'AUB',status:'Rechazado'});
+  if(conflict==='codigo')initial.dep.push(['anb','Otra dependencia']);
+  if(conflict==='responsables')initial.owners.ANB=[{id:'otro@example.test'}];
+  ctx.LockService={getScriptLock:()=>({waitLock(){},releaseLock(){unlocks++}})};
+  ctx.invRead_=()=>({...clone(initial),sheet:{appendRow(){writes++}}});
+  assert.throws(()=>ctx.corregirCodigoAulaNorteBis(),/bienes o traslados|destino ya existe/);
+  assert.equal(writes,0);assert.equal(unlocks,1);
+ }
+});
