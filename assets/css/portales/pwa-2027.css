@@ -50,25 +50,44 @@ html[data-public-theme="dark"] .pwa-install .pwa-install-button:hover { backgrou
 
 /* Aviso en el flujo del documento; no cubre formularios, tablas ni modales. */
 .pwa-update-notice {
+  position: static;
+  display: block;
   box-sizing: border-box;
+  min-width: 0;
   max-width: 100%;
   margin: 12px clamp(12px, 3vw, 32px) 0;
-  padding: 12px 16px;
-  border: 1px solid #b9d3eb;
-  border-radius: 10px;
+  padding: 14px 16px;
+  border: 1px solid #9abbdc;
+  border-radius: 12px;
   background: #edf5ff;
-  color: #194879;
-  font-size: 13px;
+  color: #183b64;
+  font-size: 14px;
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
-.pwa-update-notice strong { display: block; font-size: 14px; }
-.pwa-update-notice p { margin: 3px 0 0; }
-.login-demo .pwa-update-notice { width: min(100%, 510px); margin: 0 0 12px; }
-html[data-public-theme="dark"] .pwa-update-notice {
-  border-color: #58738f;
+.pwa-update-notice strong {
+  display: block;
+  font-size: 15px;
+  font-weight: 750;
+  color: inherit;
+}
+.pwa-update-notice p {
+  margin: 4px 0 0;
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+}
+/* Debajo del escudo y selector de tema; dentro de la columna de ingreso. */
+.login-demo .login-card > .pwa-update-notice,
+main.container > .pwa-update-notice {
+  width: 100%;
+  margin: 0 0 18px;
+}
+html[data-public-theme="dark"] .pwa-update-notice,
+html[data-theme="dark"] .pwa-update-notice {
+  border-color: #587b9e;
   background: #203d5a;
-  color: #eaf4ff;
+  color: #f4f8ff;
 }
 
 /* Acción explícita: sin superponer contenido ni forzar una recarga automática. */
@@ -76,10 +95,11 @@ html[data-public-theme="dark"] .pwa-update-notice {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  margin-top: 10px;
-  min-height: 44px;
+  margin-top: 12px;
+  min-height: 48px;
+  min-width: 0;
   max-width: 100%;
-  padding: 8px 18px;
+  padding: 10px 18px;
   box-sizing: border-box;
   border: 1px solid #0d4589;
   border-radius: 9px;
@@ -87,7 +107,10 @@ html[data-public-theme="dark"] .pwa-update-notice {
   color: #fff;
   font: inherit;
   font-weight: 750;
+  line-height: 1.3;
+  text-align: center;
   white-space: normal;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 .pwa-update-notice .pwa-update-button:hover:enabled { background: #104782; }
@@ -95,14 +118,19 @@ html[data-public-theme="dark"] .pwa-update-notice {
   outline: 3px solid #e8b567;
   outline-offset: 2px;
 }
-.pwa-update-notice .pwa-update-button:disabled { opacity: .72; cursor: wait; }
-html[data-public-theme="dark"] .pwa-update-notice .pwa-update-button {
+.pwa-update-notice .pwa-update-button:disabled { cursor: wait; opacity: 1; background: #104782; }
+html[data-public-theme="dark"] .pwa-update-notice .pwa-update-button,
+html[data-theme="dark"] .pwa-update-notice .pwa-update-button {
   border-color: #6b9edc;
-  background: #1859b5;
   color: #fff;
 }
 @media (max-width: 770px) {
-  .pwa-update-notice .pwa-update-button { width: 100%; }
+  .pwa-update-notice {
+    padding: 14px;
+    font-size: 15px;
+  }
+  .pwa-update-notice strong { font-size: 16px; }
+  .pwa-update-notice .pwa-update-button { width: 100%; font-size: 16px; }
 }
 
 /* En portales angostos, ningún control flotante debe cubrir una tabla,

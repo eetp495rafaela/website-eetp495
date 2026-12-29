@@ -152,11 +152,18 @@
       if (!worker) return;
       versionAnunciada = worker;
       if (aviso) return;
-      const ubicacion = document.querySelector(".portal-content > main") ||
+      // En el ingreso, conservar la fila de escudo y tema libre del aviso.
+      // En Inventario, usar el ancho del contenido. Las demás pantallas
+      // mantienen el aviso antes del área de trabajo.
+      const ubicacion = document.querySelector("[data-pwa-update-anchor]") ||
+        document.querySelector(".login-card .form-eyebrow") ||
+        document.querySelector(".portal-content > main") ||
         document.querySelector(".login-card") || document.querySelector("main");
       if (!ubicacion) return;
       aviso = document.createElement("div");
       aviso.className = "pwa-update-notice";
+      aviso.setAttribute("role", "region");
+      aviso.setAttribute("aria-label", "Actualización disponible");
       const titulo = document.createElement("strong");
       titulo.textContent = "Actualización disponible";
       const mensaje = document.createElement("p");
