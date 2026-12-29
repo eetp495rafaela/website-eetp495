@@ -523,3 +523,29 @@ function prepararVistaInventario(){
     console.log(JSON.stringify({ok:true,revision:d.revision,registros:d.bienes.length,activas:d.bienes.filter(b=>b.state==="Activo").length,trasladadas:d.bienes.filter(b=>b.state==="Trasladado").length,bajas:d.bienes.filter(b=>b.state==="Baja").length,hojasTecnicasOcultas:technical.length,url:result.url}));
   }finally{lock.releaseLock();}
 }
+
+// Mantenimiento exclusivo del editor. Corrige AUB a ANB sin cambiar el nombre,
+// los responsables ni el historial. No se expone como acción del servicio web.
+function corregirCodigoAulaNorteBis(){
+  const lock=LockService.getScriptLock();lock.waitLock(25000);
+  try{
+    const d=invRead_(),old="AUB",code="ANB",value="Aula Norte Bis";
+    if(!invDep_(d,old)&&invDep_(d,code)?.[1]===value){
+      invTryView_(d);
+      console.log(JSON.stringify({ok:true,yaActualizado:true,codigo:code,revision:d.revision}));return;
+    }
+    invAssert_(invDep_(d,old)?.[1]===value,"Dependencia original no reconocida.");
+    invAssert_(!d.dep.some(([c])=>invCatalogNorm_(c)===invCatalogNorm_(code))&&!invOwners_(d,code).length,"El código de destino ya existe.");
+    invAssert_(!d.bienes.some(b=>[old,code].includes(b.dep))&&!d.traslados.some(t=>[old,code].includes(t.from)||[old,code].includes(t.to)),"La dependencia tiene bienes o traslados; no se modificó nada.");
+    const owners=invOwners_(d,old),changes=[];
+    if(owners.length)changes.push({kind:"owner",id:old,data:[]});
+    changes.push({kind:"catalog-admin",id:"dependencia",mode:"delete",old},{kind:"catalog-admin",id:"dependencia",mode:"add",old:code,value});
+    if(owners.length)changes.push({kind:"owner",id:code,data:owners});
+    const op=Utilities.getUuid(),event={op,request:JSON.stringify(["corregirCodigoAulaNorteBis"]),uid:"mantenimiento-inventario",at:invNow_(),by:"Soporte · corrección de código",changes};
+    d.sheet.appendRow([op,JSON.stringify(event)]);SpreadsheetApp.flush();
+    const result=invRead_();
+    invAssert_(!invDep_(result,old)&&invDep_(result,code)?.[1]===value&&JSON.stringify(result.bienes)===JSON.stringify(d.bienes)&&JSON.stringify(result.traslados)===JSON.stringify(d.traslados)&&JSON.stringify(invOwners_(result,code))===JSON.stringify(owners)&&!invOwners_(result,old).length,"Se requiere revisar el evento registrado.");
+    invTryView_(result);
+    console.log(JSON.stringify({ok:true,nombre:value,codigo:code,registros:result.bienes.length,responsables:owners.length,revision:result.revision,siguiente:code+" - "+String(invNext_(result,code)).padStart(4,"0"),vistaActualizada:Boolean(result.viewUrl)}));
+  }finally{lock.releaseLock();}
+}
