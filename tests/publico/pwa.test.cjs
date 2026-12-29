@@ -44,7 +44,7 @@ for (const page of pages) {
   test(page + " vincula el mismo manifiesto y worker", () => {
     const html = read(page);
     const prefix = page.includes("/") ? "../" : "";
-    for (const file of ["manifest.webmanifest", "assets/img/pwa/apple-touch-icon.png?v=2", "assets/js/pwa.js?v=3"]) {
+    for (const file of ["manifest.webmanifest", "assets/img/pwa/apple-touch-icon.png?v=2", "assets/js/pwa.js?v=4"]) {
       assert.ok(html.includes(prefix + file), file);
       assert.ok(fs.existsSync(path.resolve(root, path.dirname(page), prefix + file.split("?")[0])));
     }
@@ -185,18 +185,18 @@ test("SW elimina exclusivamente sus cachés antiguos, no los de otros módulos o
   assert.equal(worker.stored.size, 3);
 });
 
-test("Reversión Si.R.A.: v27 limpia cachés v19/v20/v21/v22/v23/v24/v25/v26 y no permite shell ni scripts de asistencia offline", async () => {
+test("Reversión Si.R.A.: v28 limpia cachés v19/v20/v21/v22/v23/v24/v25/v26/v27 y no permite shell ni scripts de asistencia offline", async () => {
   const worker=setupWorker();
   await worker.lifecycle("install");
   const prefix="eetp495-pwa-offline:"+origin+":";
-  for (const v of ["v19","v20","v21","v22","v23","v24","v25","v26"]) worker.stored.set(prefix+v,new Map([
+  for (const v of ["v19","v20","v21","v22","v23","v24","v25","v26","v27"]) worker.stored.set(prefix+v,new Map([
     [origin+"sira-offline/index.html",new Response("Shell previo")],
     [origin+"assets/js/sira-offline-ui.mjs?v=2",new Response("Módulo previo")]
   ]));
   await worker.lifecycle("activate");
-  assert.deepEqual(worker.deleted,[prefix+"v19",prefix+"v20",prefix+"v21",prefix+"v22",prefix+"v23",prefix+"v24",prefix+"v25",prefix+"v26"]);
-  assert.deepEqual([...worker.stored.keys()],[prefix+"v27"]);
-  assert.deepEqual([...worker.stored.get(prefix+"v27").keys()],[origin+"offline.html"]);
+  assert.deepEqual(worker.deleted,[prefix+"v19",prefix+"v20",prefix+"v21",prefix+"v22",prefix+"v23",prefix+"v24",prefix+"v25",prefix+"v26",prefix+"v27"]);
+  assert.deepEqual([...worker.stored.keys()],[prefix+"v28"]);
+  assert.deepEqual([...worker.stored.get(prefix+"v28").keys()],[origin+"offline.html"]);
   worker.offline();
   assert.equal(await (await worker.navigate(origin+"docentes/")).text(),"Pantalla offline");
   assert.equal(worker.navigate(origin+"sira-offline/"),undefined);
@@ -235,7 +235,7 @@ function setupPage({ ua = "Chrome/140", touch = 0, standalone = false, controls 
     addEventListener: (event, cb) => windowEvents[event] = cb };
   const navigator = { userAgent: ua, maxTouchPoints: touch,
     serviceWorker: { register(url, options) { registrations.push({ url, options }); return Promise.resolve(); } } };
-  const document = { currentScript: { src: site + "assets/js/pwa.js?v=3" },
+  const document = { currentScript: { src: site + "assets/js/pwa.js?v=4" },
     querySelectorAll: () => controls ? [element] : [] };
   vm.runInNewContext(read("assets/js/pwa.js"), { window, document, navigator, URL, console });
   return { windowEvents, buttonEvents, registrations, element, help, attrs };
@@ -287,9 +287,9 @@ test("Safari Mac ofrece instrucciones Dock; subpáginas y navegadores sin soport
   assert.equal(setupPage({ controls: false }).windowEvents.beforeinstallprompt, undefined);
 });
 
-function setupUpdate({ active = true, waiting = false, installing = false } = {}) {
+function setupUpdate({ active = true, waiting = false, installing = false, anchorSelectors = null } = {}) {
   const callbacks = {}, workerCallbacks = {}, winEvents = {}, docEvents = {}, swEvents = {};
-  const notices = [], requests = [], timers = new Map();
+  const notices = [], requests = [], timers = new Map(), placements = [];
   let updates = 0, reloads = 0, interval, timerId = 0;
   const handlers = new Set();
   const worker = { state: waiting ? "installed" : "installing",
@@ -313,9 +313,13 @@ function setupUpdate({ active = true, waiting = false, installing = false } = {}
     setTimeout(cb) { timers.set(++timerId, cb); return timerId; },
     clearTimeout(id) { timers.delete(id); } };
   const document = {
-    currentScript: { src: origin + "assets/js/pwa.js?v=3" },
+    currentScript: { src: origin + "assets/js/pwa.js?v=4" },
     visibilityState: "visible", querySelectorAll: () => [],
-    querySelector: () => anchor, addEventListener(event, cb) { docEvents[event] = cb; },
+    querySelector(selector) {
+      if (!anchorSelectors) return anchor;
+      if (!anchorSelectors.includes(selector)) return null;
+      return { before(node) { placements.push(selector); anchor.before(node); } };
+    }, addEventListener(event, cb) { docEvents[event] = cb; },
     createElement(tag) { return { tag, children: [], events: {},
       setAttribute(key, value) { this[key] = value; },
       addEventListener(event, cb) { this.events[event] = cb; },
@@ -333,7 +337,7 @@ function setupUpdate({ active = true, waiting = false, installing = false } = {}
     }
   }
   vm.runInNewContext(read("assets/js/pwa.js"), { window, document, navigator, URL, console, Date, MessageChannel });
-  return { callbacks, workerCallbacks, winEvents, docEvents, swEvents, notices, requests, timers,
+  return { callbacks, workerCallbacks, winEvents, docEvents, swEvents, notices, requests, timers, placements,
     registration, worker, navigator, document,
     updateButton: () => notices[0]?.children[2], reloads: () => reloads,
     activate() { worker.state = "activated"; registration.waiting = null; registration.active = worker;
@@ -498,6 +502,63 @@ test("portales móviles: controles auxiliares quedan fuera del área de trabajo 
     const html = read(page);
     assert.match(html, /name="mobile-web-app-capable" content="yes"/);
     assert.match(html, /name="apple-mobile-web-app-capable" content="yes"/);
-    assert.ok(html.includes("assets/css/portales/pwa-2027.css?v=4"));
+    assert.ok(html.includes("assets/css/portales/pwa-2027.css?v=5"));
   }
+});
+
+
+test("aviso de actualización: ancla explícita dentro de ingreso e Inventario; fallback al menú existente", async () => {
+  const explicit = "[data-pwa-update-anchor]", oldLogin = ".login-card .form-eyebrow", portal = ".portal-content > main";
+  for (const [selectors,expected] of [
+    [[explicit, oldLogin, "main"], explicit],
+    [[oldLogin, ".login-card", "main"], oldLogin],
+    [[portal, "main"], portal],
+    [["main"], "main"],
+    [[], undefined]
+  ]) {
+    const p = setupUpdate({ waiting: true, anchorSelectors: selectors });
+    await Promise.resolve();
+    assert.equal(p.placements[0], expected);
+    assert.equal(p.notices.length, expected ? 1 : 0);
+    if (expected) {
+      assert.equal(p.notices[0].role, "region");
+      assert.equal(p.notices[0]["aria-label"], "Actualización disponible");
+      assert.equal(p.updateButton().disabled, undefined);
+    }
+  }
+  const login = read("login.html");
+  const logo = login.indexOf('<div class="login-logo">'), theme = login.indexOf('<div class="login-theme-container">');
+  const card = login.indexOf('<div class="login-card">'), anchor = login.indexOf('data-pwa-update-anchor');
+  assert.ok(theme < card && card < logo && logo < anchor && anchor < login.indexOf('id="vistaLogin"'));
+  assert.match(login, /<span class="form-eyebrow" data-pwa-update-anchor/);
+  assert.match(read("inventario/index.html"), /<main class="container">\s*<div class="demo" data-pwa-update-anchor/);
+  for (const page of [...pages, "inventario/index.html"]) {
+    const h = read(page);
+    assert.ok(h.includes("assets/css/portales/pwa-2027.css?v=5"), page);
+    assert.ok(h.includes("assets/js/pwa.js?v=4"), page);
+  }
+});
+
+test("aviso de actualización: flujo sin superposición, botón táctil y contraste de ambos temas", () => {
+  const css = read("assets/css/portales/pwa-2027.css");
+  const notice = css.match(/\.pwa-update-notice\s*\{([^}]+)\}/)[1];
+  assert.match(notice, /position: static/);
+  assert.match(notice, /min-width: 0/);
+  assert.match(notice, /overflow-wrap: anywhere/);
+  assert.match(css, /\.login-demo \.login-card > \.pwa-update-notice,\s*main\.container > \.pwa-update-notice\s*\{\s*width: 100%;\s*margin: 0 0 18px;/);
+  const button = css.match(/\.pwa-update-notice \.pwa-update-button\s*\{([^}]+)\}/)[1];
+  assert.match(button, /min-height: 48px/);
+  assert.match(button, /white-space: normal/);
+  assert.match(css, /@media \(max-width: 770px\) \{[\s\S]*?\.pwa-update-notice \.pwa-update-button \{ width: 100%; font-size: 16px; \}/);
+  assert.match(css, /html\[data-public-theme="dark"\] \.pwa-update-notice,\s*html\[data-theme="dark"\] \.pwa-update-notice/);
+  function lum(hex) {
+    let h = hex.slice(1);
+    if (h.length === 3) h = [...h].map(c => c+c).join("");
+    const v = [0,2,4].map(i => parseInt(h.slice(i,i+2),16)/255).map(x => x<=.04045 ? x/12.92 : ((x+.055)/1.055)**2.4);
+    return .2126*v[0]+.7152*v[1]+.0722*v[2];
+  }
+  const con = (fg,bg) => (Math.max(lum(fg),lum(bg))+.05)/(Math.min(lum(fg),lum(bg))+.05);
+  const val = (rule, prop) => rule.match(new RegExp("(?:^|;|\\s)"+prop+":\\s*(#[\\da-fA-F]+)"))[1];
+  const dark = css.match(/html\[data-theme="dark"\] \.pwa-update-notice \{([^}]+)\}/)[1];
+  for (const [fg,bg] of [[val(notice,"color"),val(notice,"background")],[val(dark,"color"),val(dark,"background")],[val(button,"color"),val(button,"background")],["#fff","#104782"]]) assert.ok(con(fg,bg)>=4.5, fg+" sobre "+bg);
 });

@@ -62,12 +62,12 @@ input::placeholder,textarea::placeholder{opacity:1}
 @media screen{
  html[data-theme="dark"] .title-row h2,html[data-theme="dark"] .tab.active,html[data-theme="dark"] .form-section,html[data-theme="dark"] .code{color:var(--texto)}
 }
-</style><link rel="stylesheet" href="../assets/css/portales/sesion-pwa-2027.css"><link rel="manifest" href="../manifest.webmanifest"><script defer src="../assets/js/pwa.js?v=3"></script></head>
+</style><link rel="stylesheet" href="../assets/css/portales/sesion-pwa-2027.css"><link rel="stylesheet" href="../assets/css/portales/pwa-2027.css?v=5"><link rel="manifest" href="../manifest.webmanifest"><script defer src="../assets/js/pwa.js?v=4"></script></head>
 <body data-sesion-bloqueada="true" data-roles-permitidos="SOPORTE,DOCENTE,DOCENTE_APOYO,DIRECCION,SECRETARIA,PRECEPTORIA,ASISTENTE_ADMINISTRATIVO">
 <div id="estadoSesionPortal"><div><strong role="status" id="mensajeEstadoSesionPortal">Verificando acceso institucional…</strong><p id="detalleEstadoSesionPortal">Aguardá un momento.</p><button id="btnReintentarSesionPortal" type="button" hidden>Reintentar</button></div></div>
 <header class="topbar"><div class="brand"><img alt="Escudo institucional" src="../assets/img/logo.png"><div><h1>E.E.T.P. N° 495 «Malvinas Argentinas»</h1><span id="portalName">Portal Institucional</span></div></div><div class="header-controls"><a class="btn back-portal" id="backPortal" href="../login.html">Volver al portal</a><button class="portal-theme-toggle" id="themeBtn" type="button" aria-label="Cambiar a modo oscuro" aria-pressed="false"><span class="portal-theme-icon portal-theme-sun" aria-hidden="true">☀️</span><span class="portal-theme-icon portal-theme-moon" aria-hidden="true">🌙</span></button></div></header>
 <main class="container">
-<div class="demo"><div class="demo-info"><strong>Inventario institucional · Integración de prueba</strong>Base independiente del registro original.</div><div class="demo-role" id="loadStatus" role="status">Verificando sesión…</div></div>
+<div class="demo" data-pwa-update-anchor><div class="demo-info"><strong>Inventario institucional · Integración de prueba</strong>Base independiente del registro original.</div><div class="demo-role" id="loadStatus" role="status">Verificando sesión…</div></div>
 <div class="title-row"><div><h2>Inventario institucional</h2><p id="scopeText"></p></div><button class="btn" id="refreshBtn" type="button">Actualizar inventario</button></div>
 <nav class="tabs" id="tabs" aria-label="Secciones"></nav>
 <section id="content" aria-live="polite"><section class="panel">Cargando inventario…</section></section>
