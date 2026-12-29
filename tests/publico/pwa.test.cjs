@@ -185,18 +185,18 @@ test("SW elimina exclusivamente sus cachés antiguos, no los de otros módulos o
   assert.equal(worker.stored.size, 3);
 });
 
-test("Reversión Si.R.A.: v28 limpia cachés v19/v20/v21/v22/v23/v24/v25/v26/v27 y no permite shell ni scripts de asistencia offline", async () => {
+test("Reversión Si.R.A.: v29 limpia cachés v19/v20/v21/v22/v23/v24/v25/v26/v27/v28 y no permite shell ni scripts de asistencia offline", async () => {
   const worker=setupWorker();
   await worker.lifecycle("install");
   const prefix="eetp495-pwa-offline:"+origin+":";
-  for (const v of ["v19","v20","v21","v22","v23","v24","v25","v26","v27"]) worker.stored.set(prefix+v,new Map([
+  for (const v of ["v19","v20","v21","v22","v23","v24","v25","v26","v27","v28"]) worker.stored.set(prefix+v,new Map([
     [origin+"sira-offline/index.html",new Response("Shell previo")],
     [origin+"assets/js/sira-offline-ui.mjs?v=2",new Response("Módulo previo")]
   ]));
   await worker.lifecycle("activate");
-  assert.deepEqual(worker.deleted,[prefix+"v19",prefix+"v20",prefix+"v21",prefix+"v22",prefix+"v23",prefix+"v24",prefix+"v25",prefix+"v26",prefix+"v27"]);
-  assert.deepEqual([...worker.stored.keys()],[prefix+"v28"]);
-  assert.deepEqual([...worker.stored.get(prefix+"v28").keys()],[origin+"offline.html"]);
+  assert.deepEqual(worker.deleted,[prefix+"v19",prefix+"v20",prefix+"v21",prefix+"v22",prefix+"v23",prefix+"v24",prefix+"v25",prefix+"v26",prefix+"v27",prefix+"v28"]);
+  assert.deepEqual([...worker.stored.keys()],[prefix+"v29"]);
+  assert.deepEqual([...worker.stored.get(prefix+"v29").keys()],[origin+"offline.html"]);
   worker.offline();
   assert.equal(await (await worker.navigate(origin+"docentes/")).text(),"Pantalla offline");
   assert.equal(worker.navigate(origin+"sira-offline/"),undefined);

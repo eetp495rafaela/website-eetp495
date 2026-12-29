@@ -31,7 +31,7 @@ test('filtros locales y exportación PDF solo de resultados seleccionados',()=>{
 test('los cuatro portales enlazan inventario; Alumno no tiene acceso y PWA no almacena la aplicación',()=>{
  for(const portal of ['admin','docentes','docentes-apoyo','gestion'])assert.match(read(portal+'/index.html'),/href="\.\.\/inventario\/"/);
  assert.doesNotMatch(read('alumnos/index.html'),/href="\.\.\/inventario\/"/);
- const sw=read('sw.js');assert.match(sw,/"inventario"/);assert.match(sw,/CACHE_PREFIX \+ "v28"/);assert.match(sw,/await cache\.put\(OFFLINE, response\)/);
+ const sw=read('sw.js');assert.match(sw,/"inventario"/);assert.match(sw,/CACHE_PREFIX \+ "v29"/);assert.match(sw,/await cache\.put\(OFFLINE, response\)/);
 });
 test('mutaciones delegadas al servidor con revisión y UUID, sin alertas o confirmaciones nativas',()=>{
  assert.match(source,/api\(action,payload,crypto\.randomUUID\(\),db\.revision\)/);
@@ -145,4 +145,41 @@ test('contraste de ambos temas: texto principal, secundario, estados y acentos s
  assert.equal(night['--texto'],'#ffffff');assert.match(html,/html\[data-theme="dark"\]\{color-scheme:dark\}/);
  assert.match(html,/input::placeholder,textarea::placeholder\{opacity:1\}/);
  assert.match(html,/\.notice a\{color:var\(--blue\)/);
+});
+
+test('Catálogos: cuatro listas editables solo desde Soporte y estados dinámicos',()=>{
+ const m=mock('SOPORTE',[],true);m.eval('testData.catalog.conservacion=["Excelente","En reparación"];setData(testData);renderCatalogs()');
+ const markup=m.node('content').innerHTML;for(const v of ['Descripciones','Procedencias','Dependencias','Estados de conservación','En reparación','Agregar','Editar','Eliminar'])assert.ok(markup.includes(v));
+ assert.match(m.eval('catalogKey("  PROGRAMA 39 ")'),/^programa 39$/);assert.equal(m.eval('STATES.includes("En reparación")'),true);
+ const readOnly=mock('DOCENTE',['ELK']);readOnly.eval('renderCatalogs()');assert.doesNotMatch(readOnly.node('content').innerHTML,/Editar|Eliminar/);
+ assert.match(html,/catalog-row/);assert.match(html,/min-height:44px/);
+});
+test('Google Sheets privado: URL solo para Soporte, sin enlaces para otros responsables',()=>{
+ const url="https://docs.google.com/spreadsheets/d/privada-test/edit",m=mock('SOPORTE',[],true);
+ m.ctx.testData.sheetUrl=url;m.eval('setData(testData)');assert.equal(m.node('sheetLink').hidden,false);assert.equal(m.node('sheetLink').href,url);
+ const readOnly=mock('DOCENTE',['ELK']);readOnly.ctx.testData.sheetUrl=url;readOnly.eval('setData(testData)');assert.equal(readOnly.node('sheetLink').hidden,true);
+ const ctx=vm.createContext({});vm.runInContext(read('docs/inventario/Inventario.gs'),ctx);
+ const d={owners:{},catalog:{},sheet:{getParent:()=>({getUrl:()=>url})}};
+ assert.equal(ctx.invPublic_(d,{role:'SOPORTE'},{}).sheetUrl,url);
+ assert.equal(ctx.invPublic_(d,{role:'DOCENTE'},{}).sheetUrl,undefined);
+ assert.match(html,/id="sheetLink" target="_blank" rel="noopener noreferrer" hidden/);
+});
+test('PDF agrupa todos los resultados filtrados por dependencia con encabezado repetible',()=>{
+ const m=mock('SOPORTE',[],true),report=m.eval('printReportHTML()');
+ assert.match(report,/Electrónica · ELK · 1 registro/);assert.match(report,/Electricidad · ELE · 1 registro/);
+ assert.equal((report.match(/class="print-dependency"/g)||[]).length,2);
+ m.eval('filters.dep="ELK"');assert.doesNotMatch(m.eval('printReportHTML()'),/Electricidad · ELE/);assert.match(html,/display:table-header-group/);
+});
+test('backend: opciones case-insensitive, reasignación histórica y código fijo de dependencia',()=>{
+ const ctx=vm.createContext({});vm.runInContext(read('docs/inventario/Inventario.gs'),ctx);
+ const d={dep:[['ELK','Electrónica']],catalog:{descripcion:['Multímetro Digital'],procedencia:['Programa 39','programa 39']},bienes:[{...item,procedencia:'programa 39',history:[],state:'Baja'}],traslados:[],owners:{}};
+ const actor={name:'Soporte',uid:'test'},support={support:true,deps:[]},run=p=>{const e=ctx.invPlan_(d,actor,support,'catalogo-gestionar',p);ctx.invApply_(d,e)};
+ assert.throws(()=>ctx.invPlan_(d,actor,{support:false,deps:['ELK']},'catalogo-gestionar',{key:'procedencia',mode:'add',value:'X'}),/Soporte/);
+ assert.throws(()=>run({key:'procedencia',mode:'add',value:'PROGRAMA 39'}),/ya existe/);
+ assert.throws(()=>run({key:'procedencia',mode:'delete',old:'programa 39'}),/reemplazo/);
+ run({key:'procedencia',mode:'delete',old:'programa 39',replacement:'Programa 39'});
+ assert.equal(d.bienes[0].procedencia,'Programa 39');assert.equal(d.bienes[0].state,'Baja');assert.equal(d.bienes[0].history.length,1);
+ run({key:'conservacion',mode:'add',value:'En reparación'});assert.ok(d.catalog.conservacion.includes('En reparación'));
+ assert.throws(()=>run({key:'dependencia',mode:'delete',old:'ELK'}),/bienes/);
+ run({key:'dependencia',mode:'edit',old:'ELK',value:'Taller Electrónica'});assert.equal(d.dep[0][0],'ELK');assert.equal(d.bienes[0].n,1);
 });

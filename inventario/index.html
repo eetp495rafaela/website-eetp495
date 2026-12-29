@@ -30,7 +30,9 @@ html[data-theme="dark"] .portal-theme-moon{background:#31547a}
   #printReport .print-header p{margin:3px 0;font-size:10pt}
   #printReport .print-meta{font-size:9pt;margin:5px 0 10px}
   #printReport table{border-collapse:collapse;width:100%;table-layout:fixed}
-  #printReport thead{display:table-header-group}
+  #printReport .print-dependency{margin-top:10pt}
+  #printReport thead{display:table-header-group;break-after:avoid;page-break-after:avoid}
+  #printReport .print-dependency-title th{background:#083d79!important;color:#fff!important;font-size:11pt;padding:7px;line-height:1.3}
   #printReport th{background:#eaf3ff!important;color:#083d79;font-weight:bold;vertical-align:top}
   #printReport td,#printReport th{border:1px solid #bdc8d6;padding:5px;font-size:8pt;text-align:left;overflow-wrap:anywhere}
   #printReport tr{break-inside:avoid;page-break-inside:avoid}
@@ -62,13 +64,16 @@ input::placeholder,textarea::placeholder{opacity:1}
 @media screen{
  html[data-theme="dark"] .title-row h2,html[data-theme="dark"] .tab.active,html[data-theme="dark"] .form-section,html[data-theme="dark"] .code{color:var(--texto)}
 }
+/* Catálogos: acciones legibles, en el mismo flujo y con scroll propio. */
+.inventory-title-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}.inventory-title-actions a{text-decoration:none;color:var(--texto)}#sheetLink[hidden]{display:none}@media(max-width:760px){.inventory-title-actions{width:100%;justify-content:stretch}.inventory-title-actions .btn{flex:1;min-height:44px;text-align:center;align-content:center}}.catalog-grid{align-items:start}.catalog-panel{min-width:0}.catalog-items{max-height:460px;overflow-y:auto;padding-right:3px}.catalog-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 2px;border-bottom:1px solid var(--borde);min-width:0}.catalog-row:last-child{border-bottom:0}.catalog-name{color:var(--texto);overflow-wrap:anywhere;min-width:0}.catalog-actions{display:flex;gap:5px;flex-shrink:0;flex-wrap:wrap}.catalog-actions .btn{color:var(--texto);background:var(--surface);border:1px solid var(--borde);min-height:36px}.catalog-actions .btn:hover{background:var(--head)}.catalog-panel .toolbar{flex-wrap:wrap}
+@media(max-width:760px){.catalog-items{max-height:360px}.catalog-row{align-items:flex-start;flex-direction:column;gap:6px}.catalog-actions{width:100%;justify-content:flex-end}.catalog-actions .btn{min-height:44px}}
 </style><link rel="stylesheet" href="../assets/css/portales/sesion-pwa-2027.css"><link rel="stylesheet" href="../assets/css/portales/pwa-2027.css?v=5"><link rel="manifest" href="../manifest.webmanifest"><script defer src="../assets/js/pwa.js?v=4"></script></head>
 <body data-sesion-bloqueada="true" data-roles-permitidos="SOPORTE,DOCENTE,DOCENTE_APOYO,DIRECCION,SECRETARIA,PRECEPTORIA,ASISTENTE_ADMINISTRATIVO">
 <div id="estadoSesionPortal"><div><strong role="status" id="mensajeEstadoSesionPortal">Verificando acceso institucional…</strong><p id="detalleEstadoSesionPortal">Aguardá un momento.</p><button id="btnReintentarSesionPortal" type="button" hidden>Reintentar</button></div></div>
 <header class="topbar"><div class="brand"><img alt="Escudo institucional" src="../assets/img/logo.png"><div><h1>E.E.T.P. N° 495 «Malvinas Argentinas»</h1><span id="portalName">Portal Institucional</span></div></div><div class="header-controls"><a class="btn back-portal" id="backPortal" href="../login.html">Volver al portal</a><button class="portal-theme-toggle" id="themeBtn" type="button" aria-label="Cambiar a modo oscuro" aria-pressed="false"><span class="portal-theme-icon portal-theme-sun" aria-hidden="true">☀️</span><span class="portal-theme-icon portal-theme-moon" aria-hidden="true">🌙</span></button></div></header>
 <main class="container">
 <div class="demo" data-pwa-update-anchor><div class="demo-info"><strong>Inventario institucional · Integración de prueba</strong>Base independiente del registro original.</div><div class="demo-role" id="loadStatus" role="status">Verificando sesión…</div></div>
-<div class="title-row"><div><h2>Inventario institucional</h2><p id="scopeText"></p></div><button class="btn" id="refreshBtn" type="button">Actualizar inventario</button></div>
+<div class="title-row"><div><h2>Inventario institucional</h2><p id="scopeText"></p></div><div class="inventory-title-actions"><a class="btn" id="sheetLink" target="_blank" rel="noopener noreferrer" hidden>Abrir Google Sheets</a><button class="btn" id="refreshBtn" type="button">Actualizar inventario</button></div></div>
 <nav class="tabs" id="tabs" aria-label="Secciones"></nav>
 <section id="content" aria-live="polite"><section class="panel">Cargando inventario…</section></section>
 <footer class="bottom-note">Portal Institucional · Inventario institucional · E.E.T.P. N° 495</footer>
@@ -77,5 +82,5 @@ input::placeholder,textarea::placeholder{opacity:1}
 <div class="toast" id="toast" role="status" hidden></div>
 <section id="printReport" aria-label="Informe de inventario para impresión"></section>
 <script type="module" src="../assets/js/proteger-portal.js?v=pwa-sesion-5"></script>
-<script type="module" src="./inventario.js?v=3"></script>
+<script type="module" src="./inventario.js?v=4"></script>
 </body></html>
