@@ -1,6 +1,6 @@
 ---
 title: "Manual de Usuario del Portal Institucional"
-subtitle: "E.E.T.P. N° 495 «Malvinas Argentinas» | Edición 5.0 | 30 de diciembre de 2026"
+subtitle: "E.E.T.P. N° 495 «Malvinas Argentinas» | Edición 5.1 | 30 de diciembre de 2026"
 lang: es-AR
 ---
 
@@ -303,7 +303,7 @@ El alta, cambio y baja de un vínculo corresponden a Soporte Institucional. La c
 
 ## Baja de estudiantes
 
-La baja administrativa no es la Baja Global. En **Administrar usuarios inactivos**, Soporte puede seleccionar estudiantes de rol exclusivo ALUMNO, INACTIVO, con vínculo BAJA o EGRESADO. La Baja Global es definitiva: valida restricciones, permite excluir bloqueados y exige confirmación. Si se interrumpe, comprobá resultados antes de reintentar. No la uses para corregir matrículas o movimientos.
+La baja administrativa no es la Baja Global. En **Administrar usuarios inactivos**, Soporte revisa los registros individuales detectados y confirma la eliminación definitiva de una cuenta habilitada. Se retiran el acceso, el perfil y sus movimientos y vínculos individuales; se conservan los registros oficiales compartidos. La baja masiva exige rol exclusivo ALUMNO, INACTIVO, con vínculo BAJA o EGRESADO; permite excluir bloqueados. El sistema verifica que no queden registros individuales detectables. Si se interrumpe, comprobá resultados antes de reintentar. No la uses para corregir matrículas o movimientos.
 
 <!-- page -->
 
@@ -389,4 +389,4 @@ La baja administrativa no es la Baja Global. En **Administrar usuarios inactivos
 ## Uso responsable
 - Registrá únicamente operaciones reales en el inventario institucional. Esperá la confirmación. Si aparece un error, actualizá la consulta antes de repetir y comunicate con Soporte.
 
-**Fin del manual · Edición 5.0 · 30 de diciembre de 2026**
+**Fin del manual · Edición 5.1 · 30 de diciembre de 2026**

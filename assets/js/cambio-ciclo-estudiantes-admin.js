@@ -1,4 +1,4 @@
-import { llamarBackendBajaGlobal } from "./usuarios-inactivos-admin.js?v=egresos-20261225";
+import { llamarBackendBajaGlobal } from "./usuarios-inactivos-admin.js?v=baja-definitiva-20261230";
 import { obtenerCicloVigente } from "./ciclo-lectivo.js";
 import { obtenerCicloSiguiente } from "./ciclo-lectivo-core.mjs";
 import {

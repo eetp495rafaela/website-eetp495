@@ -20,7 +20,7 @@ function fixture({legacy=false,cancel=false,failed=false,invalid=false}={}){
 }
 test("interfaz exclusivamente de Soporte, controles existentes intactos y transporte único",()=>{
  for(const id of ["btnVerEgresadosAdmin","buscarEgresadoAdmin","cuerpoEgresadosAdmin","mensajeEgresadosAdmin","btnMarcarEgresadosAdmin","btnVerMovimientosCicloAdmin"])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1);
- assert.ok(html.includes("usuarios-inactivos-admin.js?v=egresos-20261225"));
+ assert.ok(html.includes("usuarios-inactivos-admin.js?v=baja-definitiva-20261230"));
  assert.ok(src.includes("const CAMPOS_EGRESO"));assert.ok(bg.includes("export { llamarBackendBajaGlobal }"));
  assert.ok(!src.includes("revertir_cursada_completa"));
 });
@@ -52,9 +52,9 @@ test("alineación acotada a Egresados, responsive y revisión PWA",()=>{
  assert.ok(html.includes("encabezado-finalizacion-ciclo-admin encabezado-egresados-admin"));
  assert.ok(html.includes("acciones-finalizacion-ciclo-admin acciones-egresados-admin"));
  assert.ok(html.includes("egresados-admin.css?v=20261226"));
- assert.ok(html.includes("cambio-ciclo-estudiantes-admin.js?v=egresos-visual-20261226"));
+ assert.ok(html.includes("cambio-ciclo-estudiantes-admin.js?v=baja-definitiva-20261230"));
  assert.ok(css.includes("justify-content: flex-end"));
  assert.ok(css.includes('html[data-public-theme="dark"] body.portal-soporte-2027 .swal2-popup.modal-reversion-egreso-admin'));
  assert.ok(css.includes("@media (max-width: 700px)"));
- assert.ok(fs.readFileSync(path.join(base,"sw.js"),"utf8").includes('CACHE_PREFIX + "v36"'));
+ assert.ok(fs.readFileSync(path.join(base,"sw.js"),"utf8").includes('CACHE_PREFIX + "v37"'));
 });
