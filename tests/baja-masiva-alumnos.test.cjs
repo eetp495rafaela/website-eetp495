@@ -66,7 +66,7 @@ function fixture({ modo = "normal", cancelar = false } = {}) {
         correo: datos.correoObjetivo,
         apto: !(modo === "bloqueado" && datos.correoObjetivo === "alumno0@example.test"),
         motivo: "Informe no accesible", ticket: "ticket-" + datos.correoObjetivo,
-        resumen: { asistencias: 2, archivosConservados: 1 },
+        resumen: { asistencias: 2, archivosConservados: 1, ...(["limpieza", "limpieza-incompleta"].includes(modo) ? { limpiezaDefinitiva: {total: 3} } : {}) },
       };
     }
     if (datos.accion === "confirmar_baja_masiva_alumnos") {
@@ -78,7 +78,7 @@ function fixture({ modo = "normal", cancelar = false } = {}) {
     if (datos.accion === "ejecutar_baja_masiva_alumno") {
       if (modo === "error" && eliminados.length === 2) throw new Error("Respuesta no recibida");
       eliminados.push(datos.correoObjetivo);
-      return { correo: datos.correoObjetivo, resultado: { correo: datos.correoObjetivo, ok: true, completada: true } };
+      return { correo: datos.correoObjetivo, resultado: { correo: datos.correoObjetivo, ok: true, completada: true, ...(modo === "limpieza" ? { etapas: { perfilUsuarios: { limpiezaDefinitiva: { documentosIndividualesEliminados: 3, documentosRestantesVerificados: 0, perfilAusente: true, authenticationAusente: true } } } } : {}) } };
     }
     throw new Error("Acción no prevista");
   };
@@ -142,4 +142,24 @@ test("interrupción: dos confirmados, uno sin confirmar, catorce sin intentar", 
   assert.match(resultado.html, /2 eliminados correctamente/);
   assert.match(resultado.html, /1 sin confirmar/);
   assert.match(resultado.html, /14 pendientes/);
+});
+
+test("vista previa definitiva individual informa vínculos sin afirmar resultados con el backend anterior", () => {
+  const f=fixture();
+  const previo=f.ctx.crearResumenPlanBajaGlobal({roles:["ALUMNO"],accionesPrevistas:{cuenta:{eliminarFirebaseAuthentication:true}}});
+  assert.doesNotMatch(previo,/Registros individuales y vínculos detectados/);
+  const nuevo=f.ctx.crearResumenPlanBajaGlobal({roles:["ALUMNO"],accionesPrevistas:{cuenta:{limpiezaDefinitiva:{total:4}}}});
+  assert.match(nuevo,/Registros individuales y vínculos detectados.*4/);
+});
+test("baja masiva definitiva muestra la revisión y exige verificación por estudiante", async () => {
+  const f=fixture({modo:"limpieza"});f.seleccionarTodos();await f.ctx.iniciarBajaMasivaAlumnos();
+  assert.equal(f.eliminados.length,17);
+  assert.match(f.modales.find(x=>x.title==="Revisar baja global masiva").html,/3 registros individuales y vínculos detectados/);
+});
+test("si el backend omite verificar la limpieza definitiva se detiene el lote", async () => {
+  const f=fixture({modo:"limpieza-incompleta"});f.seleccionarTodos();await f.ctx.iniciarBajaMasivaAlumnos();
+  assert.equal(f.llamadas.filter(x=>x.accion==="ejecutar_baja_masiva_alumno").length,1);
+  const resultado=f.modales.find(x=>x.title==="Baja masiva interrumpida");
+  assert.match(resultado.html,/0 eliminados correctamente/);
+  assert.match(resultado.html,/1 sin confirmar/);
 });
