@@ -74,7 +74,7 @@ test("Manual vigente: Documentación Académica, egresos y conectividad coincide
   const docente = read("docentes/index.html");
   const admin = read("admin/index.html");
   const egreso = read("assets/js/cambio-ciclo-estudiantes-admin.js");
-  assert.match(manual, /Edición 5\.0 \| 30 de diciembre de 2026/);
+  assert.match(manual, /Edición 5\.1 \| 30 de diciembre de 2026/);
   for (const label of ["Subir documentación", "Documentos disponibles", "Ver documentación cargada"]) {
     assert.ok(docente.includes(label), label);
     assert.ok(manual.includes(label), label);
@@ -89,6 +89,8 @@ test("Manual vigente: Documentación Académica, egresos y conectividad coincide
   }
   assert.match(manual, /Solo se permite pasar de EGRESADO a CURSADA COMPLETA \(ACTIVO\), no volver a CURSANDO/);
   assert.match(manual, /Confirmá que no se inició una Baja Global/);
+  assert.match(manual, /sus movimientos y vínculos individuales; se conservan los registros oficiales compartidos/);
+  assert.match(manual, /El sistema verifica que no queden registros individuales detectables/);
   assert.match(manual, /Todos los portales, incluido Si\.R\.A\., requieren Internet/);
   assert.match(manual, /No hay registro de asistencia sin conexión ni sincronización posterior/);
   assert.doesNotMatch(manual, /Preparar clases de hoy|Sincronizar pendientes|Ver asistencias locales/);
