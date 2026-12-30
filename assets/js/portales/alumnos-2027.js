@@ -25,6 +25,10 @@
       "Documentación Académica",
       "Programas de examen y materiales de estudio disponibles.",
     ],
+    "gestiones-alumnos-2027": [
+      "Gestiones Alumnos",
+      "Documentos institucionales para estudiantes y sus familias.",
+    ],
     examenes: [
       "S.I.M.E. · Inscripción a Exámenes",
       "Consultá inscripciones y registrá las que estén habilitadas.",
