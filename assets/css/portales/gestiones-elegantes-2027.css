@@ -1,15 +1,15 @@
 /* E.E.T.P. N° 495 · Website 2027 · Integración 28
-   Gestiones Docentes: presentación exclusivamente visual de ocho enlaces PDF.
+   Gestiones Docentes y Alumnos: presentación exclusivamente visual de enlaces PDF.
    Anula las alternancias de fondo saturado de la Integración 19 solo aquí.
    No modifica las fichas de Normativa Vigente ni el módulo de Gestión. */
 
-body.portal-docentes-2027 #gestiones-docentes-2027 .p27-pdf-grid {
+:is(body.portal-docentes-2027 #gestiones-docentes-2027, body.portal-alumnos-2027 #gestiones-alumnos-2027) .p27-pdf-grid {
   grid-auto-rows: 145px !important;
   gap: 16px !important;
 }
 
-body.portal-docentes-2027 #gestiones-docentes-2027 .p27-pdf-card,
-body.portal-docentes-2027 #gestiones-docentes-2027 .p27-pdf-card:is(:nth-child(8n + 2), :nth-child(8n + 4), :nth-child(8n + 5), :nth-child(8n + 7)) {
+:is(body.portal-docentes-2027 #gestiones-docentes-2027, body.portal-alumnos-2027 #gestiones-alumnos-2027) .p27-pdf-card,
+:is(body.portal-docentes-2027 #gestiones-docentes-2027, body.portal-alumnos-2027 #gestiones-alumnos-2027) .p27-pdf-card:is(:nth-child(8n + 2), :nth-child(8n + 4), :nth-child(8n + 5), :nth-child(8n + 7)) {
   position: relative;
   isolation: isolate;
   display: flex;
@@ -33,7 +33,7 @@ body.portal-docentes-2027 #gestiones-docentes-2027 .p27-pdf-card:is(:nth-child(8
   transition: background .18s ease, border-color .18s ease, box-shadow .18s ease, transform .18s ease;
 }
 
-body.portal-docentes-2027 #gestiones-docentes-2027 .p27-pdf-card::before {
+:is(body.portal-docentes-2027 #gestiones-docentes-2027, body.portal-alumnos-2027 #gestiones-alumnos-2027) .p27-pdf-card::before {
   content: "";
   position: absolute;
   inset: 11px auto 11px 7px;
@@ -42,10 +42,10 @@ body.portal-docentes-2027 #gestiones-docentes-2027 .p27-pdf-card::before {
   background: #123ca2;
   pointer-events: none;
 }
-body.portal-docentes-2027 #gestiones-docentes-2027 .p27-pdf-card:nth-child(even)::before {
+:is(body.portal-docentes-2027 #gestiones-docentes-2027, body.portal-alumnos-2027 #gestiones-alumnos-2027) .p27-pdf-card:nth-child(even)::before {
   background: #55b6f0;
 }
-body.portal-docentes-2027 #gestiones-docentes-2027 .p27-pdf-card::after {
+:is(body.portal-docentes-2027 #gestiones-docentes-2027, body.portal-alumnos-2027 #gestiones-alumnos-2027) .p27-pdf-card::after {
   content: "";
   position: absolute;
   top: -60px;
@@ -58,14 +58,14 @@ body.portal-docentes-2027 #gestiones-docentes-2027 .p27-pdf-card::after {
   pointer-events: none;
   z-index: -1;
 }
-body.portal-docentes-2027 #gestiones-docentes-2027 .p27-pdf-card i {
+:is(body.portal-docentes-2027 #gestiones-docentes-2027, body.portal-alumnos-2027 #gestiones-alumnos-2027) .p27-pdf-card i {
   position: relative;
   z-index: 1;
   font-size: 25px;
   line-height: 1;
   color: #14519b !important;
 }
-body.portal-docentes-2027 #gestiones-docentes-2027 .p27-pdf-card h3 {
+:is(body.portal-docentes-2027 #gestiones-docentes-2027, body.portal-alumnos-2027 #gestiones-alumnos-2027) .p27-pdf-card h3 {
   position: relative;
   z-index: 1;
   margin: 0;
@@ -76,7 +76,7 @@ body.portal-docentes-2027 #gestiones-docentes-2027 .p27-pdf-card h3 {
   text-align: left;
   overflow-wrap: anywhere;
 }
-body.portal-docentes-2027 #gestiones-docentes-2027 .p28-doc-subtitle {
+:is(body.portal-docentes-2027 #gestiones-docentes-2027, body.portal-alumnos-2027 #gestiones-alumnos-2027) .p28-doc-subtitle {
   position: relative;
   z-index: 1;
   display: block;
@@ -85,19 +85,45 @@ body.portal-docentes-2027 #gestiones-docentes-2027 .p28-doc-subtitle {
   font-weight: 650;
   line-height: 1.2;
 }
-body.portal-docentes-2027 #gestiones-docentes-2027 .p27-pdf-card:hover,
-body.portal-docentes-2027 #gestiones-docentes-2027 .p27-pdf-card:focus-visible,
-body.portal-docentes-2027 #gestiones-docentes-2027 .p27-pdf-card:is(:nth-child(8n + 2), :nth-child(8n + 4), :nth-child(8n + 5), :nth-child(8n + 7)):is(:hover, :focus-visible) {
+:is(body.portal-docentes-2027 #gestiones-docentes-2027, body.portal-alumnos-2027 #gestiones-alumnos-2027) .p27-pdf-card:hover,
+:is(body.portal-docentes-2027 #gestiones-docentes-2027, body.portal-alumnos-2027 #gestiones-alumnos-2027) .p27-pdf-card:focus-visible,
+:is(body.portal-docentes-2027 #gestiones-docentes-2027, body.portal-alumnos-2027 #gestiones-alumnos-2027) .p27-pdf-card:is(:nth-child(8n + 2), :nth-child(8n + 4), :nth-child(8n + 5), :nth-child(8n + 7)):is(:hover, :focus-visible) {
   transform: translateY(-3px);
   border-color: #7eb6e9 !important;
   background: linear-gradient(135deg, #ffffff, #eaf5ff) !important;
   box-shadow: 0 12px 24px rgba(19, 53, 103, .14);
 }
-body.portal-docentes-2027 #gestiones-docentes-2027 .p27-pdf-card:focus-visible {
+:is(body.portal-docentes-2027 #gestiones-docentes-2027, body.portal-alumnos-2027 #gestiones-alumnos-2027) .p27-pdf-card:focus-visible {
   outline: 3px solid #277bca;
   outline-offset: 3px;
 }
 @media (prefers-reduced-motion: reduce) {
-  body.portal-docentes-2027 #gestiones-docentes-2027 .p27-pdf-card { transition: none; }
-  body.portal-docentes-2027 #gestiones-docentes-2027 .p27-pdf-card:hover { transform: none; }
+  :is(body.portal-docentes-2027 #gestiones-docentes-2027, body.portal-alumnos-2027 #gestiones-alumnos-2027) .p27-pdf-card { transition: none; }
+  :is(body.portal-docentes-2027 #gestiones-docentes-2027, body.portal-alumnos-2027 #gestiones-alumnos-2027) .p27-pdf-card:hover { transform: none; }
+}
+
+/* Alumnos: tres documentos por fila en escritorio, sin alterar la cuadrícula docente. */
+body.portal-alumnos-2027 #gestiones-alumnos-2027 .p27-pdf-grid {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+}
+body.portal-alumnos-2027 #gestiones-alumnos-2027 .p27-pdf-card {
+  width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* El subtítulo pequeño conserva contraste incluso durante hover. */
+body.portal-alumnos-2027 #gestiones-alumnos-2027 .p28-doc-subtitle {
+  color: #405a77;
+}
+@media (max-width: 1099px) {
+  body.portal-alumnos-2027 #gestiones-alumnos-2027 .p27-pdf-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 700px) {
+  body.portal-alumnos-2027 #gestiones-alumnos-2027 .p27-pdf-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

@@ -1056,6 +1056,8 @@ html[data-public-theme="dark"] body:is(.portal-alumnos-2027,.portal-docentes-202
 /* Docentes: las fichas de gestiones y normativa tienen background e
    iconos marcados !important en archivos independientes. */
 html[data-public-theme="dark"] body.portal-docentes-2027 :is(#gestiones-docentes-2027,#normativa-vigente-2027)
+.p27-pdf-grid .p27-pdf-card,
+html[data-public-theme="dark"] body.portal-alumnos-2027 #gestiones-alumnos-2027
 .p27-pdf-grid .p27-pdf-card {
   background: linear-gradient(135deg,#203750,#192d46) !important;
   color: #eaf4ff !important;
@@ -1063,15 +1065,21 @@ html[data-public-theme="dark"] body.portal-docentes-2027 :is(#gestiones-docentes
   box-shadow: 0 8px 25px rgba(0,0,0,.14);
 }
 html[data-public-theme="dark"] body.portal-docentes-2027 :is(#gestiones-docentes-2027,#normativa-vigente-2027)
+.p27-pdf-grid .p27-pdf-card:is(:hover,:focus-visible),
+html[data-public-theme="dark"] body.portal-alumnos-2027 #gestiones-alumnos-2027
 .p27-pdf-grid .p27-pdf-card:is(:hover,:focus-visible) {
   background: linear-gradient(135deg,#294663,#203753) !important;
   border-color: #83b7e8 !important;
 }
 html[data-public-theme="dark"] body.portal-docentes-2027 :is(#gestiones-docentes-2027,#normativa-vigente-2027)
+.p27-pdf-grid .p27-pdf-card :is(h3,i),
+html[data-public-theme="dark"] body.portal-alumnos-2027 #gestiones-alumnos-2027
 .p27-pdf-grid .p27-pdf-card :is(h3,i) {
   color: #e9f4ff !important;
 }
 html[data-public-theme="dark"] body.portal-docentes-2027 :is(#gestiones-docentes-2027,#normativa-vigente-2027)
+.p27-pdf-grid .p28-doc-subtitle,
+html[data-public-theme="dark"] body.portal-alumnos-2027 #gestiones-alumnos-2027
 .p27-pdf-grid .p28-doc-subtitle {
   color: #c7ddf5 !important;
 }

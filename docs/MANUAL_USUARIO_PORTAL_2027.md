@@ -1,6 +1,6 @@
 ---
 title: "Manual de Usuario del Portal Institucional"
-subtitle: "E.E.T.P. N° 495 «Malvinas Argentinas» | Edición 4.9 | 29 de diciembre de 2026"
+subtitle: "E.E.T.P. N° 495 «Malvinas Argentinas» | Edición 5.0 | 30 de diciembre de 2026"
 lang: es-AR
 ---
 
@@ -21,7 +21,7 @@ Esta guía explica las herramientas disponibles en el Portal Institucional y las
 | 7.1. Estudiantes y ciclo lectivo | 11 |
 | 7.2. Documentación, contactos y mantenimiento | 12 |
 | 8. Seguridad y términos del portal | 13 |
-| 9. Inventario institucional (integración de prueba) | 14 |
+| 9. Inventario institucional | 14 |
 
 **Acceso al portal:** [https://eetp495rafaela.edu.ar/](https://eetp495rafaela.edu.ar/)
 
@@ -127,6 +127,10 @@ Al abrir la aplicación por primera vez, iniciá sesión con tu cuenta instituci
 Usá los filtros de tipo, curso y espacio curricular para encontrar lo que necesitás. Abrí el PDF o el enlace disponible. El Plan Anual no está disponible desde el portal Alumno.
 
 **Cursada Completa:** permite consultar programas de examen y utilizar las herramientas de inscripción y mesas habilitadas. No habilita material de estudio, Classroom, horarios, docentes ni compañeros de un curso activo. Una mesa publicada no equivale a una inscripción.
+
+## Gestiones Alumnos
+
+En **Recursos**, abrí **Gestiones Alumnos**. Todos los estudiantes pueden consultar la **Ficha Médica**, la **Ficha Adhesión Familiar** y la **Ficha Rematriculación** en una nueva pestaña de Google Drive. El acceso a cada documento depende de sus permisos en Drive.
 
 <!-- page -->
 
@@ -385,4 +389,4 @@ La baja administrativa no es la Baja Global. En **Administrar usuarios inactivos
 ## Uso responsable
 - Registrá únicamente operaciones reales en el inventario institucional. Esperá la confirmación. Si aparece un error, actualizá la consulta antes de repetir y comunicate con Soporte.
 
-**Fin del manual · Edición 4.9 · 29 de diciembre de 2026**
+**Fin del manual · Edición 5.0 · 30 de diciembre de 2026**
