@@ -450,6 +450,18 @@ function crearLineaResumenBaja(etiqueta, valor) {
   `;
 }
 
+function limpiezaDefinitivaDisponible(resumen) {
+  return Number.isInteger(resumen?.total) && resumen.total >= 0;
+}
+
+function limpiezaDefinitivaVerificada(resultado) {
+  const cierre = resultado?.etapas?.perfilUsuarios?.limpiezaDefinitiva;
+  return cierre?.documentosRestantesVerificados === 0 &&
+    cierre.perfilAusente === true && cierre.authenticationAusente === true &&
+    Number.isInteger(cierre.documentosIndividualesEliminados) &&
+    cierre.documentosIndividualesEliminados >= 0;
+}
+
 function crearResumenPlanBajaGlobal(plan) {
   const acciones = plan?.accionesPrevistas || {};
   const cuenta = acciones.cuenta || {};
@@ -484,6 +496,13 @@ function crearResumenPlanBajaGlobal(plan) {
 
   if (accesos) {
     lineasElimina.push(accesos);
+  }
+
+  if (limpiezaDefinitivaDisponible(cuenta.limpiezaDefinitiva)) {
+    lineasElimina.push(
+      "<li><strong>Registros individuales y vínculos detectados (incluidos los ya indicados):</strong> " +
+      escaparHtml(String(cuenta.limpiezaDefinitiva.total)) + "</li>",
+    );
   }
 
   if (alumno) {
@@ -956,8 +975,9 @@ async function mostrarSegundaConfirmacionEliminacion(usuario, plan) {
       </p>
 
       <p>
-        Se conservarán los datos históricos e institucionales
-        indicados en el plan anterior.
+        ${limpiezaDefinitivaDisponible(plan?.accionesPrevistas?.cuenta?.limpiezaDefinitiva)
+          ? "Se eliminarán los registros individuales de la cuenta y se conservará únicamente la información institucional indicada en el plan anterior."
+          : "Se conservarán los datos históricos e institucionales indicados en el plan anterior."}
       </p>
     `,
     input: "email",
@@ -1031,7 +1051,9 @@ async function mostrarSegundaConfirmacionEliminacion(usuario, plan) {
 
     const resultadoBaja = respuesta.resultado || {};
 
-    if (resultadoBaja.completada !== true && resultadoBaja.ok !== true) {
+    if (resultadoBaja.completada !== true || resultadoBaja.ok !== true ||
+        (limpiezaDefinitivaDisponible(plan?.accionesPrevistas?.cuenta?.limpiezaDefinitiva) &&
+         !limpiezaDefinitivaVerificada(resultadoBaja))) {
       throw new Error(
         "El backend respondió, pero no confirmó la finalización de la baja global.",
       );
@@ -1051,8 +1073,9 @@ async function mostrarSegundaConfirmacionEliminacion(usuario, plan) {
         </p>
         <p>
           La cuenta de acceso y el perfil operativo fueron eliminados.
-          Los datos históricos e institucionales definidos por las reglas
-          de conservación permanecen resguardados.
+          ${limpiezaDefinitivaVerificada(resultadoBaja)
+            ? "Se verificó que no queden registros individuales ni vínculos pendientes de los contemplados en la limpieza definitiva. La información institucional se conserva."
+            : "Los datos históricos e institucionales definidos por las reglas de conservación permanecen resguardados."}
         </p>
       `,
       icon: "success",
@@ -1394,6 +1417,9 @@ function resumenPrevalidacionMasiva(item) {
     Number(resumen.informesArchivados || 0) + " informes a archivar",
     Number(resumen.archivosConservados || 0) + " archivos de informes a conservar"
   ];
+  if (limpiezaDefinitivaDisponible(resumen.limpiezaDefinitiva)) {
+    detalles.push(resumen.limpiezaDefinitiva.total + " registros individuales y vínculos detectados (incluye los ya indicados)");
+  }
   if (Number(resumen.inscripcionesActivas || 0)) {
     detalles.push("Atención: " + Number(resumen.inscripcionesActivas) + " inscripciones S.I.M.E. activas");
   }
@@ -1533,7 +1559,9 @@ async function iniciarBajaMasivaAlumnos() {
           const respuesta = await solicitar({ accion: "ejecutar_baja_masiva_alumno",
             correoObjetivo: item.correo, grupo: autorizacion.grupo, ticket: item.ticket });
           if (respuesta.correo !== item.correo || respuesta.resultado?.correo !== item.correo ||
-              respuesta.resultado?.completada !== true || respuesta.resultado?.ok !== true) {
+              respuesta.resultado?.completada !== true || respuesta.resultado?.ok !== true ||
+              (limpiezaDefinitivaDisponible(item.resumen?.limpiezaDefinitiva) &&
+               !limpiezaDefinitivaVerificada(respuesta.resultado))) {
             throw new Error("El backend no confirmó la finalización de esta baja.");
           }
           completados.push(item);
